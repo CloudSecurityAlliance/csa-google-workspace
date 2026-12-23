@@ -2,7 +2,10 @@
 Operations this library does not implement raise UnsupportedOperation on ApiBackend, and the
 message says whose limit it is."""
 import copy
+import io
 from typing import Any, Protocol
+
+from googleapiclient.http import MediaIoBaseDownload
 
 from . import _anchoring, _errors
 from . import exceptions as exc
@@ -41,7 +44,7 @@ class Backend(Protocol):
     def delete_comment(self, file_id: str, comment_id: str) -> None: ...
     def delete_reply(self, file_id: str, comment_id: str, reply_id: str) -> None: ...
     def export_file(self, file_id: str, mime_type: str) -> bytes: ...
-    def download_file(self, file_id: str) -> bytes: ...
+    def download_file(self, file_id: str, max_bytes: int | None = None) -> bytes: ...
     # -- the account axis: no file_id, because there is no file yet ---------
     def search_files(self, query: str, *, page_size: int = 25, order_by: str | None = None,
                      page_token: str | None = None) -> JsonDict: ...
@@ -285,7 +288,7 @@ class FakeBackend:
             raise exc.NotFoundError(f"{kind} '{key}' not found")
         return copy.deepcopy(store[key])
 
-    def download_file(self, file_id):
+    def download_file(self, file_id, max_bytes=None):
         if file_id in self._media:
             return self._media[file_id]
         raise exc.NotFoundError(f"no uploaded bytes for {file_id}")
@@ -898,7 +901,7 @@ class ApiBackend:
         return _errors.call(self._services.drive.files()
                             .export(fileId=file_id, mimeType=mime_type).execute)
 
-    def download_file(self, file_id):
+    def download_file(self, file_id, max_bytes=None):
         """Raw bytes of an UPLOADED file — `alt=media`, no conversion.
 
         Distinct from `export_file`, which is Drive's Google-native conversion and refuses a
@@ -906,13 +909,21 @@ class ApiBackend:
         since the download tool shipped; the code did not exist until v0.29.0, so a .docx could
         not be fetched at all.
         """
-        return _errors.call(self._services.drive.files()
-                            .get_media(fileId=file_id, supportsAllDrives=True).execute)
+        request = self._services.drive.files().get_media(fileId=file_id, supportsAllDrives=True)
+        if max_bytes is None:
+            return _errors.call(request.execute)
+        # Ask for one byte past the limit, so a file bigger than it said is noticed and not read whole.
+        # ONE request: the file could change between two, and the halves would be joined as one.
+        out = io.BytesIO()
+        _, done = _errors.call(MediaIoBaseDownload(out, request, chunksize=max_bytes + 1).next_chunk)
+        if not done and out.tell() <= max_bytes:
+            raise exc.CsaWorkspaceError("Google sent only part of the file, so it was not used. Try again.")
+        return out.getvalue()
 
     # emailAddress and displayName are omitted from the default response, and they are the
     # entire point of this call.
     _PERM_FIELDS = ("permissions(id,type,role,emailAddress,displayName,domain,deleted,"
-                    "pendingOwner),nextPageToken")
+                    "pendingOwner,permissionDetails),nextPageToken")
 
     def list_permissions(self, file_id):
         out, page = [], None

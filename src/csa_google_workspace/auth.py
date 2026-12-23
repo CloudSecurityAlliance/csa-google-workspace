@@ -95,6 +95,12 @@ def needs_reconsent(granted: list[str], required: list[str]) -> bool:
     return False
 
 
+class WriteScopeError(AuthError):
+    """The token is good, but it can write and this server is read-only, so it is refused (#185).
+
+    Its own type so that `auth_status` does not call it missing (#488)."""
+
+
 class ScopesMissingError(AuthError):
     """A cached token exists and is loadable, but is short of scopes.
 
@@ -151,12 +157,12 @@ def _read_cached(token_path: str, required: list[str], *,
     # The old comment cited headless refresh as the reason for sharing the cache. That reason
     # survives: each file refreshes on its own, with no browser.
     if read_only and has_write_scope(granted):
-        raise AuthError(
+        raise WriteScopeError(
             "this token carries WRITE scopes and the server is configured read-only, so it "
             "will not be used - a read-only posture has to mean a read-only credential, not a "
-            "full-Drive one with writes blocked in software. Run the login again with "
-            "CSA_GW_READ_ONLY=1 set to consent to read-only scopes; it is written to a separate "
-            "cache file, so the read-write token you already have is left untouched.")
+            "full-Drive one with writes blocked in software. Run `csa-google-workspace-mcp login "
+            "--force` with CSA_GW_READ_ONLY=1 set to consent to read-only scopes. That replaces "
+            "only the read-only cache file; a read-write token in its own file is left alone.")
     missing = [s for s in required if s not in set(granted)]
     if missing and explain_missing_scopes:
         # NAME THE MISSING SCOPES. Returning a bare None here was the whole of the defect: a

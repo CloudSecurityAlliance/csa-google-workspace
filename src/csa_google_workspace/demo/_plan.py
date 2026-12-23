@@ -496,6 +496,10 @@ def account_closing() -> list[Step]:
         Step("list_recent_files", lambda s: {"limit": 5},
              "List recently touched files",
              "What a person means by 'the thing I was just working on'.", group="account"),
+        Step("save_file", lambda s: {"fileId": s["document_id"], "exportMimeType": "pdf"},
+             "Save the document on this machine as a PDF",
+             "For anything too large to pass through the conversation. It lands in the export folder and "
+             "never replaces a file; delete it when you are done.", optional=True, group="account"),
         Step("export_file_inventory",
              lambda s: {"query": f"name contains '{s['prefix']}'", "subject": s.get("whoami"),
                         "limit": 10},

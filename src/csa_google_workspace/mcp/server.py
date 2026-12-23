@@ -112,7 +112,12 @@ def create_server(get_workspace: WorkspaceProviderT, *, name: str = "csa-google-
     # an external audit (RR-002), and it had been that way since the server shipped.
     app = MCPServer(name=name, version=__version__,
                     instructions=INSTRUCTIONS + _flavours.instruction_note(flavour))
-    register_content_tools(app, get_workspace)
+    offered = _flavours.permitted(flavour)
+    register_content_tools(app, get_workspace,
+                           export_dir=settings.export_dir if settings else None,
+                           local_write=settings.local_write if settings else True,
+                           can_save=(settings.local_write if settings else True)
+                           and (offered is None or "save_file" in offered))
     register_file_tools(app, get_workspace,
                         export_dir=settings.export_dir if settings else None,
                         local_write=settings.local_write if settings else True)

@@ -57,6 +57,7 @@ ARGS: dict[str, dict] = {
     "download_file_content": {"fileId": DOC, "exportMimeType": "text/markdown"},
     "list_slides":           {"fileId": DECK},
     "comments_by_cell":      {"fileId": SHEET, "cell": "A1"},
+    "save_file":             {"fileId": DOC, "exportMimeType": "text/markdown"},
     "list_suggestions":      {"fileId": DOC},
     "list_notes":            {"fileId": SHEET},
     "describe_output_contract": {},
@@ -132,7 +133,7 @@ def _shape() -> dict:
 
 
 @pytest.fixture
-def server():
+def server(tmp_path):
     """One backend for the whole run.
 
     The provider is called per invocation, so a fresh fake each time would discard whatever the
@@ -178,7 +179,7 @@ def server():
     )
     return create_server(lambda: Workspace(backend), settings=settings_from_env(
         {"CSA_GW_ALLOWLIST_READ": "*", "CSA_GW_ALLOWLIST_MODIFY": "*",
-         "CSA_GW_PROFILE": "full"}))
+         "CSA_GW_PROFILE": "full", "CSA_GW_EXPORT_DIR": str(tmp_path)}))
 
 
 def test_every_tool_has_smoke_arguments(server):

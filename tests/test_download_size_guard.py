@@ -103,7 +103,7 @@ class TestItRefusesBeforeReadingTheBytes:
             call(app, "download_file_content", fileId=BIG)
         message = str(e.value)
         assert str(MAX_DOWNLOAD_BYTES // (1024 * 1024)) in message, "the cap is not named"
-        assert "10" in message      # the file's own size, in MiB, rounded
+        assert "2 MiB" in message   # the file's own size, rounded up
 
 
 class TestItStillWorksForEverythingElse:

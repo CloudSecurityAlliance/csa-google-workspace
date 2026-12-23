@@ -15,13 +15,17 @@ the thing they adapt, and the library's own API stays Pythonic.
 from __future__ import annotations
 
 import base64
+import os
+from pathlib import Path, PurePath
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ... import _formats
+from ... import _export, _formats
 from ... import exceptions as exc
+from ...files import FileRef
 from .. import _inline
+from .._config import DEFAULT_EXPORT_DIR
 from .._schemas import (
     SNIPPET_CHARS,
     DownloadOut,
@@ -29,6 +33,7 @@ from .._schemas import (
     NotesOut,
     ProtectedRangesOut,
     RestrictionsOut,
+    SavedFileOut,
     SharedDriveOut,
     TextOut,
     file_metadata_out,
@@ -38,9 +43,23 @@ from .._schemas import (
     restrictions_out,
     shared_drive_out,
 )
-from ._base import READ, WorkspaceProviderT, _errors, _require
+from ._base import READ, WRITE, WorkspaceProviderT, _errors, _require
 
-MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024
+# The biggest FILE one result may carry (a third more once encoded). It was 10 MiB, about 13 MB of text
+# in one message, and the connection dropped after large exports (#543). Anything bigger is saved.
+MAX_DOWNLOAD_BYTES = 1024 * 1024
+# The most that is saved: the whole file is held in memory on the way.
+MAX_SAVED_BYTES = 100 * 1024 * 1024
+# What a saved file is called, by what it is. The extension its owner chose is not used: a file from
+# somebody else must not land here as something that runs.
+_SUFFIXES = {
+    "text/markdown": ".md", "text/x-markdown": ".md", "text/plain": ".txt", "text/html": ".html",
+    "application/pdf": ".pdf", "application/rtf": ".rtf", "application/epub+zip": ".epub",
+    "application/zip": ".zip", _formats.DOCX: ".docx", _formats.XLSX: ".xlsx", _formats.PPTX: ".pptx",
+    "application/vnd.oasis.opendocument.text": ".odt", "application/vnd.oasis.opendocument.spreadsheet": ".ods",
+    "application/x-vnd.oasis.opendocument.spreadsheet": ".ods",
+    "application/vnd.oasis.opendocument.presentation": ".odp", "text/csv": ".csv",
+    "text/tab-separated-values": ".tsv", "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif"}
 
 
 def _mib(n: int) -> int:
@@ -93,7 +112,9 @@ DEFAULT_EXPORT = {"document": _formats.MARKDOWN, "spreadsheet": "text/csv",
                   "presentation": _formats.PLAIN}
 
 
-def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> None:
+def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
+                           export_dir: str | None = None, local_write: bool = True,
+                           can_save: bool = True) -> None:
     @app.tool(annotations=READ)
     @_errors
     def get_file_metadata(fileId: str, excludeContentSnippets: bool = False) -> FileMetadataOut:
@@ -299,10 +320,57 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) ->
             text = _inline.inline_comments(text, list(doc.comments.all()))
         return {"text": text}
 
+    def fetch(fileId: str, exportMimeType: str | None, limit: int,
+              what: str) -> tuple[FileRef, str, bytes]:
+        workspace = get_workspace()
+        ref = workspace.files.get(fileId)
+
+        def too_big(size: int | None) -> str:
+            # Only what would work: saving may be hidden or off, and an upload has no text to read.
+            ways = ["use save_file to put it on this machine"] \
+                if can_save and limit < MAX_SAVED_BYTES and (size or 0) <= MAX_SAVED_BYTES else []
+            if ref.openable:
+                ways.append("use read_file_content for the text")
+            way = " or ".join(ways) or "open it in Drive and download it there"
+            return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what}"
+                    f"{f' ({_mib(size)} MiB)' if size else ''}. "
+                    f"{way[0].upper()}{way[1:]}.")
+
+        if not ref.openable:
+            if exportMimeType:
+                raise ValueError(
+                    f"exportMimeType only applies to Google-native files (Docs, Sheets, "
+                    f"Slides). {ref.name!r} is {_named(ref.mime_type)}, which is already in "
+                    f"its own format - drop exportMimeType to download it as-is.")
+            # REFUSE BEFORE FETCHING. get_media().execute() buffers the whole file, so a
+            # cap applied afterwards protects the response and not the process - and this
+            # server is a long-lived stdio child, so an OOM here takes out the session, not
+            # one call. Drive reports `size` for uploaded files, which is exactly the case
+            # that needs it; native files have none and their export path is bounded already.
+            if ref.size_bytes is not None and ref.size_bytes > limit:
+                raise ToolError(f"{too_big(ref.size_bytes)} Not downloaded - refused before reading it, "
+                                f"so nothing was transferred.")
+            mime, data = ref.mime_type, workspace.files.download(fileId, max_bytes=limit)
+        else:
+            doc = workspace.open(fileId)
+            mime = _formats.resolve(exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN),
+                                    doc.type)      # raises, naming the legal formats
+            data = doc.export(mime)
+        # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
+        # metadata trusts the thing it is guarding against.
+        if len(data) > limit:
+            raise ToolError(too_big(len(data) if ref.openable else None))    # an upload was stopped early
+        return ref, mime, data
+
     @app.tool(annotations=READ)
     @_errors
     def download_file_content(fileId: str, exportMimeType: str | None = None) -> DownloadOut:
-        """Download a file's bytes, base64 encoded, converted to the format you ask for.
+        """Return a file's bytes, base64 encoded, converted to the format you ask for.
+
+        The file may be at most 1 MiB, which is about 1.4 MB of text once encoded.
+
+        FOR A DOCX, A PDF OR ANYTHING LONG, use `save_file` if this server has it: it puts the file on this machine and
+        nothing large passes through the conversation.
 
         `exportMimeType` takes a mime type or a short alias: "markdown", "pdf", "docx",
         "odt", "html", "epub", "csv", "tsv", "xlsx", "pptx", "odp". Formats differ by file
@@ -317,41 +385,57 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) ->
         they were uploaded. `exportMimeType` is Drive's conversion of a GOOGLE-NATIVE file, so
         it is refused for those: asking a .docx for markdown would otherwise hand back the
         .docx and look like it had converted."""
-        workspace = get_workspace()
-        ref = workspace.files.get(fileId)
-        if not ref.openable:
-            if exportMimeType:
-                raise ValueError(
-                    f"exportMimeType only applies to Google-native files (Docs, Sheets, "
-                    f"Slides). {ref.name!r} is {_named(ref.mime_type)}, which is already in "
-                    f"its own format - drop exportMimeType to download it as-is.")
-            # REFUSE BEFORE FETCHING. get_media().execute() buffers the whole file, so a
-            # cap applied afterwards protects the response and not the process - and this
-            # server is a long-lived stdio child, so an OOM here takes out the session, not
-            # one call. Drive reports `size` for uploaded files, which is exactly the case
-            # that needs it; native files have none and their export path is bounded already.
-            if ref.size_bytes is not None and ref.size_bytes > MAX_DOWNLOAD_BYTES:
-                raise ToolError(
-                    f"{ref.name!r} is {_mib(ref.size_bytes)} MiB, over the "
-                    f"{_mib(MAX_DOWNLOAD_BYTES)} MiB limit for one response. Not downloaded - "
-                    f"refused before reading it, so nothing was transferred.")
-            data = workspace.files.download(fileId)
-            # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
-            # metadata trusts the thing it is guarding against.
-            if len(data) > MAX_DOWNLOAD_BYTES:
-                raise ToolError(
-                    f"{ref.name!r} is {_mib(len(data))} MiB, over the "
-                    f"{_mib(MAX_DOWNLOAD_BYTES)} MiB limit for one response.")
-            return {"content_base64": base64.b64encode(data).decode("ascii"),
-                    "mime_type": ref.mime_type, "size_bytes": len(data)}
-        doc = workspace.open(fileId)
-        wanted = exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN)
-        mime = _formats.resolve(wanted, doc.type)      # raises, naming the legal formats
-        data = doc.export(mime)
-        if len(data) > MAX_DOWNLOAD_BYTES:
-            raise ToolError(
-                f"that export is {len(data) // (1024 * 1024)} MiB, over the "
-                f"{MAX_DOWNLOAD_BYTES // (1024 * 1024)} MiB limit for one response. Use "
-                f"read_file_content for the text, or export a narrower range.")
-        return {"content_base64": base64.b64encode(data).decode("ascii"),
-                "mime_type": mime, "size_bytes": len(data)}
+        _ref, mime, data = fetch(fileId, exportMimeType, MAX_DOWNLOAD_BYTES, "one response")
+        return {"content_base64": base64.b64encode(data).decode("ascii"), "mime_type": mime,
+                "size_bytes": len(data)}
+
+    @app.tool(annotations=WRITE)
+    @_errors
+    def save_file(fileId: str, exportMimeType: str | None = None, fileName: str | None = None) -> SavedFileOut:
+        """Save a file from Drive on this machine, up to 100 MiB, and say where it is.
+
+        It goes into the configured export folder (CSA_GW_EXPORT_DIR, or Downloads), and only there.
+        `fileName` changes its name, not its folder. The ending always matches what the file is, and an
+        existing file is never replaced. Tell the user `written_path`.
+
+        `exportMimeType` is as for `download_file_content`: "docx", "pdf", "markdown" and so on for a
+        Google Doc, Sheet or deck, and left out for an uploaded file, which is saved as it is."""
+        if not local_write:
+            raise ValueError(
+                "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
+                "DATA-HANDLING setting, not a permission. download_file_content returns up to 1 MiB.")
+        # Resolved before the transfer, so a link swapped meanwhile does not move where the file lands.
+        folder = Path(os.path.expanduser(export_dir or DEFAULT_EXPORT_DIR)).resolve()
+        if not folder.is_dir():
+            raise ValueError(f"the export folder {folder} does not exist, so nothing was saved. "
+                             f"Create it, or set CSA_GW_EXPORT_DIR to one that does.")
+        ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file")
+        suffix = _SUFFIXES.get(mime, ".bin")
+        name = fileName or (ref.name if ref.openable else PurePath(ref.name).stem)
+        # Never a path. The contents are often somebody else's, and a folder of the model's choosing
+        # would let them arrive as, say, a project's instruction file.
+        stem = _export._slug(name.removesuffix(suffix))
+        n = 1
+        while True:
+            target = folder / f"{stem}{f'-{n}' if n > 1 else ''}{suffix}"
+            try:
+                # `x` never replaces a file. It refuses a link too, except on Windows, which follows one
+                # that points nowhere and creates the file at the other end.
+                if os.path.islink(target):
+                    raise FileExistsError(target)
+                f = open(target, "xb")      # noqa: SIM115 - closed below, after its identity is noted
+                break
+            except FileExistsError:
+                n += 1
+        ours = os.fstat(f.fileno())
+        try:
+            with f:
+                f.write(data)
+        except OSError as e:
+            # A cut-off file would look finished. Only ours, though: the name may be somebody else's by now.
+            if os.path.lexists(target) and os.path.samestat(ours, os.lstat(target)):
+                target.unlink()
+            raise ToolError(f"could not save {target.name}: {e.strerror}.") from e
+        renamed = " A file of that name already existed, and was left alone." if n > 1 else ""
+        return {"written_path": str(target), "mime_type": mime, "size_bytes": len(data),
+                "detail": f"Written to {target}.{renamed}"}

@@ -328,8 +328,11 @@ class FileCollection:
         from .workspace import parse_file_id
         return self._wrap(self._backend.get_file_metadata(parse_file_id(file_id_or_url)))
 
-    def download(self, file_id_or_url: str) -> bytes:
+    def download(self, file_id_or_url: str, *, max_bytes: int | None = None) -> bytes:
         """Raw bytes of an UPLOADED file, unconverted (`alt=media`).
+
+        With `max_bytes` the transfer stops as soon as it has gone past that, so a result longer
+        than `max_bytes` means the file is too big and what came back is only the start of it.
 
         Not `export`, which is Drive's Google-native conversion and refuses a file it did not
         create. Reading TEXT out of these stays unsupported on purpose - that means parsing an
@@ -338,7 +341,10 @@ class FileCollection:
         extraction is not.
         """
         from .workspace import parse_file_id
-        return self._backend.download_file(parse_file_id(file_id_or_url))
+        file_id = parse_file_id(file_id_or_url)
+        if max_bytes is None:               # a backend written before the limit existed still works
+            return self._backend.download_file(file_id)
+        return self._backend.download_file(file_id, max_bytes=max_bytes)
 
     def create(self, name: str, kind: str, *, parent_id: str | None = None,
                content: str | bytes | None = None) -> FileRef:
@@ -437,6 +443,12 @@ class FileCollection:
         self._require_writable()
         from .workspace import parse_file_id
         return self._backend.trash_file(parse_file_id(file_id_or_url), trashed=not untrash)
+
+    def permissions(self, file_id_or_url: str) -> list[Permission]:
+        """Every grant on any file, including a folder or an uploaded file."""
+        from .permissions import Permission
+        from .workspace import parse_file_id
+        return [Permission.from_api(p) for p in self._backend.list_permissions(parse_file_id(file_id_or_url))]
 
     def share(self, file_id_or_url: str, email: str, role: str = "reader", *,
               notify: bool = True) -> Permission:

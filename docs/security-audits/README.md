@@ -54,10 +54,10 @@ looked for, which is the reason this table exists.
 |---|---|
 | `src/csa_google_workspace/` — top level | **partial** — 22/26 at 2026-09-01 · 68% of lines |
 | `documents/` — per-type content | 2026-07-22 · claude-code |
-| `mcp/` — server, auth flow, config, resources | **partial** — 15/16 at 2026-09-01 · 81% of lines |
-| `mcp/_tools/` — the tool registrations | 2026-08-27 · claude-code · 52% of lines |
+| `mcp/` — server, auth flow, config, resources | **partial** — 15/16 at 2026-09-01 · 80% of lines |
+| `mcp/_tools/` — the tool registrations | 2026-08-27 · claude-code · 50% of lines |
 | `demo/` | 2026-08-27 · claude-code · 81% of lines |
-| `tests/` as code | **partial** — 13/163 at 2026-09-01 · 12% of lines |
+| `tests/` as code | **partial** — 13/165 at 2026-09-01 · 11% of lines |
 | `.github/workflows/` | **partial** — 6/7 at 2026-09-01 · 82% of lines |
 | packaging and secret-scanning config | 2026-08-27 · claude-code · 77% of lines |
 | `scripts/` | **partial** — 6/8 at 2026-09-01 · 46% of lines |

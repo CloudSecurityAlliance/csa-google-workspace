@@ -26,7 +26,7 @@ from ..._environment import ASSISTED_REPORT_LABEL, ISSUES_URL, describe_environm
 from ...policy import Policy
 from .._config import Settings
 from .._schemas import ProblemReportOut
-from ._base import READ
+from ._base import READ, _errors
 
 # Kept short on purpose. A checklist nobody reads is a checklist that does not change what
 # arrives in the tracker; these four are the ones that actually decide whether a report is
@@ -56,6 +56,7 @@ def _scope_shape(scope: object) -> str:
 def register_feedback_tools(app: MCPServer, settings: Settings) -> None:
 
     @app.tool(annotations=READ)
+    @_errors
     def report_a_problem() -> ProblemReportOut:
         """Assemble a bug report for this server: version, OS, Python, and the active policy.
 

@@ -153,6 +153,12 @@ class Settings:
     local_read: bool = True      # apply_comment_actions reading a filled-in register
     local_write: bool = True     # export_comments -> .csv/.xlsx, and write-back of markers
 
+    def current_client_secrets(self) -> str | None:
+        """The OAuth client file, looked for NOW. Somebody can install it while the server is running, and
+        being told it is missing after putting it where the message said is no help (#523)."""
+        default = os.path.expanduser(DEFAULT_CLIENT_SECRETS_PATH)
+        return self.client_secrets or (default if os.path.exists(default) else None)
+
 
 def _policy_and_source(env: Mapping[str, str]) -> tuple[Policy, str]:
     """Build the server's policy from the environment. Three independent bounds:
@@ -201,7 +207,6 @@ def _policy_and_source(env: Mapping[str, str]) -> tuple[Policy, str]:
         read=_scope_from_env(env, READ_ALLOWLIST_VAR),
         modify=_scope_from_env(env, MODIFY_ALLOWLIST_VAR),
     ), source
-
 
 
 def policy_from_env(env: Mapping[str, str]) -> Policy:
@@ -323,14 +328,12 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
 
 
 def settings_from_env(env: Mapping[str, str]) -> Settings:
-    explicit = env.get("CSA_GW_CLIENT_SECRETS")
-    default = os.path.expanduser(DEFAULT_CLIENT_SECRETS_PATH)
     # Resolved once, so the policy and the record of WHICH control produced it cannot disagree.
     policy, capability_source = _policy_and_source(env)
     return Settings(
         token_path=env.get("CSA_GW_TOKEN") or DEFAULT_TOKEN_PATH,
         read_only=(env.get("CSA_GW_READ_ONLY") or "").strip().lower() in _TRUE,
-        client_secrets=explicit or (default if os.path.exists(default) else None),
+        client_secrets=env.get("CSA_GW_CLIENT_SECRETS") or None,
         policy=policy,
         capability_source=capability_source,
         profile=_profile_from_env(env),

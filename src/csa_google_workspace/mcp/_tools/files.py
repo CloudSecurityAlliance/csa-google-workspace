@@ -98,18 +98,18 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
     def get_file_permissions(fileId: str) -> PermissionsOut:
         """Who can reach this file, and at what role.
 
-        `fileId` is a Drive file id or a share URL. Returns every grant — the person or
-        group, their role (`reader`, `commenter`, `writer`, `fileOrganizer`, `organizer`,
-        `owner`), plus two roll-ups: `public` is true when anyone with the link can open it,
+        `fileId` is a Drive file id or a share URL, of any file or folder. Returns every grant — the
+        person or group, their role (`reader`, `commenter`, `writer`, `fileOrganizer`, `organizer`,
+        `owner`), and in `sources` whether it was given here or inherited (null: Google didn't say).
+        Two roll-ups: `public` is true when anyone with the link can open it,
         and `writers` counts the grants that can change the document.
 
         Use this to answer "who else is in this document?" before suggesting an edit, or to
         check whether something confidential is shared more widely than intended. This tool
         only reads; it cannot grant or revoke access."""
-        doc = get_workspace().open(fileId)
-        return permissions_out(doc.permissions)
+        return permissions_out(get_workspace().files.permissions(fileId))
 
-    @app.tool(annotations=READ)
+    @app.tool(annotations=WRITE)
     @_errors
     def export_file_inventory(query: str | None = None, fileIds: list[str] | None = None,
                               subject: str | None = None, destination: str = "rows",

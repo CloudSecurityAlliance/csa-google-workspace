@@ -26,6 +26,17 @@
   open while there is something to review.
 
 ### Fixed
+- **Large downloads no longer go through the conversation** (#543). `download_file_content` takes a file of at most 1 MiB,
+  down from 10. The new `save_file` puts anything up to 100 MiB in your export folder, and never replaces a file. A download
+  now stops at the limit, even if Drive didn't state the size.
+  `CSA_GW_LOCAL_WRITE=0` switches it off.
+- **`export_file_inventory` is no longer marked read-only.** It can create a Sheet or a local file, so a client may now
+  ask you before running it.
+- **`get_file_permissions` works on folders and uploaded files,** and says in `sources` whether access was given on the
+  file or inherited, and from where (#528).
+- **Sign-in problems now say what is wrong.** `whoami` gave no reason when it failed (#516). `authenticate` went on
+  saying the OAuth client file was missing after it was installed, until the server was restarted (#523). `auth_status`
+  said there was no credential when a read-only server had refused a good one; that is now `scope_too_broad` (#488).
 - **For Python callers: a raw batch can no longer post a comment, accept a suggestion or delete content with only `content.write`,** and a
   read-only `Workspace` built on your own backend refuses to create, copy, change, bin or share files. The MCP server
   was not affected by either.

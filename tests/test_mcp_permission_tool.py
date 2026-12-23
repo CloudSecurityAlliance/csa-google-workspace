@@ -1,6 +1,8 @@
 """get_file_permissions — a read, so #82's write-narrow allowlist does not gate it."""
 import asyncio
 
+import pytest
+
 from csa_google_workspace import Workspace
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp.server import create_server
@@ -51,3 +53,28 @@ def test_it_accepts_a_share_url():
 def test_it_is_annotated_read_only():
     tools = {t.name: t for t in asyncio.run(_server().list_tools())}
     assert tools["get_file_permissions"].annotations.read_only_hint is True
+
+
+@pytest.mark.parametrize("mime", ["application/vnd.google-apps.folder", "application/pdf",
+                                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"])
+def test_it_answers_for_folders_and_uploaded_files(mime):
+    """Refused as an unsupported file type until v0.56 (#528), though Drive answers for anything."""
+    be = FakeBackend({"f": {"id": "f", "name": "F", "mimeType": mime}}, permissions={"f": PERMS})
+    out = _out(create_server(lambda: Workspace(be)), "get_file_permissions", {"fileId": "f"})
+    assert len(out["permissions"]) == 3
+
+
+def test_it_says_where_access_comes_from_and_when_google_did_not_say():
+    details = [{"permissionType": "member", "role": "writer", "inherited": True, "inheritedFrom": "drive1"},
+               {"permissionType": "file", "role": "reader", "inherited": False}]
+    out = _out(_server([{**PERMS[1], "permissionDetails": details}, PERMS[2]]), "get_file_permissions",
+               {"fileId": "f"})
+    assert out["permissions"][0]["sources"] == [
+        {"granted_on": "member", "role": "writer", "inherited": True, "inherited_from": "drive1"},
+        {"granted_on": "file", "role": "reader", "inherited": False, "inherited_from": None}]
+    assert out["permissions"][1]["sources"] is None, "unknown, which is not the same as direct"
+
+
+def test_google_is_asked_for_the_inheritance():
+    from csa_google_workspace.backend import ApiBackend
+    assert "permissionDetails" in ApiBackend._PERM_FIELDS
