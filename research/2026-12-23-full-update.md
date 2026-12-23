@@ -136,3 +136,32 @@ notification settings per file, named versions. Assigning a comment is in the AP
 - **Third-party servers were not run.** Their claims come from source and documents.
 - **Nobody using this server was asked.** We are not switching or stopping, so nobody loses anything.
 - **The website was not walked through.**
+
+## How it ended
+
+| Step | Result |
+|---|---|
+| Build | #554 (attached comments, suggestions, copying with comments), #556 and #557. Each fix began with a failing test |
+| Security audit | 29 findings, in new code and old. All but a few were fixed before release ([record](../docs/security-audits/2026-12-23-codex-gpt6/README.md)) |
+| Test of the finished package, installed clean, against Google | 115 demonstration steps passed, 10 skipped. The three sharing tools were not run: they need a recipient (#559) |
+| Release | [v0.56.0](https://github.com/CloudSecurityAlliance/csa-google-workspace/releases/tag/v0.56.0) |
+| Moving users | Not needed: we keep this server |
+
+## Watch plan
+
+| What | How often | How |
+|---|---|---|
+| Google's API documents and release notes | Weekly | `api-review.yml` |
+| Pinned dependencies | Weekly | `relock.yml` |
+| PyPI, release approval and branch protection settings | Weekly | `controls.yml` |
+| What our documents claim | Weekly | `doc-claims.yml` |
+| Known security problems in dependencies | As published | Dependabot alerts |
+| Google's own MCP servers: tool lists | Monthly | **By hand.** Compare with `captures/2026-12-23-*` |
+| The three other servers above | Quarterly | **By hand** |
+| Google's help pages and the website | Quarterly | **By hand,** signed in |
+| Problems people report | Weekly | **By hand:** new issues here |
+
+**Look at the build-or-adopt decision again** when somebody has tested Google's servers signed in, or when Google adds
+a review register or a limit to named files.
+
+Checked by hand on 2026-12-23, after the release was merged: no change in Google's documents, no open security alerts, all settings in place.
