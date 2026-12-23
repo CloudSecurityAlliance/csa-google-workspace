@@ -9,13 +9,18 @@ updates:
       actions:
         patterns: ["*"]
 
-  # THERE IS DELIBERATELY NO `pip` ENTRY (decided 2026-12-23, #471).
+  # SCAN ONLY: `open-pull-requests-limit: 0` means no version-update pull requests, on purpose (#471).
   #
   # Dependabot edits pinned lines one at a time, and the locks in `requirements/` have to be
   # re-resolved as a graph. It found those files even when only `/` was listed, and opened pull
   # requests that could not be installed: #225, #456, #469, #478, #542.
+  # `.github/workflows/relock.yml` re-resolves weekly instead, and opens an issue when pins move.
   #
-  # What replaces it:
-  #   - `.github/workflows/relock.yml` re-resolves weekly and opens an issue when pins have moved.
-  #   - Dependabot ALERTS still report vulnerable versions. They come from the dependency graph,
-  #     not from this file. Checked 2026-12-23: enabled on this repository.
+  # DON'T REMOVE THIS ENTRY (#548). It was removed on 2026-12-23. The locks changed in that same
+  # merge, GitHub did not rebuild its dependency list, and 17 alerts stayed open for versions that
+  # were gone. A new vulnerable version would have been missed the same way.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
