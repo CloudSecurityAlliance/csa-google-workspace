@@ -514,9 +514,15 @@ _DELETES_NO_CONTENT = {"deleteParagraphBullets", "deleteNamedRange", "deleteFilt
 
 
 def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
-    if kind == "addCommentReply":       # a reply can also resolve or reopen; see `_reply_gate`
-        action = ((body or {}).get("post") or {}).get("commentAction", "NO_COMMENT_ACTION_CHANGE")
-        return [COMMENT_REPLY] + [COMMENT_RESOLVE] * (action != "NO_COMMENT_ACTION_CHANGE")
+    # Google also accepts `delete_content_range` for `deleteContentRange` (measured 2026-12-23).
+    first, *rest = kind.split("_")
+    kind = first + "".join(word[:1].upper() + word[1:] for word in rest)
+    if kind == "addCommentReply":
+        # A reply can also resolve or reopen; see `_reply_gate`. Only one that is plainly neither is let off.
+        post = (body or {}).get("post") or {}
+        plain = set(post) <= {"content", "commentAction"} and (
+            post.get("commentAction", "NO_COMMENT_ACTION_CHANGE") == "NO_COMMENT_ACTION_CHANGE")
+        return [COMMENT_REPLY] if plain else [COMMENT_REPLY, COMMENT_RESOLVE]
     if kind in _ALSO_NEEDS:
         return [_ALSO_NEEDS[kind]]
     deletes = kind.startswith("delete") and kind not in _DELETES_NO_CONTENT

@@ -586,3 +586,18 @@ def test_the_fake_makes_no_suggestion_when_nothing_matched():
     doc = Workspace(fake()).open("d")
     assert doc.replace_text("missing", "x", suggest=True) == 0 and doc.suggestions == []
     assert doc.replace_text("beta", "x", suggest=True) == 1 and len(doc.suggestions) == 1
+
+
+@pytest.mark.parametrize("request_, needs", [
+    ({"delete_content_range": {}}, "content.delete"), ({"accept_suggestion": {}}, "content.delete"),
+    ({"insert_comment": {}}, "comment.create"),
+    ({"addCommentReply": {"post": {"comment_action": "RESOLVE"}}}, "comment.resolve"),
+    ({"addCommentReply": {"post": {"commentAction": 2}}}, "comment.resolve"),
+    ({"addCommentReply": {"post": {"content": "x", "newField": 1}}}, "comment.resolve"),
+    ({"add_comment_reply": {}}, "comment.reply")])
+def test_googles_other_spelling_does_not_get_past_the_check(request_, needs):
+    """Google accepts `delete_content_range` for `deleteContentRange` (measured 2026-12-23: it deleted)."""
+    from csa_google_workspace.policy import COMMENT_REPLY, CONTENT_WRITE, Policy, PolicyBackend
+    allowed = [CONTENT_WRITE] + [COMMENT_REPLY] * (needs == "comment.resolve")
+    with pytest.raises(exc.ReadOnlyError, match=needs.replace(".", r"\.")):
+        PolicyBackend(fake(), Policy.of(*allowed)).docs_batch_update("d", [request_])
