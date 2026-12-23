@@ -261,17 +261,20 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
     @app.tool(annotations=WRITE)
     @_errors
-    def copy_file(fileId: str, name: str | None = None,
-                  parentId: str | None = None) -> FileRefOut:
+    def copy_file(fileId: str, name: str | None = None, parentId: str | None = None,
+                  includeComments: bool = False) -> FileRefOut:
         """Duplicate a file. `fileId` is an id or a share URL.
 
-        **THE COPY HAS NO COMMENTS.** This tool does not copy them. Drive itself can copy the
-        open ones, but that is not built here yet (#339), so there is no argument for it.
+        **THE COPY HAS NO COMMENTS unless you pass `includeComments=true`,** and then only the OPEN
+        ones. Resolved comments are always left behind.
 
         Say this before copying a document somebody has reviewed. Duplicating a reviewed
-        document to make a "v2" silently leaves the entire review behind, and the copy looks
-        complete: same text, same title, no warning. If the comments matter, export them first
+        document to make a "v2" silently leaves the review behind, and the copy looks
+        complete: same text, same title, no warning. To keep all of it, export first
         with `export_comments`.
+
+        Ask before including them if the copy is for somebody outside the review: whoever can open the
+        copy can read them.
 
         The copy is a **new file with a new id**, so it is not covered by the modify allowlist
         even if the original was — writing to it will be refused unless an operator lists it.
@@ -280,7 +283,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         Requires `file.create`, and the SOURCE in the read allowlist. The copy gets a new id,
         which the modify allowlist does not list either, so copying cannot produce a writable
         duplicate of something unwritable."""
-        return file_ref_out(get_workspace().files.copy(fileId, name=name, parent_id=parentId))
+        return file_ref_out(get_workspace().files.copy(
+            fileId, name=name, parent_id=parentId, include_comments=includeComments))
 
     # ── File lifecycle ────────────────────────────────────────────────────────────────
     #

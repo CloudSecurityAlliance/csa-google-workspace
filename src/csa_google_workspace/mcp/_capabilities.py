@@ -53,6 +53,8 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     # A read. Accepting or rejecting is not built here yet (#364); it would be a separate tool
     # with a capability of its own.
     "list_suggestions": None,
+    "accept_suggestion": CONTENT_DELETE,
+    "reject_suggestion": CONTENT_WRITE,
     "list_notes": None,                # a read; notes are read-only in this library
     # All three are reads, and read-only by CONSTRUCTION rather than by configuration: there is
     # no write counterpart anywhere in the library, and no capability that would enable one.

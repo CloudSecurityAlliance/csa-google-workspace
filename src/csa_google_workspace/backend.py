@@ -4,7 +4,7 @@ message says whose limit it is."""
 import copy
 from typing import Any, Protocol
 
-from . import _errors
+from . import _anchoring, _errors
 from . import exceptions as exc
 
 # A decoded Google API JSON object. Parameterizes the bare `dict` the Backend once used,
@@ -17,7 +17,18 @@ class Backend(Protocol):
     def get_file_metadata(self, file_id: str) -> JsonDict: ...
     def list_permissions(self, file_id: str) -> list[JsonDict]: ...
     def accept_suggestion(self, file_id: str, suggestion_id: str) -> None: ...
-    def create_cell_anchored_comment(self, file_id: str, cell: str, text: str) -> None: ...
+    def reject_suggestion(self, file_id: str, suggestion_id: str) -> None: ...
+    def get_suggestion_threads(self, file_id: str) -> list[JsonDict]: ...
+    def docs_suggest(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
+    # Attached comments, one method per editor because each names a place its own way. All return
+    # the comment in the shape `create_comment` returns it.
+    def docs_insert_comment(self, file_id: str, content: str, *, start: int, end: int,
+                            tab_id: str | None = None, revision_id: str | None = None) -> JsonDict: ...
+    def sheets_insert_comment(self, file_id: str, content: str, *, sheet_id: int, row: int,
+                              column: int) -> JsonDict: ...
+    def slides_insert_comment(self, file_id: str, content: str, *, object_id: str,
+                              start: int | None = None, end: int | None = None,
+                              revision_id: str | None = None) -> JsonDict: ...
     def list_comments(self, file_id: str, include_deleted: bool = False,
                       start_modified_time: str | None = None) -> list[JsonDict]: ...
     def get_comment(self, file_id: str, comment_id: str,
@@ -63,8 +74,8 @@ class Backend(Protocol):
     def resolve_access_proposal(self, file_id: str, proposal_id: str, *, action: str,
                                 roles: list[str] | None = None, view: str | None = None,
                                 notify: bool = True) -> None: ...
-    def copy_file(self, file_id: str, *, name: str | None = None,
-                  parent_id: str | None = None) -> JsonDict: ...
+    def copy_file(self, file_id: str, *, name: str | None = None, parent_id: str | None = None,
+                  include_comments: bool = False) -> JsonDict: ...
     def get_document(self, file_id: str, suggestions_view_mode: str | None = None) -> JsonDict: ...
     def get_spreadsheet(self, file_id: str) -> JsonDict: ...
     def get_drive(self, drive_id: str) -> JsonDict: ...
@@ -87,7 +98,8 @@ class FakeBackend:
     def __init__(self, files, *, documents=None, spreadsheets=None,
                  values=None, presentations=None, exports=None, media=None, comments=None,
                  permissions=None, access_proposals=None, file_labels=None,
-                 label_definitions=None, drives=None, about_user=None):
+                 label_definitions=None, drives=None, about_user=None,
+                 suggestion_threads=None):
         # `None` is distinct from `{}`: a fixture that never sets this gets a usable default
         # identity, while `about_user={}` models the real and separately-interesting case of
         # Drive answering `about.get` with no `user` node at all - which `whoami` must report as
@@ -121,6 +133,7 @@ class FakeBackend:
         # (Drive v3, opaque ids) and what a label IS (the Drive Labels API, names).
         self._file_labels = {fid: list(ls) for fid, ls in (file_labels or {}).items()}
         self._label_definitions = dict(label_definitions or {})
+        self._suggestion_threads = suggestion_threads or {}
         self._writes = []
 
     def get_about_user(self) -> dict:
@@ -137,17 +150,50 @@ class FakeBackend:
         # matching what an ordinary (non-admin) user sees for a drive they are not a member of.
         return self._fixture(self._drives, drive_id, "shared drive")
 
-    def accept_suggestion(self, file_id: str, suggestion_id: str) -> None:
-        raise exc.UnsupportedOperation(
-            "FAKE BACKEND: accept_suggestion is not implemented by the in-memory double. "
-            "This says nothing about whether Google supports it - see ApiBackend for the "
-            "measured answer. A test asserting 'unsupported' against this fake would be "
-            "asserting the double's limits, not the product's.")
+    def accept_suggestion(self, file_id, suggestion_id):
+        self._decide(file_id, suggestion_id, "ACCEPTED")
+        self._writes.append((file_id, "accept-suggestion", suggestion_id))
 
-    def create_cell_anchored_comment(self, file_id: str, cell: str, text: str) -> None:
-        raise exc.UnsupportedOperation(
-            "FAKE BACKEND: cell-anchored comment creation is not implemented by the in-memory "
-            "double, matching ApiBackend - which has not built it either. See there.")
+    def reject_suggestion(self, file_id, suggestion_id):
+        self._decide(file_id, suggestion_id, "REJECTED")
+        self._writes.append((file_id, "reject-suggestion", suggestion_id))
+
+    def _decide(self, file_id, suggestion_id, status):
+        for thread in self._suggestion_threads.get(file_id, []):
+            if thread["suggestionId"] == suggestion_id:
+                thread["status"] = status
+
+    def get_suggestion_threads(self, file_id):
+        return copy.deepcopy(self._suggestion_threads.get(file_id, []))
+
+    def docs_suggest(self, file_id, requests):
+        self._writes.append((file_id, "docs-suggest", requests))
+        # Listed, as Google lists it. The document itself is untouched, so its text shows no change.
+        self._suggestion_threads.setdefault(file_id, []).append({
+            "suggestionId": self._new_id("suggest."), "status": "OPEN", "summaryText": "a suggested edit",
+            "headPost": {"author": {"displayName": "Fake User", "me": True}}})
+        return self._replace_all_text_reply(file_id, requests)
+
+    def _attached(self, file_id, content, where, quote=None):
+        raw = self.create_comment(file_id, content)
+        extra = {"anchor": "anchor-" + raw["id"]}
+        if quote:
+            extra["quotedFileContent"] = {"value": quote}
+        self._comments[(file_id, raw["id"])].update(extra)
+        self._writes.append((file_id, "attached-comment", where))
+        return copy.deepcopy(self._comments[(file_id, raw["id"])])
+
+    def docs_insert_comment(self, file_id, content, *, start, end, tab_id=None, revision_id=None):
+        quote = _anchoring.text_at(self._documents.get(file_id, {}), tab_id, start, end)
+        return self._attached(file_id, content, {"start": start, "end": end, "tab_id": tab_id,
+                                                 "revision_id": revision_id}, quote)
+
+    def sheets_insert_comment(self, file_id, content, *, sheet_id, row, column):
+        return self._attached(file_id, content, {"sheet_id": sheet_id, "row": row, "column": column})
+
+    def slides_insert_comment(self, file_id, content, *, object_id, start=None, end=None, revision_id=None):
+        return self._attached(file_id, content, {"object_id": object_id, "start": start, "end": end,
+                                                 "revision_id": revision_id})
 
     def _new_id(self, prefix):
         self._seq += 1
@@ -448,7 +494,7 @@ class FakeBackend:
                     "emailAddress": proposal.get("requesterEmailAddress")}
             self._permissions.setdefault(file_id, []).append(perm)
 
-    def copy_file(self, file_id, *, name=None, parent_id=None):
+    def copy_file(self, file_id, *, name=None, parent_id=None, include_comments=False):
         source = self.get_file_metadata(file_id)       # raises NotFoundError
         self._seq += 1
         new_id = f"copy{self._seq}"
@@ -457,6 +503,10 @@ class FakeBackend:
         if parent_id:
             meta["parents"] = [parent_id]
         self._files[new_id] = meta
+        if include_comments:        # as Drive does: open threads, under the same ids
+            for raw in self.list_comments(file_id):
+                if not raw.get("resolved"):
+                    self._comments[(new_id, raw["id"])] = raw
         return copy.deepcopy(meta)
 
     def search_files(self, query, *, page_size=25, order_by=None, page_token=None):
@@ -630,23 +680,58 @@ class ApiBackend:
             .get(driveId=drive_id,
                  fields="id,name,createdTime,hidden,restrictions").execute)
 
-    def accept_suggestion(self, file_id: str, suggestion_id: str) -> None:
-        raise exc.UnsupportedOperation(
-            "NOT BUILT: this server cannot accept or reject a suggestion yet. Google's Docs API "
-            "can: `acceptSuggestion` and `rejectSuggestion` have been generally available since "
-            "2026-09-30. Adding them here is #364, and no setting turns it on. Until then a "
-            "person accepts or rejects it in the document."
-        )
+    # -- suggestions and attached comments: the editors' own APIs, generally available since
+    # 2026-09-30. Measured in experiments/native-comments/.
 
-    def create_cell_anchored_comment(self, file_id: str, cell: str, text: str) -> None:
-        raise exc.UnsupportedOperation(
-            "NOT BUILT: this server cannot anchor a new comment to a cell yet. Google's Sheets "
-            "API can: `insertComment` with a `coordinate` has been generally available since "
-            "2026-09-30. Adding it here is #364, and no setting turns it on. The Drive API this "
-            "server uses for comments cannot do it: an anchor sent that way is stored and then "
-            "ignored by the editors (measured 2026-07-09). Available now: `create_comment(cell=)` "
-            "posts a file-level comment with a link to the cell."
-        )
+    def _docs_request(self, file_id, requests, **control):
+        body = {"requests": requests, **({"writeControl": control} if control else {})}
+        return _errors.call(self._services.docs.documents().batchUpdate(
+            documentId=file_id, body=body).execute, idempotent=False)
+
+    def accept_suggestion(self, file_id, suggestion_id):
+        self._docs_request(file_id, [{"acceptSuggestion": {"suggestionId": suggestion_id}}])
+
+    def reject_suggestion(self, file_id, suggestion_id):
+        self._docs_request(file_id, [{"rejectSuggestion": {"suggestionId": suggestion_id}}])
+
+    def docs_suggest(self, file_id, requests):
+        """The requests, written as suggestions. The mode is fixed here so no caller can forget it: without
+        it, the same call edits the document."""
+        return self._docs_request(file_id, requests, writeMode="SUGGEST")
+
+    def get_suggestion_threads(self, file_id):
+        # Google answers 400 unless all three are sent (measured 2026-12-23).
+        doc = _errors.call(self._services.docs.documents().get(
+            documentId=file_id, includeTabsContent=True, commentsViewMode="COMMENTS_VIEW_MODE_INCLUDED",
+            suggestionsViewMode="SUGGESTIONS_INLINE", fields="suggestions").execute)
+        return doc.get("suggestions", [])
+
+    @staticmethod
+    def _inserted(response):
+        return _anchoring.drive_comment(response["replies"][0]["insertComment"]["commentThread"])
+
+    def docs_insert_comment(self, file_id, content, *, start, end, tab_id=None, revision_id=None):
+        place = {"startIndex": start, "endIndex": end, **({"tabId": tab_id} if tab_id else {})}
+        # Refused if the document changed since the text was found, rather than landing somewhere else.
+        control = {"requiredRevisionId": revision_id} if revision_id else {}
+        return self._inserted(self._docs_request(
+            file_id, [{"insertComment": {"content": content, "range": place}}], **control))
+
+    def sheets_insert_comment(self, file_id, content, *, sheet_id, row, column):
+        place = {"sheetId": sheet_id, "rowIndex": row, "columnIndex": column}
+        return self._inserted(_errors.call(self._services.sheets.spreadsheets().batchUpdate(
+            spreadsheetId=file_id, body={"requests": [{"insertComment": {
+                "content": content, "coordinate": place}}]}).execute, idempotent=False))
+
+    def slides_insert_comment(self, file_id, content, *, object_id, start=None, end=None, revision_id=None):
+        place = {"objectId": object_id} if start is None else {"shapeTextAnchor": {
+            "objectId": object_id,
+            "textRange": {"type": "FIXED_RANGE", "startIndex": start, "endIndex": end}}}
+        body: JsonDict = {"requests": [{"insertComment": {"content": content, **place}}]}
+        if revision_id:
+            body["writeControl"] = {"requiredRevisionId": revision_id}
+        return self._inserted(_errors.call(self._services.slides.presentations().batchUpdate(
+            presentationId=file_id, body=body).execute, idempotent=False))
 
     # `mentionedEmailAddresses` and `assigneeEmailAddress` must be NAMED (#398). They are
     # real fields - a mask accepts them where an invented name is refused - and `fields=*`
@@ -857,7 +942,7 @@ class ApiBackend:
         return _errors.call(self._services.drive.files().create(**kw).execute,
                             idempotent=False)
 
-    def copy_file(self, file_id, *, name=None, parent_id=None):
+    def copy_file(self, file_id, *, name=None, parent_id=None, include_comments=False):
         body = {}
         if name:
             body["name"] = name
@@ -866,7 +951,7 @@ class ApiBackend:
         return _errors.call(
             self._services.drive.files().copy(
                 fileId=file_id, body=body, fields=self._NEW_FILE_FIELDS,
-                supportsAllDrives=True).execute,
+                copyComments=include_comments, supportsAllDrives=True).execute,
             idempotent=False)
 
     def update_file_metadata(self, file_id, *, name=None, add_parent=None,

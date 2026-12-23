@@ -379,22 +379,19 @@ class FileCollection:
             name, mime, parent_id=parent_id, content=payload, content_mime_type=source_mime)
         return self._wrap(raw)
 
-    def copy(self, file_id_or_url: str, *, name: str | None = None,
-             parent_id: str | None = None) -> FileRef:
-        """Duplicate a file. The copy is a new file with a new id — **and no comments.**
+    def copy(self, file_id_or_url: str, *, name: str | None = None, parent_id: str | None = None,
+             include_comments: bool = False) -> FileRef:
+        """Duplicate a file. The copy is a new file with a new id — **and no comments** unless asked.
 
-        This method does not ask Drive for them. Since 2026-09-02 `files.copy` has a
-        `copyComments` option that copies the open threads; passing it is #339. Without it, a
-        copy of a document carrying one anchored comment came back with none (measured
-        2026-08-31).
-
-        That matters more here than in a general Drive library: duplicating a reviewed document
-        leaves the whole review behind, and the copy looks complete. Export first if the comments
-        are the point.
+        `include_comments` copies the OPEN threads, attached to the same places (Drive's
+        `copyComments`). Resolved threads are left behind either way (measured 2026-12-23), so export
+        first if the whole review matters. It is off by default because whoever can open the copy can
+        read them.
         """
         from .workspace import parse_file_id
         return self._wrap(self._backend.copy_file(
-            parse_file_id(file_id_or_url), name=name, parent_id=parent_id))
+            parse_file_id(file_id_or_url), name=name, parent_id=parent_id,
+            include_comments=include_comments))
 
 
     # -- lifecycle: any file, including folders -----------------------------

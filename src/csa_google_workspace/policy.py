@@ -419,6 +419,7 @@ _GATES: dict[str, Gate] = {
     # file is the same disclosure as handing over the text of a Google one.
     "download_file": READS_FILE,
     "get_document": READS_FILE,
+    "get_suggestion_threads": READS_FILE,
     "get_spreadsheet": READS_FILE,
     "get_sheet_notes": READS_FILE,
     "get_values": READS_FILE,
@@ -484,10 +485,15 @@ _GATES: dict[str, Gate] = {
     "sheets_values_clear": Gate(CONTENT_WRITE, MODIFY),
     "sheets_batch_update": Gate(CONTENT_WRITE, MODIFY),
     "slides_batch_update": Gate(CONTENT_WRITE, MODIFY),
-    # Not built yet (#364); ApiBackend raises UnsupportedOperation. Gated already so that building
-    # them cannot add an ungated write.
-    "accept_suggestion": Gate(CONTENT_WRITE, MODIFY),
-    "create_cell_anchored_comment": Gate(COMMENT_CREATE, MODIFY),
+    # Accepting somebody's suggested deletion removes the text, exactly as deleting it would, and an id
+    # does not say which kind it is. So accepting costs what deleting costs. Rejecting changes nothing
+    # in the document, and neither does writing a suggestion, a suggested deletion included.
+    "accept_suggestion": Gate(CONTENT_DELETE, MODIFY),
+    "reject_suggestion": Gate(CONTENT_WRITE, MODIFY),
+    "docs_suggest": Gate(CONTENT_WRITE, MODIFY),
+    "docs_insert_comment": Gate(COMMENT_CREATE, MODIFY),
+    "sheets_insert_comment": Gate(COMMENT_CREATE, MODIFY),
+    "slides_insert_comment": Gate(COMMENT_CREATE, MODIFY),
 }
 
 

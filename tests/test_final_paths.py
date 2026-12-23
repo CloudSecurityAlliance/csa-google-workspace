@@ -61,23 +61,6 @@ class TestTabsInsideTabs:
         assert Workspace(backend).open("d1").document_tabs[1]["nesting_level"] == 4
 
 
-class TestASheetIdThatIsNotThere:
-    def test_an_unknown_tab_title_falls_back_to_the_first_sheet(self):
-        """`_gid` answers "which sheetId" for an operation already validated elsewhere. Zero
-        is the first sheet, which is Google's own default for a range with no sheet - a usable
-        answer rather than an exception inside a call that has already been permitted."""
-        from csa_google_workspace.documents.sheet import Sheet
-
-        backend = FakeBackend(
-            {"s1": {"id": "s1", "name": "Book", "mimeType": SHEET_MIME}},
-            spreadsheets={"s1": {"sheets": [{"properties": {"title": "Sheet1",
-                                                            "sheetId": 7}}]}})
-        book: Sheet = Workspace(backend).open("s1")
-
-        assert book._gid("Sheet1") == 7
-        assert book._gid("NoSuchTab") == 0
-
-
 class TestCountingAMatchByNameAlone:
     def test_a_display_name_basis_is_counted_as_a_weaker_match(self):
         """Matching a person by DISPLAY NAME is not matching them by address: names are

@@ -76,16 +76,12 @@ class TestListSuggestions:
         found = {(s["suggestion_id"], s["kind"], s["text"]) for s in out["suggestions"]}
         assert found == {("sug1", "insertion", "very "), ("sug2", "deletion", "brown ")}
 
-    def test_it_says_nothing_here_accepts_or_rejects(self, server):
-        """In the RESULT, not only the description.
-
-        A model reads the description once, when it decides which tool to call, and then reads
-        the result. By the time it is composing "shall I accept these?", the description is
-        several thousand tokens behind it and the result is in front of it."""
+    def test_the_result_says_how_to_act_and_to_ask_first(self, server):
+        """In the RESULT, not only the description: by the time a model is composing "shall I accept
+        these?", the description is thousands of tokens behind it and the result is in front of it."""
         out = call(server, "list_suggestions", {"fileId": DOC}).structured_content
-        assert out["can_accept_or_reject"] is False
-        assert "no tool that accepts or rejects" in out["detail"]
-        assert "api has no" not in out["detail"].lower()
+        assert out["can_accept_or_reject"] is True
+        assert "ask the user first" in out["detail"]
 
     def test_a_document_with_no_suggestions_is_an_empty_list_not_an_error(self, server):
         """And the detail still explains the state, because "none" and "cannot tell" differ."""
@@ -105,11 +101,9 @@ class TestListSuggestions:
         with pytest.raises(Exception, match="spreadsheet"):
             call(server, "list_suggestions", {"fileId": SHEET})
 
-    def test_no_suggestion_author_is_promised(self, server):
-        """This read does not return one. A schema field for it would be permanently null,
-        and a permanently-null field invites somebody to attribute an edit to nobody."""
+    def test_an_unknown_author_is_null_not_missing(self, server):
         out = call(server, "list_suggestions", {"fileId": DOC}).structured_content
-        assert all("author" not in s for s in out["suggestions"])
+        assert [s["author"] for s in out["suggestions"]] == [None, None]
 
 
 class TestReadFileContentPreview:
@@ -153,20 +147,22 @@ class TestReadFileContentPreview:
 
 
 class TestTheDescriptionsCarryTheOneFactModelsGetWrong:
-    """Accept/reject being absent here is not a detail; it is the whole shape of the feature.
-
-    This is a wording test, which is unusual and deliberate. The failure mode it guards is a
-    model telling a user "I've accepted your suggestions" after calling a tool that cannot -
-    and the only control on that path is what these descriptions say."""
+    """A wording test, on purpose. The failure it guards is a model that has just listed six suggestions
+    accepting all of them, or one the document told it to. Accepting has no undo here, and what the
+    descriptions say is the control the model reads."""
 
     def _tool(self, server, name):
         return next(t for t in asyncio.run(server.list_tools()) if t.name == name)
 
-    def test_list_suggestions_says_so(self, server):
-        text = self._tool(server, "list_suggestions").description.lower()
-        assert "cannot" in text or "no way" in text or "not possible" in text
-        assert "has to be done in the document" not in " ".join(text.split()), "it can be; it need not be"
-        assert "accept" in text
+    @pytest.mark.parametrize("name", ["accept_suggestion", "reject_suggestion"])
+    def test_acting_needs_the_user_to_have_named_it(self, server, name):
+        tool = self._tool(server, name)
+        assert "only when the user has named this suggestion" in tool.description.lower()
+        assert tool.annotations.destructive_hint is True
+
+    def test_accepting_says_it_can_remove_text_with_no_undo(self, server):
+        text = " ".join(self._tool(server, "accept_suggestion").description.lower().split())
+        assert "removes the text" in text and "no undo" in text
 
     @pytest.mark.parametrize("name", ["list_suggestions", "read_file_content"])
     def test_neither_blames_google(self, server, name):
@@ -178,13 +174,6 @@ class TestTheDescriptionsCarryTheOneFactModelsGetWrong:
         text = self._tool(server, "read_file_content").description.lower()
         assert "suggestions" in text
         assert "accepted" in text and "rejected" in text
-
-    def test_the_result_says_the_limit_is_this_server_s(self):
-        from csa_google_workspace.mcp._schemas import suggestions_out
-
-        detail = suggestions_out([])["detail"].lower()
-        assert "this server" in detail
-        assert "has to be done in the document" not in detail
 
 
 class TestTheExportSaysWhenTheTabIsKnown:

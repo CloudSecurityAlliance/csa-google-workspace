@@ -1,14 +1,41 @@
-from .. import _content, _context, _formats
+from .. import _anchoring, _content, _context, _formats
 from .. import suggestions as _suggestions
 from ..base import Document, occurrences_changed
+from ..comments import Comment
 
 _VIEW = {"inline": "SUGGESTIONS_INLINE", "accepted": "PREVIEW_SUGGESTIONS_ACCEPTED",
          "rejected": "PREVIEW_WITHOUT_SUGGESTIONS"}
 
 
 class Doc(Document):
-    """Google Docs: read (as_text/paragraphs/suggestions) + write. Accept/reject of suggestions is not
-    built yet (#364), though Google's API offers it."""
+    """Google Docs: read (as_text/paragraphs/suggestions) + write, directly or as suggestions."""
+
+    def create_comment(self, content: str, *, quote: str | None = None) -> Comment:
+        """Comment on the document, or on the one place where `quote` appears in its body.
+
+        The text must match exactly once. Otherwise nothing is posted, and the error says why.
+        """
+        if quote is None:
+            return super().create_comment(content)
+        self._require_writable()
+        _anchoring.check_comment(content, quote)
+        doc = self._backend.get_document(self.id, "SUGGESTIONS_INLINE")    # positions count suggested text
+        tab, start, end = _anchoring.only(_anchoring.find_in_doc(doc, quote), quote, "the document's body")
+        return self.comments._wrap(self._backend.docs_insert_comment(
+            self.id, content, start=start, end=end, tab_id=tab, revision_id=doc.get("revisionId")))
+
+    def accept_suggestion(self, suggestion_id: str) -> None:
+        """Apply a suggestion. Needs `content.delete`: accepting a suggested deletion removes the text."""
+        self._require_writable()
+        self._backend.accept_suggestion(self.id, suggestion_id)
+
+    def reject_suggestion(self, suggestion_id: str) -> None:
+        self._require_writable()
+        self._backend.reject_suggestion(self.id, suggestion_id)
+
+    def _write(self, requests: list, suggest: bool) -> dict:
+        write = self._backend.docs_suggest if suggest else self._backend.docs_batch_update
+        return write(self.id, requests)
 
     def comment_contexts(self, comments: list, *, paragraphs: int = 0) -> list:
         """The passage around each comment's anchor — one `Context` per comment, aligned to input.
@@ -49,19 +76,21 @@ class Doc(Document):
     @property
     def suggestions(self) -> list[_suggestions.Suggestion]:
         doc = self._backend.get_document(self.id, "SUGGESTIONS_INLINE")
-        return _suggestions.extract_suggestions(doc)
+        return _suggestions.extract_suggestions(doc, self._backend.get_suggestion_threads(self.id))
 
     @property
     def paragraphs(self) -> list[str]:
         return _content.doc_paragraphs(self._backend.get_document(self.id))
 
-    def replace_text(self, find: str, replace: str, match_case: bool = True) -> int:
+    def replace_text(self, find: str, replace: str, match_case: bool = True, *,
+                     suggest: bool = False) -> int:
         self._require_writable()
-        resp = self._backend.docs_batch_update(self.id, [{"replaceAllText": {
-            "containsText": {"text": find, "matchCase": match_case}, "replaceText": replace}}])
+        resp = self._write([{"replaceAllText": {
+            "containsText": {"text": find, "matchCase": match_case}, "replaceText": replace}}], suggest)
         return occurrences_changed(resp)
 
-    def insert_text(self, text: str, at: int, tab_id: str | None = None) -> None:
+    def insert_text(self, text: str, at: int, tab_id: str | None = None, *,
+                    suggest: bool = False) -> None:
         """Insert text at a character index, optionally in a named tab.
 
         `tab_id` added in v0.45.0 (#390). Without it the Docs API applies the request to the
@@ -79,10 +108,9 @@ class Doc(Document):
         location: dict = {"index": at}
         if tab_id:
             location["tabId"] = tab_id
-        self._backend.docs_batch_update(self.id, [{"insertText": {"location": location,
-                                                                  "text": text}}])
+        self._write([{"insertText": {"location": location, "text": text}}], suggest)
 
-    def append_text(self, text: str, tab_id: str | None = None) -> None:
+    def append_text(self, text: str, tab_id: str | None = None, *, suggest: bool = False) -> None:
         """Add text to the end of the document — or of one tab.
 
         **This appended to the START of every Google Doc until v0.45.0 (#391).** It read
@@ -125,11 +153,12 @@ class Doc(Document):
         location: dict = {"index": max(1, end - 1)}
         if target:
             location["tabId"] = target
-        self._backend.docs_batch_update(self.id, [{"insertText": {"location": location,
-                                                                  "text": text}}])
+        self._write([{"insertText": {"location": location, "text": text}}], suggest)
 
-    def delete_range(self, start: int, end: int, tab_id: str | None = None) -> None:
-        """Delete a character range. **Requires `content.delete`, not `content.write`.**
+    def delete_range(self, start: int, end: int, tab_id: str | None = None, *,
+                     suggest: bool = False) -> None:
+        """Delete a character range. **Requires `content.delete`, not `content.write`** — unless it
+        is only suggested, which removes nothing until somebody accepts.
 
         Moved off `docs_batch_update` onto a dedicated backend method in v0.36.0, so the gate can
         differ: the generic batch method cannot tell a delete from an edit, and a delete riding on
@@ -139,7 +168,11 @@ class Doc(Document):
         is what every index-addressed Docs request does. Get ids from `tabs`.
         """
         self._require_writable()
-        self._backend.docs_delete_range(self.id, start, end, tab_id)
+        if suggest:
+            span = {"startIndex": start, "endIndex": end, **({"tabId": tab_id} if tab_id else {})}
+            self._backend.docs_suggest(self.id, [{"deleteContentRange": {"range": span}}])
+        else:
+            self._backend.docs_delete_range(self.id, start, end, tab_id)
 
     @property
     def document_tabs(self) -> list[dict]:

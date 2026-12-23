@@ -2,10 +2,10 @@ import logging
 import re
 from dataclasses import dataclass
 
-from .. import _cellmap
+from .. import _anchoring, _cellmap
 from .. import exceptions as exc
 from ..base import Document
-from ..comments import Comment
+from ..comments import Comment, CommentCollection, Location
 
 # A RUNTIME import, and it has to stay one: `protected_ranges` calls `ProtectedRange.from_api`.
 # `ruff --fix` will move an annotation-only import into the `TYPE_CHECKING` block, which is
@@ -192,14 +192,6 @@ class Sheet(Document):
             return title
         return "'" + title.replace("'", "''") + "'"
 
-    def _gid(self, title=None):
-        sheets = self._backend.get_spreadsheet(self.id).get("sheets", [])
-        for s in sheets:
-            props = s.get("properties", {})
-            if title is None or props.get("title") == title:
-                return props.get("sheetId", 0)
-        return 0
-
     @staticmethod
     def _render(rows: list) -> str:
         return "\n".join("\t".join(str(c) for c in row) for row in rows)
@@ -226,9 +218,21 @@ class Sheet(Document):
         self._cell_map_cache = None
         if cell is None:
             return super().create_comment(content)
-        gid = self._gid()
-        link = f"{self.url.split('/edit')[0]}/edit#gid={gid}&range={cell}"
-        return super().create_comment(f"{content}\n\n{link}")
+        _anchoring.check_comment(content)
+        name, bare = _anchoring.split_tab(cell)
+        row, column = _anchoring.cell_position(bare)
+        tabs = self.tab_details
+        if name is None and len(tabs) > 1:
+            raise ValueError(f"nothing was posted: this spreadsheet has {len(tabs)} tabs, so {bare!r} is ambiguous. "
+                             f"Name the tab, as in 'Tab name'!{bare}. Tabs: {[t['title'] for t in tabs]}")
+        title = tabs[0]["title"] if name is None else self.resolve_tab(name)
+        sheet_id = next(t["sheet_id"] for t in tabs if t["title"] == title)
+        raw = self._backend.sheets_insert_comment(self.id, content, sheet_id=sheet_id, row=row, column=column)
+        # Built without `comments._wrap`, whose locate hook would download the workbook to find the cell
+        # that was just named.
+        made = CommentCollection(self._backend, self.id, self.read_only)._wrap(raw)
+        made.location = Location(cell=f"{_col(column)}{row + 1}", row=row + 1, col=column + 1, tab=title)
+        return made
 
     def _cell_map(self) -> dict:
         if self._cell_map_cache is not None:

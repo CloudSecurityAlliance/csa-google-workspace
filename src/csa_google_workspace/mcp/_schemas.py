@@ -34,7 +34,7 @@ class CommentOut(TypedDict):
     content: str | None
     resolved: bool
     created_time: str | None
-    cell: str | None          # where DRIVE anchored it: A1 for anything created via the API
+    cell: str | None          # where it is attached; A1 for one made through Drive's comment API
     tab: str | None           # which sheet that cell is on; None when it could not be resolved
     linked_cell: str | None   # the cell its deep link points at, if it has one
     # Whether the comment is about SOMETHING SPECIFIC rather than about the file as a whole.
@@ -556,10 +556,10 @@ class TextOut(TypedDict):
 
 class SuggestionOut(TypedDict):
     suggestion_id: str
-    kind: str                         # insertion | deletion
+    kind: str                         # insertion | deletion | other (no text of its own)
     text: str
-    # No `author`. The Docs API does not expose one, and a permanently-null field is an
-    # invitation to attribute somebody's edit to nobody.
+    author: str | None                # a display name; null when Google did not say
+    summary: str | None               # Google's words for the WHOLE suggestion; show the user this
 
 
 class SuggestionsOut(TypedDict):
@@ -662,9 +662,8 @@ def comment_out(comment: Any) -> CommentOut:
         "created_time": _iso(comment.created_time),
         # Two different facts, and conflating them under one name misled an end-to-end run
         # into reporting the wrong cell to a user. `cell` is where DRIVE anchored the comment
-        # -- which for anything created through the API is A1, always, because the API cannot
-        # anchor a comment to a cell at all. `linked_cell` is the cell the deep link points
-        # at, which is what somebody asked for.
+        # -- A1 for one made before v0.56 with `cell=`, or by any other tool that uses Drive's comment
+        # API, which cannot attach to a cell. `linked_cell` is the cell such a comment's link points at.
         "cell": getattr(location, "cell", None) if location else None,
         # Which sheet `cell` is on. None means the sheet could not be resolved from the export,
         # NOT the first sheet - on a multi-tab workbook a default here would be a coin flip
@@ -681,21 +680,21 @@ def comment_out(comment: Any) -> CommentOut:
     }
 
 
-_NO_ACCEPT = (
-    "Read-only: this server has no tool that accepts or rejects a suggestion, so nothing here can "
-    "apply or discard one. A person can do it in the document. Use "
+_DECIDE = (
+    "accept_suggestion and reject_suggestion act on one id each; ask the user first. Use "
     "read_file_content(suggestions=\"accepted\"|\"rejected\") to see what the document would "
     "say either way.")
 
 
 def suggestions_out(found: list) -> SuggestionsOut:
     return {
-        "suggestions": [{"suggestion_id": s.suggestion_id, "kind": s.kind, "text": s.text}
+        "suggestions": [{"suggestion_id": s.suggestion_id, "kind": s.kind, "text": s.text,
+                         "author": s.author, "summary": s.summary}
                         for s in found],
-        "can_accept_or_reject": False,
+        "can_accept_or_reject": True,
         # Said even when the list is empty, because "nothing suggested" and "I could not
         # tell" are different answers and a bare `[]` does not distinguish them.
-        "detail": (f"{len(found)} suggestion(s). " if found else "No suggestions. ") + _NO_ACCEPT,
+        "detail": (f"{len(found)} suggestion(s). " if found else "No suggestions. ") + _DECIDE,
     }
 
 

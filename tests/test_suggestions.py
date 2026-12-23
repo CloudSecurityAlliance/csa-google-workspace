@@ -30,8 +30,8 @@ def test_deletion_detected():
     assert sugg[0].kind == "deletion" and sugg[0].text == "remove me"
 
 
-def test_no_author_field():
-    assert not hasattr(extract_suggestions(_doc(_run("x", ins=["s1"])))[0], "author")
+def test_the_author_is_unknown_without_the_threads():
+    assert extract_suggestions(_doc(_run("x", ins=["s1"])))[0].author is None
 
 
 def test_get_document_view_mode_fixture_lookup():

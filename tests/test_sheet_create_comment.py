@@ -15,10 +15,10 @@ def _sheet(tabs):
     return Workspace(b).open("s")
 
 
-def test_create_comment_with_cell_embeds_deeplink():
+def test_create_comment_with_cell_attaches_to_it():
     s = _sheet([("Sheet1", 0)])
     c = s.create_comment("check this", cell="B11")
-    assert "gid=0" in c.content and "range=B11" in c.content and "check this" in c.content
+    assert (c.content, c.location.cell, c.anchored) == ("check this", "B11", True)
 
 
 def test_create_comment_without_cell_is_plain():
@@ -48,7 +48,7 @@ def test_quote_tab_quotes_cell_like_names():
 
 
 def test_create_comment_read_only_raises_before_any_spreadsheet_network_call():
-    # No `spreadsheets` fixture at all: if _gid() (get_spreadsheet) ran before the
+    # No `spreadsheets` fixture at all: if get_spreadsheet ran before the
     # read_only check, this would raise NotFoundError instead of ReadOnlyError.
     b = FakeBackend(META)
     s = Workspace(b, read_only=True).open("s")

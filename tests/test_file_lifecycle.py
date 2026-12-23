@@ -313,31 +313,25 @@ class TestFromTheEndToEndReport:
                                       "CSA_GW_PROFILE": "full"})
         return create_server(lambda: Workspace(backend), settings=settings)
 
-    def test_the_requested_cell_comes_back_as_linked_cell(self):
-        """The report's finding: it asked for B2 and the response said cell=A1.
-
-        A1 is TRUE - Drive anchors an API-created comment there, confirmed by reading the
-        anchor out of the XLSX - so the fix is not to lie about `cell` but to also return the
-        cell the link points at, which is what a user actually asked about.
-        """
+    def test_the_requested_cell_comes_back_as_the_cell(self):
+        """The report's finding: it asked for B2 and the response said cell=A1, because Drive filed it
+        there. Since v0.56 the comment is attached to B2, so `cell` is the answer and no link is needed."""
         out = asyncio.run(self._sheet().call_tool(
             "create_comment", {"fileId": DOC, "content": "about B2", "cell": "B2"}
         )).structured_content
-        assert out["linked_cell"] == "B2"
-        assert "range=B2" in out["content"]
+        assert (out["cell"], out["tab"], out["linked_cell"]) == ("B2", "Sheet1", None)
+        assert out["content"] == "about B2"
 
     def test_a_comment_with_no_link_has_no_linked_cell(self):
         out = asyncio.run(self._sheet().call_tool(
             "create_comment", {"fileId": DOC, "content": "plain"})).structured_content
         assert out["linked_cell"] is None
 
-    def test_create_comment_says_which_cell_to_quote(self):
-        """The description has to resolve the ambiguity, because the data alone cannot."""
+    def test_older_comments_that_only_link_to_their_cell_are_explained(self):
+        """They still sit at A1, so somebody asking about the linked cell has to be told where to look."""
         tools = {t.name: (t.description or "")
                  for t in asyncio.run(self._sheet().list_tools())}
-        text = tools["create_comment"]
-        assert "linked_cell" in text and "quote this" in text
-        assert "A1" in text, "it has to say where Drive actually files it"
+        assert "linked_cell" in tools["comments_by_cell"] and "A1" in tools["comments_by_cell"]
 
     def test_a_deleted_thread_is_findable_with_include_deleted(self):
         """The audit finding: a deleted top-level thread vanished from both listing and

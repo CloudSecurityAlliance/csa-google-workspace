@@ -1,5 +1,6 @@
-from .. import _content
+from .. import _anchoring, _content
 from ..base import Document, occurrences_changed
+from ..comments import Comment
 
 
 class Slide:
@@ -43,6 +44,25 @@ class Slides(Document):
     """Google Slides: read (slides/as_text) + writes (deck-wide replace_text, per-shape
     insert_text). Content is shape-addressed, so text writes target a shape objectId
     (from `Slide.shape_ids`) rather than a linear index like Docs."""
+
+    def create_comment(self, content: str, *, quote: str | None = None,
+                       object_id: str | None = None) -> Comment:
+        """Comment on the deck, on one slide or shape (`object_id`), or on the one place where `quote`
+        appears in a shape's text. Text in tables is not searched."""
+        if quote is None and object_id is None:
+            return super().create_comment(content)
+        self._require_writable()
+        _anchoring.check_comment(content, quote)
+        if object_id is not None:
+            if quote is not None:
+                raise ValueError("nothing was posted: give the quoted text or the object, not both.")
+            return self.comments._wrap(self._backend.slides_insert_comment(
+                self.id, content, object_id=object_id))
+        assert quote is not None    # one of the two is given, checked above
+        deck = self._backend.get_presentation(self.id)
+        shape, start, end = _anchoring.only(_anchoring.find_in_slides(deck, quote), quote, "any shape in the deck")
+        return self.comments._wrap(self._backend.slides_insert_comment(
+            self.id, content, object_id=shape, start=start, end=end, revision_id=deck.get("revisionId")))
 
     @property
     def slides(self) -> list[Slide]:

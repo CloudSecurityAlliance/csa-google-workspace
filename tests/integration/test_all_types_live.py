@@ -4,11 +4,11 @@ For each of Doc / Sheet / Slides: create a throwaway file, seed content, drive t
 whole library stack (open -> verify type -> read content -> full comment lifecycle),
 and trash the file. Supersedes the earlier Doc-only comment/content live tests.
 
-Gated: skipped unless CSA_GW_INTEGRATION=1. Also needs CSA_GW_CLIENT_SECRETS pointing
-at an OAuth client-secrets JSON (a cached token avoids re-consent). Nothing here runs
-at import/collection time.
+Gated: skipped unless CSA_GW_INTEGRATION=1. Also needs CSA_GW_TOKEN, the full path of a token
+saved by `csa-google-workspace login`. It never opens a browser. Nothing here runs at
+import/collection time.
 
-    CSA_GW_INTEGRATION=1 CSA_GW_CLIENT_SECRETS=path/to/client_secret.json \
+    CSA_GW_INTEGRATION=1 CSA_GW_TOKEN=~/.csa_google_workspace/token.json \
         pytest tests/integration/test_all_types_live.py -v
 """
 import contextlib
@@ -21,16 +21,19 @@ from csa_google_workspace import exceptions
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("CSA_GW_INTEGRATION") != "1",
-    reason="set CSA_GW_INTEGRATION=1 (and CSA_GW_CLIENT_SECRETS) to run live Google tests",
+    reason="set CSA_GW_INTEGRATION=1 (and CSA_GW_TOKEN) to run live Google tests",
 )
 
 
 def _ws():
-    secrets = os.environ.get("CSA_GW_CLIENT_SECRETS")
-    if not secrets:
-        pytest.skip("set CSA_GW_CLIENT_SECRETS to the OAuth client-secrets JSON path")
+    """The saved sign-in, and never a browser. The suite's HOME is redirected (tests/conftest.py), so the
+    default token path is not visible here: `from_oauth` always missed it and waited for a login."""
+    token = os.environ.get("CSA_GW_TOKEN")
+    if not token:
+        pytest.skip("set CSA_GW_TOKEN to the full path of the saved token.json")
     from csa_google_workspace import Workspace
-    return Workspace.from_oauth(secrets)
+    from csa_google_workspace.auth import load_cached_credentials
+    return Workspace.from_credentials(load_cached_credentials(token, read_only=False))
 
 
 # Where the throwaway files go. Loose in My Drive root is what this used to do, and it is
@@ -331,3 +334,108 @@ def test_permissions_read_live():
         assert owner.can_write and not owner.is_public
         assert owner.email and "@" in owner.email      # the field Drive omits by default
         assert owner.email not in repr(owner)          # redacted repr, live
+
+
+def test_an_attached_doc_comment_and_its_life_live():
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-DocAttached-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("😀 Alpha beta gamma.\nbeta again, omega.\n", at=1)
+        with pytest.raises(ValueError, match="2 times"):
+            d.create_comment("which?", quote="beta")
+        c = d.create_comment("why?", quote="Alpha beta")
+        assert (c.quoted_text, c.anchored) == ("Alpha beta", True)
+        # The same comment through Drive: found by id, with the exact words, past an emoji.
+        seen = ws.open(fid).comments.get(c.id)
+        assert (seen.content, seen.quoted_text) == ("why?", "Alpha beta")
+        seen.reply("because")
+        seen.resolve()
+        seen.reopen()
+        seen.edit("why, though?")
+        assert ws.open(fid).comments.get(c.id).content == "why, though?"
+        d.create_comment("done").resolve()
+        # A copy without comments, then one with: open threads only.
+        for include, want in ((False, []), (True, ["why, though?"])):
+            new = ws.files.copy(fid, include_comments=include).id
+            try:
+                assert [x.content for x in ws.open(new).comments] == want
+            finally:
+                ws.files.trash(new)
+
+
+def test_an_attached_sheet_comment_is_found_at_its_cell_live():
+    ws = _ws()
+    with _throwaway(ws, "spreadsheet", "E2E-SheetAttached-THROWAWAY") as fid:
+        s = ws.open(fid)
+        s.add_tab("Q1 Costs")
+        s.update("'Q1 Costs'!A1:C3", [["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
+        with pytest.raises(ValueError, match="2 tabs"):
+            s.create_comment("where?", cell="C3")
+        c = s.create_comment("check", cell="'Q1 Costs'!C3")
+        assert c.content == "check"
+        # Independently of what we were told: the cell read back out of Google's own XLSX export.
+        loc = ws.open(fid).comments.get(c.id).location
+        assert (loc.cell, loc.tab) == ("C3", "Q1 Costs")
+
+
+def test_an_attached_slide_comment_live():
+    ws = _ws()
+    with _throwaway(ws, "presentation", "E2E-SlideAttached-THROWAWAY") as fid:
+        deck = ws.open(fid)
+        page = deck.slides[0].object_id
+        size = {"magnitude": 200, "unit": "PT"}
+        deck.batch_update([
+            {"createShape": {"objectId": "e2ebox01", "shapeType": "TEXT_BOX", "elementProperties": {
+                "pageObjectId": page, "size": {"width": size, "height": size}}}},
+            {"insertText": {"objectId": "e2ebox01", "text": "😀 Alpha beta gamma"}}])
+        assert deck.create_comment("this word", quote="beta").quoted_text == "beta"
+        for target in ("e2ebox01", page):
+            assert deck.create_comment(f"on {target}", object_id=target).anchored
+        assert len(ws.open(fid).comments.all()) == 3
+
+
+def test_suggest_accept_and_reject_live():
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Suggest-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("Keep this. Drop that. And in the end, swap one.\n", at=1)
+        before = d.as_text(suggestions="rejected")
+        at = before.index("Drop") + 1
+        d.delete_range(at, at + len("Drop that. "), suggest=True)
+        assert d.replace_text("swap", "change", suggest=True) == 1
+        d.append_text("Added.\n", suggest=True)
+        assert d.as_text(suggestions="rejected") == before, "a suggestion changed the document"
+        found = d.suggestions
+        assert all(s.author for s in found), "no author on a pending suggestion"
+        ids = {s.text.strip(): s.suggestion_id for s in found}
+        assert {"Drop that.", "swap", "change", "Added."} <= set(ids), sorted(ids)
+        d.accept_suggestion(ids["Drop that."])
+        d.reject_suggestion(ids["Added."])
+        text = d.as_text(suggestions="rejected")
+        assert "Drop that" not in text and "Added" not in text
+        assert {s.text for s in d.suggestions} == {"swap", "change"}
+
+
+def test_google_merges_suggestions_that_touch_live():
+    """What `delete_range` and `replace_text` warn about. If Google stops doing it, the warnings can go."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-SuggestMerge-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("Keep this. Drop that. Swap one, swap two.\n", at=1)
+        d.delete_range(12, 23, suggest=True)
+        d.replace_text("Swap", "Change", suggest=True)
+        assert len({s.suggestion_id for s in d.suggestions}) == 1
+        d.accept_suggestion(d.suggestions[0].suggestion_id)
+        assert "Change" not in d.as_text(suggestions="rejected")
+        d.replace_text("w", "W", suggest=True)
+        assert len({s.suggestion_id for s in d.suggestions}) == 1
+
+
+def test_a_formatting_suggestion_is_listed_not_hidden_live():
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-SuggestFormat-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("Make me bold.\n", at=1)
+        ws._backend.docs_suggest(fid, [{"updateTextStyle": {
+            "range": {"startIndex": 1, "endIndex": 5}, "textStyle": {"bold": True}, "fields": "bold"}}])
+        assert [s.kind for s in d.suggestions] == ["other"]

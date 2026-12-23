@@ -20,6 +20,7 @@ from typing import Any
 from mcp.server import MCPServer
 
 from ... import exceptions as exc
+from ...documents.doc import Doc
 from .._schemas import (
     DocumentTabsOut,
     EditOut,
@@ -53,11 +54,21 @@ from ._base import DESTRUCTIVE, READ, WRITE, WorkspaceProviderT, _errors, _requi
 RAW = "RAW"
 
 
+def _suggesting(doc: Any, suggest: bool) -> dict[str, bool]:
+    """Refuse rather than ignore: a deck edited directly when a suggestion was asked for is the wrong
+    answer with no sign of it."""
+    if suggest and not isinstance(doc, Doc):
+        raise exc.UnsupportedOperation(
+            f"nothing was changed: only Google Docs can hold a suggestion, and this file is a {doc.type}. "
+            f"Call again without `suggest` to edit it directly, if the user wants that.")
+    return {"suggest": True} if suggest else {}
+
+
 def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> None:
     @app.tool(annotations=WRITE)
     @_errors
-    def replace_text(fileId: str, find: str, replace: str,
-                     matchCase: bool = True) -> EditOut:
+    def replace_text(fileId: str, find: str, replace: str, matchCase: bool = True,
+                     suggest: bool = False) -> EditOut:
         """Replace every occurrence of `find` with `replace`, in a Doc or a Slides deck.
 
         The preferred way to edit: it needs no character offsets, so it cannot corrupt a
@@ -68,17 +79,23 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         Not available for spreadsheets; use `update_cells` there.
 
+        `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
+        accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
+        Every match becomes ONE suggestion, accepted or rejected as a whole. To let somebody decide each
+        place separately, make each `find` long enough to match once.
+
         Requires `content.write` and the file in the modify allowlist."""
         doc = get_workspace().open(fileId)
         method = _require(doc, "replace_text", "find-and-replace")
-        changed = method(find, replace, matchCase)
+        changed = method(find, replace, matchCase, **_suggesting(doc, suggest))
         return {"file_id": doc.id, "type": doc.type, "occurrences_changed": changed,
-                "detail": (f"replaced {changed} occurrence(s)" if changed else
+                "detail": (f"{'suggested replacing' if suggest else 'replaced'} {changed} occurrence(s)" if changed else
                            "no occurrences matched — the text on the page differs from `find`")}
 
     @app.tool(annotations=WRITE)
     @_errors
-    def append_text(fileId: str, text: str, tabId: str | None = None) -> EditOut:
+    def append_text(fileId: str, text: str, tabId: str | None = None,
+                    suggest: bool = False) -> EditOut:
         """Add text to the END of a Google Doc — or of one tab.
 
         Documents only. Include your own leading newline if you want a new paragraph — the
@@ -88,12 +105,15 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         REQUIRED and the call is refused without it**, because "the end of the document" has
         no meaning when there are several ends. `list_document_tabs` lists them.
 
+        `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
+        accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
+
         Requires `content.write` and the file in the modify allowlist."""
         doc = get_workspace().open(fileId)
-        _require(doc, "append_text", "appending text")(text, tabId)
+        _require(doc, "append_text", "appending text")(text, tabId, **_suggesting(doc, suggest))
         where = f" to tab {tabId}" if tabId else ""
         return {"file_id": doc.id, "type": doc.type, "occurrences_changed": None,
-                "detail": f"appended {len(text)} character(s){where}"}
+                "detail": f"{'suggested adding' if suggest else 'appended'} {len(text)} character(s){where}"}
 
     @app.tool(annotations=WRITE)
     @_errors
@@ -335,14 +355,15 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
     @app.tool(annotations=WRITE)
     @_errors
-    def insert_text(fileId: str, text: str, index: int, tabId: str | None = None) -> EditOut:
+    def insert_text(fileId: str, text: str, index: int, tabId: str | None = None,
+                    suggest: bool = False) -> EditOut:
         """Insert text into a GOOGLE DOC at a character index.
 
         Distinct from `append_text`, which always goes to the end, and from `replace_text`, which
         substitutes existing text. Use this when position matters.
 
-        `index` is a Docs API character offset, not a line or paragraph number. Get offsets from
-        `list_suggestions`, or read the document and count — and note that index 1 is the start
+        `index` is a Docs API character offset, not a line or paragraph number. It counts UTF-16
+        units, so an emoji is two. When you can name the text instead, `replace_text` is safer. Index 1 is the start
         of the body, since 0 is the document itself.
 
         `tabId` says which tab the index is in. WITHOUT IT THE FIRST TAB IS USED, which on a
@@ -354,17 +375,21 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         `tabId` too. Name the tab in both or the text is removed from one tab and inserted into
         another, with no error from either call.
 
+        `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
+        accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
+
         Requires `content.write`."""
         doc = get_workspace().open(fileId)
-        _require(doc, "insert_text", "text insertion")(text, index, tabId)
+        _require(doc, "insert_text", "text insertion")(text, index, tabId, **_suggesting(doc, suggest))
         where = f" in tab {tabId}" if tabId else ""
+        did = "suggested inserting" if suggest else "inserted"
         return {"file_id": fileId, "type": doc.type, "occurrences_changed": 1,
-                "detail": f"inserted {len(text)} character(s) at index {index}{where}"}
+                "detail": f"{did} {len(text)} character(s) at index {index}{where}"}
 
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
-    def delete_range(fileId: str, startIndex: int, endIndex: int,
-                     tabId: str | None = None) -> EditOut:
+    def delete_range(fileId: str, startIndex: int, endIndex: int, tabId: str | None = None,
+                     suggest: bool = False) -> EditOut:
         """Delete a span of GOOGLE DOC content between two character indices. **Destructive.**
 
         CONFIRM THE RANGE WITH THE USER FIRST, and say how much text it covers. Character
@@ -375,9 +400,14 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         multi-tab document, omitting it can silently delete from the wrong tab. Get ids from
         `list_document_tabs`.
 
-        No trash, no undo through this API. Requires `content.delete`."""
+        `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
+        accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
+        Don't suggest another edit right beside a suggested deletion: Google merges them, and accepting
+        then deletes both.
+
+        No trash, no undo through this API. Requires `content.delete`, or `content.write` to suggest."""
         doc = get_workspace().open(fileId)
-        _require(doc, "delete_range", "range deletion")(startIndex, endIndex, tabId)
+        _require(doc, "delete_range", "range deletion")(startIndex, endIndex, tabId, **_suggesting(doc, suggest))
         return {"file_id": fileId, "type": doc.type, "occurrences_changed": 1,
-                "detail": f"deleted characters {startIndex}-{endIndex}"
+                "detail": f"{'suggested deleting' if suggest else 'deleted'} characters {startIndex}-{endIndex}"
                           + (f" in tab {tabId}" if tabId else " in the first tab")}

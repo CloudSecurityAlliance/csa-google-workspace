@@ -14,7 +14,9 @@ from mcp.server import MCPServer
 
 from ... import _apply, _context, _export
 from ... import exceptions as exc
+from ...documents.doc import Doc
 from ...documents.sheet import Sheet
+from ...documents.slides import Slides
 from .._schemas import (
     ActionRowOut,
     ApplyActionsOut,
@@ -589,10 +591,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
         An empty result therefore means "none found for that cell", not "the cell is clean".
 
-        In particular, a comment created by `create_comment(cell=...)` is anchored at A1 - the
-        API cannot anchor one anywhere else - so asking for the cell its LINK points at finds
-        nothing, and asking for A1 finds it. That surprises people, so say which you
-        searched."""
+        A comment made before v0.56 with `create_comment(cell=...)` sits at A1 and only LINKS to its cell,
+        so it is found under A1. `linked_cell` in its result names the cell it meant."""
         doc = get_workspace().open(fileId)
         # Fetched UNFILTERED, once, and narrowed here. Passing `tab` down instead would drop the
         # comments whose sheet could not be resolved *before* they could be counted - so
@@ -632,32 +632,41 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
     @app.tool(annotations=WRITE)
     @_errors
-    def create_comment(fileId: str, content: str, cell: str | None = None) -> CommentOut:
-        """Post a new top-level comment on a file.
+    def create_comment(fileId: str, content: str, quote: str | None = None, cell: str | None = None,
+                       objectId: str | None = None) -> CommentOut:
+        """Post a new comment, attached to the exact text, cell or shape it is about.
 
-        `cell` ("B11") is for SPREADSHEETS and appends a deep link to that cell, so a reader
-        can click through to what the comment is about. It is a link, NOT a true anchor: the
-        Drive API cannot create a cell-anchored comment at all. Ignored for Docs and Slides.
+        SAY WHAT IT IS ABOUT. A comment with no place given sits on the file as a whole, and the
+        reader has to guess. Give one of:
 
-        SO THE RESULT REPORTS TWO DIFFERENT CELLS, and telling a user the wrong one is easy.
-        `linked_cell` is the cell you asked for and the one the link points at - quote this
-        one. `cell` is where Drive filed the comment, which is A1 for everything created this
-        way, because that is what Drive does with a comment that has no anchor. `cell` is not
-        your argument coming back wrong; it is a different fact.
+        - `quote`, for a DOC or a DECK: the exact words to attach to, copied from the document. They
+          must appear exactly ONCE. If they appear twice, or not at all, nothing is posted and the error
+          says so: quote more of the sentence and try again. It looks in the body text of a Doc's tabs
+          (not headers, footers or footnotes) and in a deck's shapes (not tables).
+        - `cell`, for a SPREADSHEET: "B11", or "'Q1 Costs'!B11". Name the tab when there is more than
+          one; a bare cell is refused then, because it could mean any of them.
+        - `objectId`, for a DECK: a whole slide or shape, from `list_slides`.
 
-        `comments_by_cell` searches by ANCHOR, so a comment made here is found under A1 rather
-        than under the cell it links to.
+        An attached comment can hold at most 2,048 bytes. One on the whole file can be longer.
 
-        The comment is posted as the authenticated user, under their name.
+        If the document changes while this runs, Google refuses it and nothing is posted. Try again.
+
+        The comment is posted as the authenticated user, under their name, and people may be notified.
 
         Requires `comment.create` and the file in the modify allowlist."""
         document = get_workspace().open(fileId)
-        # An isinstance check rather than hasattr/TypeError: `cell` is a Sheet concept, only
-        # Sheet accepts it, and asking the type directly is what mypy can check. The
-        # alternative caught a TypeError that could equally have come from inside the call.
-        if cell is not None and isinstance(document, Sheet):
+        given = {k: v for k, v in (("quote", quote), ("cell", cell), ("objectId", objectId)) if v is not None}
+        if not given:
+            return comment_out(document.create_comment(content))
+        if isinstance(document, Sheet) and set(given) == {"cell"}:
             return comment_out(document.create_comment(content, cell=cell))
-        return comment_out(document.create_comment(content))
+        if isinstance(document, Doc) and set(given) == {"quote"}:
+            return comment_out(document.create_comment(content, quote=quote))
+        if isinstance(document, Slides) and "cell" not in given:
+            return comment_out(document.create_comment(content, quote=quote, object_id=objectId))
+        raise ValueError(
+            f"nothing was posted: this file is a {document.type}, which can't take {' and '.join(given)}. "
+            f"Use `quote` for a document, `cell` for a spreadsheet, `quote` or `objectId` for a presentation.")
 
     @app.tool(annotations=WRITE)
     @_errors

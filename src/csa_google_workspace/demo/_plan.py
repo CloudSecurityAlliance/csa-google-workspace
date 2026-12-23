@@ -186,11 +186,33 @@ def per_type(kind: str) -> list[Step]:
                  "By id, because titles are not unique. Everything in the tab goes with it - "
                  "no trash, no undo through the API - which is why this is `content.delete`.",
                  group=kind),
+            Step("append_text", lambda s: {"fileId": s["document_id"],
+                                           "text": "A suggested line.\n", "suggest": True},
+                 "SUGGEST an addition instead of making it",
+                 "The document does not change until somebody accepts, which is the polite way to "
+                 "edit something other people own.", group=kind),
             Step("list_suggestions", lambda s: {"fileId": s["document_id"]},
-                 "Look for tracked-change suggestions",
-                 "Empty here, because this server cannot make a suggestion - which is "
-                 "the point worth seeing: this reads them and previews what they would do, "
-                 "and nothing here can accept or reject one yet.", group=kind),
+                 "List the suggestions",
+                 "Each has an id, its text and who made it.",
+                 captures=lambda s, out: s.update(
+                     suggestion_id=next((x["suggestion_id"] for x in out["suggestions"]), None)),
+                 group=kind),
+            Step("accept_suggestion", lambda s: {"fileId": s["document_id"],
+                                                 "suggestionId": s.get("suggestion_id")},
+                 "Accept it",
+                 "One at a time, by id. It needs `content.delete`, because accepting somebody's "
+                 "suggested deletion removes the text.", group=kind),
+            Step("append_text", lambda s: {"fileId": s["document_id"],
+                                           "text": "A line nobody wants.\n", "suggest": True},
+                 "Suggest another", "So there is one to turn down.", group=kind),
+            Step("list_suggestions", lambda s: {"fileId": s["document_id"]},
+                 "Find its id", "The accepted one is gone from the list.",
+                 captures=lambda s, out: s.update(
+                     suggestion_id=next((x["suggestion_id"] for x in out["suggestions"]), None)),
+                 group=kind),
+            Step("reject_suggestion", lambda s: {"fileId": s["document_id"],
+                                                 "suggestionId": s.get("suggestion_id")},
+                 "Reject that one", "The document's text stays as it was.", group=kind),
         ]
     elif kind == "spreadsheet":
         steps += [
@@ -292,10 +314,10 @@ def per_type(kind: str) -> list[Step]:
         Step("create_comment",
              lambda s, key=key, k=kind: {"fileId": s[key],
                                          "content": f"Demonstration comment on the {k}.",
-                                         **({"cell": "A1"} if k == "spreadsheet" else {})},
+                                         **({"cell": "B2"} if k == "spreadsheet" else {})},
              f"Comment on the {label}",
-             "On a Sheet this also takes `cell`, which appends a deep link - a link, not a "
-             "true anchor, because the Drive API cannot anchor a comment to a cell at all.",
+             "On a Sheet it attaches to a cell. `quote` attaches one to exact words in a Doc or deck, "
+             "and nothing is posted unless they appear exactly once.",
              captures=lambda s, out: s.update(comment_id=out.get("commentId") or out.get("id")),
              group=kind),
         Step("list_comments", lambda s, key=key: {"fileId": s[key]},
@@ -368,8 +390,8 @@ def per_type(kind: str) -> list[Step]:
 
     if kind == "spreadsheet":
         steps.append(
-            Step("comments_by_cell", lambda s: {"fileId": s["spreadsheet_id"], "cell": "A1"},
-                 "Ask which comments are about cell A1",
+            Step("comments_by_cell", lambda s: {"fileId": s["spreadsheet_id"], "cell": "B2"},
+                 "Ask which comments are about cell B2",
                  "Recovering this means exporting the file as XLSX and reading the anchors "
                  "out of it, because Drive reports a spreadsheet anchor as an opaque id. "
                  "Best-effort by construction.", optional=True, group=kind))
