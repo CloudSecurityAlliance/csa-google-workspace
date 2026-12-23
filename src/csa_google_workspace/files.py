@@ -341,7 +341,10 @@ class FileCollection:
         extraction is not.
         """
         from .workspace import parse_file_id
-        return self._backend.download_file(parse_file_id(file_id_or_url), max_bytes=max_bytes)
+        file_id = parse_file_id(file_id_or_url)
+        if max_bytes is None:               # a backend written before the limit existed still works
+            return self._backend.download_file(file_id)
+        return self._backend.download_file(file_id, max_bytes=max_bytes)
 
     def create(self, name: str, kind: str, *, parent_id: str | None = None,
                content: str | bytes | None = None) -> FileRef:

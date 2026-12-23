@@ -912,11 +912,12 @@ class ApiBackend:
         request = self._services.drive.files().get_media(fileId=file_id, supportsAllDrives=True)
         if max_bytes is None:
             return _errors.call(request.execute)
-        # In pieces, so that a file bigger than it said stops at the limit and not when memory runs out.
-        out, done = io.BytesIO(), False
-        pieces = MediaIoBaseDownload(out, request, chunksize=min(max_bytes + 1, 8 * 1024 * 1024))
-        while not done and out.tell() <= max_bytes:
-            _, done = _errors.call(pieces.next_chunk)
+        # Ask for one byte past the limit, so a file bigger than it said is noticed and not read whole.
+        # ONE request: the file could change between two, and the halves would be joined as one.
+        out = io.BytesIO()
+        _, done = _errors.call(MediaIoBaseDownload(out, request, chunksize=max_bytes + 1).next_chunk)
+        if not done and out.tell() <= max_bytes:
+            raise exc.CsaWorkspaceError("Google sent only part of the file, so it was not used. Try again.")
         return out.getvalue()
 
     # emailAddress and displayName are omitted from the default response, and they are the

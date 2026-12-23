@@ -325,13 +325,15 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         workspace = get_workspace()
         ref = workspace.files.get(fileId)
 
-        def too_big(size: int) -> str:
+        def too_big(size: int | None) -> str:
             # Only what would work: saving may be hidden or off, and an upload has no text to read.
-            ways = ["use save_file to put it on this machine"] if can_save and limit < MAX_SAVED_BYTES else []
+            ways = ["use save_file to put it on this machine"] \
+                if can_save and limit < MAX_SAVED_BYTES and (size or 0) <= MAX_SAVED_BYTES else []
             if ref.openable:
                 ways.append("use read_file_content for the text")
             way = " or ".join(ways) or "open it in Drive and download it there"
-            return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what} ({_mib(size)} MiB). "
+            return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what}"
+                    f"{f' ({_mib(size)} MiB)' if size else ''}. "
                     f"{way[0].upper()}{way[1:]}.")
 
         if not ref.openable:
@@ -357,7 +359,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
         # metadata trusts the thing it is guarding against.
         if len(data) > limit:
-            raise ToolError(too_big(len(data)))
+            raise ToolError(too_big(len(data) if ref.openable else None))    # an upload was stopped early
         return ref, mime, data
 
     @app.tool(annotations=READ)
@@ -367,7 +369,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
 
         The file may be at most 1 MiB, which is about 1.4 MB of text once encoded.
 
-        FOR A DOCX, A PDF OR ANYTHING LONG, use `save_file`: it puts the file on this machine and
+        FOR A DOCX, A PDF OR ANYTHING LONG, use `save_file` if this server has it: it puts the file on this machine and
         nothing large passes through the conversation.
 
         `exportMimeType` takes a mime type or a short alias: "markdown", "pdf", "docx",
@@ -423,10 +425,13 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
                 n += 1
         try:
             with f:
+                ours = os.fstat(f.fileno())
                 f.write(data)
         except OSError as e:
-            target.unlink(missing_ok=True)          # ours, and cut off: it would look finished
-            raise ToolError(f"could not save {target.name}: {e.strerror}. Nothing was left behind.") from e
+            # A cut-off file would look finished. Only ours, though: the name may be somebody else's by now.
+            if os.path.lexists(target) and os.path.samestat(ours, os.lstat(target)):
+                target.unlink()
+            raise ToolError(f"could not save {target.name}: {e.strerror}.") from e
         renamed = " A file of that name already existed, and was left alone." if n > 1 else ""
         return {"written_path": str(target), "mime_type": mime, "size_bytes": len(data),
                 "detail": f"Written to {target}.{renamed}"}

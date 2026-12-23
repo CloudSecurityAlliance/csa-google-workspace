@@ -22,6 +22,12 @@ FILES = {
     ("https://drive.google.com/drive/folders/F-1_x?usp=sharing", "F-1_x"),
     ("https://drive.google.com/drive/u/0/folders/F2", "F2"),
     ("https://drive.google.com/open?id=OPEN1&usp=drive_fs", "OPEN1"),
+    ("https://docs.google.com/document/d/ABC123/edit?id=OTHER", "ABC123"),
+    # Another site's link is not a request about a Drive file, whatever its `id` happens to be.
+    ("https://example.com/item?id=F2", "https://example.com/item?id=F2"),
+    ("https://example.com/folders/F2", "https://example.com/folders/F2"),
+    ("https://example.com/?u=https://drive.google.com/open?id=F2",
+     "https://example.com/?u=https://drive.google.com/open?id=F2"),
 ])
 def test_parse_file_id(value, expected):
     assert parse_file_id(value) == expected
