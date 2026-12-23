@@ -761,7 +761,7 @@ class ApiBackend:
     # shipped with the assignment fields unrequested, and how #391 shipped against a response
     # shape nothing exercised. The masks are the one part of this class that a fake cannot
     # stand in for.
-    _FILE_FIELDS = ("id,name,mimeType,webViewLink,size,trashed,createdTime,modifiedTime,"
+    _FILE_FIELDS = ("id,name,mimeType,webViewLink,size,trashed,createdTime,modifiedTime,modifiedByMeTime,"
                     "copyRequiresWriterPermission,writersCanShare,"
                     "capabilities(canEdit,canComment,canShare,canCopy,canDelete,"
                     "canReadRevisions),"
@@ -947,7 +947,7 @@ class ApiBackend:
     # `photoLink` and `permissionId`, which nothing here reads and which would be a third
     # party's personal data travelling into a model's context for no reason.
     _SEARCH_FIELDS = (
-        "nextPageToken, files(id, name, mimeType, webViewLink, modifiedTime, createdTime, "
+        "nextPageToken, files(id, name, mimeType, webViewLink, modifiedTime, modifiedByMeTime, createdTime, "
         f"driveId, owners({_USER_FIELDS}), lastModifyingUser({_USER_FIELDS}))")
 
     _NEW_FILE_FIELDS = "id, name, mimeType, webViewLink, parents"

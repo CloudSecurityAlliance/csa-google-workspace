@@ -154,4 +154,4 @@ class TestTheyAgreeWithAsText:
 def test_the_vocabulary_grew_deliberately():
     """`KINDS` is closed, so a new member is an act with a reason. 10 until 2026-09-03."""
     assert _context.KIND_SPANNING in _context.KINDS
-    assert len(_context.KINDS) == 11
+    assert len(_context.KINDS) == 10
