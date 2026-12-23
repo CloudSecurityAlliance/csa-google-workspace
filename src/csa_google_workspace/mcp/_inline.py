@@ -106,7 +106,8 @@ def inline_comments(text: str, comments: list[Any]) -> str:
         if quote:
             body = body.replace(quote, f"{quote}[[{tag}]]", 1)
             # The quote is document text, and a break in it forges a line the same way.
-            where = f'anchored after "{one_line(quote)}"'
+            # Worked out from words the commenter supplied, so say that rather than claim the place is known.
+            where = f'marked at the only "{one_line(quote)}" in this text'
         elif cell:
             where = f"cell {cell}"
         else:

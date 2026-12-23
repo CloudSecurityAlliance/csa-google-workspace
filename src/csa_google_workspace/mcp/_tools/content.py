@@ -255,8 +255,9 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         """Read a file's text: a document's prose, a spreadsheet's grid, or a deck's slides.
 
         `fileId` is a Drive file id or a share URL — do not invent one, use what the user
-        gave you. Set `includeComments` to fold the file's comment threads into the text,
-        anchored where they were left. `tab` selects a single Sheets tab and is meaningless
+        gave you. Set `includeComments` to fold the file's comment threads into the text.
+        Each is marked where its quoted words appear, if that is exactly one place; that is a match on
+        words, not proof of where it was left. `tab` selects a single Sheets tab and is meaningless
         elsewhere.
 
         `suggestions` previews a Google Doc that has tracked-change suggestions in it, and

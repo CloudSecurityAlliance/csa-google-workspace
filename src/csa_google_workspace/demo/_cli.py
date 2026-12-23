@@ -113,15 +113,14 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         return 1
 
     _echo("")
-    coverage_report = render(server, report)
-    _echo(coverage_report)
+    _echo(render(server, report))
     if report.state.get("folder_url"):
         _echo(f"The folder: {report.state['folder_url']}")
     if keep:
         _echo("Left in place, as asked. Trash the folder when you are done with it.")
 
     if not no_feedback:
-        _feedback(coverage_report, len(report.failed), repo)
+        _feedback(render(server, report, public=True), len(report.failed), repo)
     return 1 if report.failed else 0
 
 

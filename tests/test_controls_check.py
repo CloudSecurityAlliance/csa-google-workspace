@@ -149,7 +149,7 @@ class TestTheEnvironmentReviewers:
 
 
 class TestBranchProtection:
-    HEALTHY = {"required_status_checks": {"contexts": ["lint", "test (3.10)"]},
+    HEALTHY = {"required_status_checks": {"contexts": ["lint", "security", "test (3.14)", "the suite on Windows"]},
                "enforce_admins": {"enabled": True},
                "allow_force_pushes": {"enabled": False},
                "allow_deletions": {"enabled": False}}

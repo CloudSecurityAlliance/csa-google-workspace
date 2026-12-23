@@ -70,6 +70,8 @@ REPO = "CloudSecurityAlliance/csa-google-workspace"
 PACKAGE = "csa-google-workspace"
 ENVIRONMENT = "pypi"        # `csa-ai-foundation-model-api-clients` calls its environment `release`
 BRANCH = "main"
+# Requiring *a* check is not requiring these. Checked for this repository only.
+REQUIRED = frozenset({"lint", "security", "test (3.14)", "the suite on Windows"})
 TIMEOUT = 20
 
 OK, VIOLATED, UNVERIFIABLE = "OK", "VIOLATED", "UNVERIFIABLE"
@@ -212,6 +214,9 @@ def check_branch_protection(repo: str, token: str | None = None, *,
     problems = []
     if not checks:
         problems.append("no required status checks")
+    missing = sorted(REQUIRED - set(checks)) if repo == REPO else []
+    if missing:
+        problems.append(f"not required: {', '.join(missing)}")
     if not (data.get("enforce_admins") or {}).get("enabled"):
         problems.append("not enforced for admins")
     if (data.get("allow_force_pushes") or {}).get("enabled"):

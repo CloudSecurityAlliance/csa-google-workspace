@@ -429,7 +429,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             out["detail"] += " " + (note or f"Written to {target}.")
         return out
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def apply_comment_actions(fileId: str, path: str, apply: bool = False,
                               force: bool = False) -> ApplyActionsOut:
@@ -701,7 +701,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         comment.resolve(content)
         return comment_out(comment)
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def edit_comment(fileId: str, commentId: str, content: str,
                      replyId: str | None = None) -> CommentOut:

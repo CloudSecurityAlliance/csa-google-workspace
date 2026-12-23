@@ -98,7 +98,7 @@ def account_opening() -> list[Step]:
     ]
 
 
-def per_type(kind: str) -> list[Step]:
+def per_type(kind: str, share_with: str = "") -> list[Step]:
     """The full operation set for one file type."""
     key = f"{kind}_id"
     label = {"document": "Doc", "spreadsheet": "Sheet", "presentation": "deck"}[kind]
@@ -448,9 +448,9 @@ def per_type(kind: str) -> list[Step]:
         # broken tool rather than as a missing option.
         Step("share_file", lambda s, key=key: {"fileId": s[key],
                                                "emailAddress": _require_share(s),
-                                               "role": "reader",
+                                               "role": "commenter",
                                                "sendNotification": True},
-             "Share it",
+             f"Share the {label} with {share_with or 'the --share address'}, as a commenter",
              "The only step here that can move data OUT of the organisation, and it is ON BY "
              "DEFAULT, so this step is reachable on an unconfigured install. The recipient IS "
              "notified - a grant somebody is told about is one they can question, which is "
@@ -466,10 +466,10 @@ def per_type(kind: str) -> list[Step]:
         Step("update_file_permission",
              lambda s, key=key, k=kind: {"fileId": s[key],
                                          "permissionId": s.get(f"perm_{k}", ""),
-                                         "role": "commenter"},
-             "Downgrade that share",
+                                         "role": "reader"},
+             "Downgrade that share from commenter to reader",
              "Often what is actually wanted: the person keeps seeing the document and stops "
-             "being able to change it, rather than losing access mid-task.",
+             "being able to comment, rather than losing access mid-task.",
              requires="file.share", optional=True, group=kind),
         Step("unshare_file",
              lambda s, key=key, k=kind: {"fileId": s[key],
@@ -568,7 +568,7 @@ def build(prefix: str, folder_name: str, share_with: str, *, keep: bool) -> list
     """The whole plan, in the order a person would meet it, every gated step annotated."""
     steps = account_opening()
     for kind in TYPES:
-        steps += per_type(kind)
+        steps += per_type(kind, share_with)
     steps += account_closing()
     steps += cleanup(keep)
     return [_annotate(step) for step in steps]
@@ -611,6 +611,7 @@ class Outcome:
     detail: str = ""
     result: Any = None
     seconds: float = 0.0
+    error: str = ""                  # the kind of error, when `detail` holds what it said
 
 
 @dataclass

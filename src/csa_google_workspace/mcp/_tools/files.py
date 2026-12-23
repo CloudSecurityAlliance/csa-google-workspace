@@ -380,7 +380,7 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         return permission_out(get_workspace().files.share(
             fileId, emailAddress, role, notify=sendNotification))
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def update_file_permission(fileId: str, permissionId: str, role: str) -> PermissionOut:
         """Change what an existing share allows — usually a DOWNGRADE, e.g. writer to reader.

@@ -37,6 +37,8 @@ READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_h
                        open_world_hint=True)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                         open_world_hint=True)
+# Not only deleting: the protocol means anything that is not purely an addition, so replacing words and
+# changing who has access count. Clients decide from this whether to ask the user first.
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False,
                               open_world_hint=True)
 
@@ -170,7 +172,8 @@ def _refused(fn, started, cause, translated):
     carries a title will not be on it.
     """
     log.info("%s refused after %s: %s", fn.__name__, _took(started), type(cause).__name__)
-    return translated
+    # Errors quote names other people chose, and reach the same terminal a result does.
+    return ToolError(_untrusted.scrub(str(translated)))
 
 
 def _require(doc: Any, attr: str, what: str):

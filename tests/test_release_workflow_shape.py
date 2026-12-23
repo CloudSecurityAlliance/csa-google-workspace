@@ -133,11 +133,12 @@ class TestTheBuildJobStillDoesTheChecking:
     """Splitting must not have moved a gate off the path. Each of these is something the release
     refuses to publish without."""
 
-    @pytest.mark.parametrize("needle", ["pip-audit", "bandit", "pytest", "python -m build",
-                                        "twine check", "refusing to publish"])
-    def test_the_gate_is_still_there(self, jobs, needle):
-        shell = "\n".join(s.get("run", "") for s in jobs["build"]["steps"])
-        assert needle in shell, f"the build job no longer runs {needle!r}"
+    @pytest.mark.parametrize("job,needle", [
+        ("scan", "pip-audit"), ("scan", "bandit"), ("build", "pytest"), ("build", "python -m build"),
+        ("build", "twine check"), ("build", "refusing to publish")])
+    def test_the_gate_is_still_there(self, jobs, job, needle):
+        shell = "\n".join(s.get("run", "") for s in jobs[job]["steps"])
+        assert needle in shell, f"the {job} job no longer runs {needle!r}"
 
     def test_it_hands_the_artifacts_on(self, jobs):
         upload = [s for s in jobs["build"]["steps"] if uses(s) == "actions/upload-artifact"]
@@ -150,7 +151,7 @@ class TestTheBuildJobStillDoesTheChecking:
 class TestEveryActionIsPinnedToACommit:
     """Repo convention, and it matters more in these two jobs than anywhere else."""
 
-    @pytest.mark.parametrize("job", ["build", "publish"])
+    @pytest.mark.parametrize("job", ["scan", "build", "publish"])
     def test_no_floating_tags(self, jobs, job):
         floating = [s["uses"] for s in jobs[job]["steps"]
                     if "uses" in s and not _is_sha(s["uses"])]

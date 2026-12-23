@@ -83,7 +83,7 @@ def register_config_tools(app: MCPServer, settings: Settings,
         policy = settings.policy or Policy.default()
         blocked = next((s.reason for s in (policy.read, policy.modify)
                         if s.reason and not s.all_files and not s.ids), None)
-        reachable = reachable_capabilities()
+        reachable = reachable_capabilities(settings.flavour)
         return {
             "read_scope": policy.read.describe(),
             "read_unrestricted": policy.read.all_files,
