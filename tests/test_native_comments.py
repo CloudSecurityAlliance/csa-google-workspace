@@ -181,8 +181,9 @@ def test_a_suggestion_says_who_made_it_and_formatting_changes_are_not_hidden():
 def test_accept_and_reject_reach_the_backend():
     b = suggesting()
     doc = Workspace(b).open("d")
-    doc.accept_suggestion("s1")
-    doc.reject_suggestion("s2")
+    seen = {s.suggestion_id: s.fingerprint for s in doc.suggestions}
+    doc.accept_suggestion("s1", seen["s1"])
+    doc.reject_suggestion("s2", seen["s2"])
     assert [w[1:] for w in b._writes] == [("accept-suggestion", "s1"), ("reject-suggestion", "s2")]
 
 
@@ -380,7 +381,8 @@ def test_the_fingerprint_covers_everything_the_suggestion_touches():
 def test_deciding_is_tied_to_the_version_that_was_read():
     services = Services({"tabs": [], "suggestions": THREADS, "revisionId": "r9"})
     from csa_google_workspace.documents.doc import Doc
-    Doc(ApiBackend(services), FILES["d"], False).accept_suggestion("s1")
+    doc = Doc(ApiBackend(services), FILES["d"], False)
+    doc.accept_suggestion("s1", doc.suggestions[0].fingerprint)
     assert services.docs.sent[-1][1]["body"] == {
         "requests": [{"acceptSuggestion": {"suggestionId": "s1"}}], "writeControl": {"requiredRevisionId": "r9"}}
 
@@ -402,8 +404,30 @@ def test_a_raw_batch_cannot_carry_what_its_own_gate_refuses(batch, request_, nee
 def test_resolving_through_a_raw_batch_needs_the_resolve_capability():
     from csa_google_workspace.policy import COMMENT_REPLY, CONTENT_WRITE, Policy, PolicyBackend
     b = PolicyBackend(fake(), Policy.of(CONTENT_WRITE, COMMENT_REPLY))
-    with pytest.raises(exc.ReadOnlyError, match=r"comment\.resolve"):
-        b.docs_batch_update("d", [{"addCommentReply": {}}])
+    for action in ("RESOLVE", "REOPEN", "SOMETHING_NEW"):
+        with pytest.raises(exc.ReadOnlyError, match=r"comment\.resolve"):
+            b.docs_batch_update("d", [{"addCommentReply": {"post": {"commentAction": action}}}])
+    for post in ({"content": "a plain reply"}, {"content": "x", "commentAction": "NO_COMMENT_ACTION_CHANGE"}):
+        b.docs_batch_update("d", [{"addCommentReply": {"post": post}}])
+
+
+@pytest.mark.parametrize("batch, kind", [
+    ("docs_batch_update", "deleteContentRange"), ("docs_batch_update", "deleteTab"),
+    ("sheets_batch_update", "deleteSheet"), ("sheets_batch_update", "deleteDimension"),
+    ("slides_batch_update", "deleteObject"), ("slides_batch_update", "deleteText"),
+    ("docs_batch_update", "deleteSomethingGoogleAddsLater")])
+def test_deleting_through_a_raw_batch_needs_the_delete_capability(batch, kind):
+    from csa_google_workspace.policy import CONTENT_DELETE, CONTENT_WRITE, Policy, PolicyBackend
+    with pytest.raises(exc.ReadOnlyError, match=r"content\.delete"):
+        getattr(PolicyBackend(fake(), Policy.of(CONTENT_WRITE)), batch)("d", [{kind: {}}])
+    getattr(PolicyBackend(fake(), Policy.of(CONTENT_WRITE, CONTENT_DELETE)), batch)("d", [{kind: {}}])
+
+
+def test_a_batch_may_drop_formatting_or_suggest_a_deletion_without_it():
+    from csa_google_workspace.policy import CONTENT_WRITE, Policy, PolicyBackend
+    b = PolicyBackend(fake(), Policy.of(CONTENT_WRITE))
+    b.docs_batch_update("d", [{"deleteParagraphBullets": {}}, {"deleteNamedRange": {}}])
+    b.docs_suggest("d", [{"deleteContentRange": {}}])
 
 
 @pytest.mark.parametrize("act", [
@@ -460,8 +484,9 @@ def test_accepting_needs_delete_permission_and_suggesting_does_not():
     b._inner._suggestion_threads["d"] = [dict(t) for t in THREADS]
     doc = Workspace(b).open("d")
     doc.delete_range(1, 2, suggest=True)
-    doc.reject_suggestion("s2")
-    for blocked in (lambda: doc.accept_suggestion("s1"), lambda: doc.delete_range(1, 2)):
+    seen = {s.suggestion_id: s.fingerprint for s in doc.suggestions}
+    doc.reject_suggestion("s2", seen["s2"])
+    for blocked in (lambda: doc.accept_suggestion("s1", seen["s1"]), lambda: doc.delete_range(1, 2)):
         with pytest.raises(exc.ReadOnlyError, match=r"content\.delete"):
             blocked()
 
@@ -487,3 +512,77 @@ def test_nested_tabs_and_grouped_shapes_are_searched():
 
 def test_a_position_with_no_text_has_no_quote():
     assert _anchoring.text_at(DOC, "t.0", 900, 901) is None
+
+
+# --- the second review -----------------------------------------------------------------------
+
+def test_python_callers_must_say_what_they_approved():
+    doc = Workspace(suggesting()).open("d")
+    with pytest.raises(TypeError, match="fingerprint"):
+        doc.accept_suggestion("s1")
+    with pytest.raises(TypeError, match="fingerprint"):
+        doc.reject_suggestion("s1")
+
+
+@pytest.mark.parametrize("marker", ["suggestedInsertionId", "suggestedDeletionId"])
+def test_the_fingerprint_covers_objects_marked_with_a_single_id(marker):
+    """A dropdown, an image and a list carry one id as a string, not a list of them."""
+    def doc(option):
+        return {"suggestions": THREADS, "tabs": [{"documentTab": {"dropdowns": {"k": {
+            marker: "s1", "properties": {"options": [option]}}}}}]}
+    draft, approved = (_suggestions.fingerprints(doc(o)) for o in ("Draft", "Approved"))
+    assert draft["s1"] != approved["s1"] and draft["s2"] == approved["s2"]
+
+
+def test_the_order_google_lists_fields_in_does_not_change_the_fingerprint():
+    changes = {"suggestedParagraphStyleChanges": {"s1": {"a": 1}}, "suggestedBulletChanges": {"s1": {"b": 2}}}
+    one, other = ({"suggestions": THREADS, "body": {"content": [{"paragraph": dict(items)}]}}
+                  for items in (list(changes.items()), list(changes.items())[::-1]))
+    assert _suggestions.fingerprints(one) == _suggestions.fingerprints(other)
+
+
+@pytest.mark.parametrize("place", ["headers", "footers", "footnotes"])
+@pytest.mark.parametrize("tabbed", [True, False])
+def test_a_suggestion_outside_the_body_shows_its_text(place, tabbed):
+    marked = run(0, "confidential")
+    marked["textRun"]["suggestedDeletionIds"] = ["s1"]
+    inner = {place: {"k": {"content": [para(marked)]}}}
+    found = _suggestions.extract_suggestions({"suggestions": THREADS[:1],
+                                              **({"tabs": [{"documentTab": inner}]} if tabbed else inner)})
+    assert [(s.kind, s.text) for s in found] == [("deletion", "confidential")]
+
+
+def test_a_suggestion_already_decided_is_not_listed():
+    marked = run(0, "gone")
+    marked["textRun"]["suggestedDeletionIds"] = ["s1"]
+    decided = {"suggestions": [{**THREADS[0], "status": "REJECTED"}], "body": {"content": [para(marked)]}}
+    assert _suggestions.extract_suggestions(decided) == []
+
+
+def test_a_quote_cannot_match_the_marker_between_two_pieces_of_text():
+    doc = {"tabs": [{"tabProperties": {"tabId": "t.0"}, "documentTab": {"body": {"content": [
+        para(run(1, "Alpha "), run(8, "Beta"))]}}}]}
+    assert _anchoring.find_in_doc(doc, "Alpha \uffffBeta") == []
+
+
+def test_a_box_inside_a_group_is_listed():
+    deck = {"slides": [{"objectId": "p", "pageElements": [{"objectId": "g", "elementGroup": {"children": [
+        {"objectId": "inside", "shape": {}}, {"objectId": "g2", "elementGroup": {"children": [
+            {"objectId": "deeper", "shape": {}}]}}]}}, {"objectId": "beside", "shape": {}}]}]}
+    b = FakeBackend(dict(FILES), presentations={"p": deck})
+    assert Workspace(b).open("p").slides[0].shape_ids == ["inside", "deeper", "beside"]
+
+
+def test_the_fake_quotes_from_the_view_the_position_was_found_in():
+    inline = {"tabs": [{"tabProperties": {"tabId": "t.0"}, "documentTab": {"body": {"content": [
+        para(run(1, "new beta\n"))]}}}]}
+    plain = {"tabs": [{"tabProperties": {"tabId": "t.0"}, "documentTab": {"body": {"content": [
+        para(run(1, "beta already here\n"))]}}}]}
+    b = FakeBackend(dict(FILES), documents={"d": plain, ("d", "SUGGESTIONS_INLINE"): inline})
+    assert Workspace(b).open("d").create_comment("x", quote="beta").quoted_text == "beta"
+
+
+def test_the_fake_makes_no_suggestion_when_nothing_matched():
+    doc = Workspace(fake()).open("d")
+    assert doc.replace_text("missing", "x", suggest=True) == 0 and doc.suggestions == []
+    assert doc.replace_text("beta", "x", suggest=True) == 1 and len(doc.suggestions) == 1

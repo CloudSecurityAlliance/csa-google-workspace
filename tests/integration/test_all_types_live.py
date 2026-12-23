@@ -409,8 +409,9 @@ def test_suggest_accept_and_reject_live():
         assert all(s.author for s in found), "no author on a pending suggestion"
         ids = {s.text.strip(): s.suggestion_id for s in found}
         assert {"Drop that.", "swap", "change", "Added."} <= set(ids), sorted(ids)
-        d.accept_suggestion(ids["Drop that."])
-        d.reject_suggestion(ids["Added."])
+        seen = {s.suggestion_id: s.fingerprint for s in d.suggestions}
+        d.accept_suggestion(ids["Drop that."], seen[ids["Drop that."]])
+        d.reject_suggestion(ids["Added."], seen[ids["Added."]])
         text = d.as_text(suggestions="rejected")
         assert "Drop that" not in text and "Added" not in text
         assert {s.text for s in d.suggestions} == {"swap", "change"}
@@ -434,6 +435,19 @@ def test_google_merges_suggestions_that_touch_live():
         assert "Change" not in d.as_text(suggestions="rejected")
         d.replace_text("w", "W", suggest=True)
         assert len({s.suggestion_id for s in d.suggestions}) == 1
+
+
+def test_a_suggestion_in_a_header_shows_its_text_live():
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-SuggestHeader-THROWAWAY") as fid:
+        d = ws.open(fid)
+        header = d.batch_update([{"createHeader": {"type": "DEFAULT"}}])["replies"][0]["createHeader"]["headerId"]
+        ws._backend.docs_suggest(fid, [{"insertText": {
+            "location": {"segmentId": header, "index": 0}, "text": "In the header"}}])
+        found = d.suggestions
+        assert [(s.kind, s.text.strip()) for s in found] == [("insertion", "In the header")]
+        d.reject_suggestion(found[0].suggestion_id, found[0].fingerprint)
+        assert d.suggestions == []
 
 
 def test_a_decision_is_refused_if_the_document_moved_on_live():

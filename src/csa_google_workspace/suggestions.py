@@ -52,6 +52,18 @@ def _collect(el: dict, groups) -> None:
                     _collect(c, groups)
 
 
+def _beside_the_body(document: dict) -> list[list]:
+    """What the headers, footers and footnotes of every tab hold. A suggestion can be there too."""
+    found: list[list] = []
+    pending: list[dict] = [{"documentTab": document, "childTabs": document.get("tabs") or []}]
+    while pending:
+        tab = pending.pop(0)
+        pending.extend(tab.get("childTabs") or [])
+        for place in ("headers", "footers", "footnotes"):
+            found.extend(part.get("content", []) for part in (tab.get("documentTab", {}).get(place) or {}).values())
+    return found
+
+
 def _still(value):
     """The value without its positions, which move whenever somebody types above it."""
     if isinstance(value, dict):
@@ -69,9 +81,9 @@ def fingerprints(document: dict) -> dict[str, str]:
 
     def walk(node) -> None:
         if isinstance(node, dict):
-            for key, value in node.items():
-                if key.startswith("suggested") and isinstance(value, list):         # [suggestion id, ...]
-                    for sid in value:
+            for key, value in sorted(node.items()):     # Google may list the same fields in another order
+                if key.startswith("suggested") and isinstance(value, (list, str)):  # suggestion ids, or one
+                    for sid in [value] if isinstance(value, str) else value:
                         parts.setdefault(sid, []).append(_still(node))
                 elif key.startswith("suggested") and isinstance(value, dict):       # {suggestion id: change}
                     for sid, change in value.items():
@@ -102,7 +114,7 @@ def extract_suggestions(document: dict) -> list[Suggestion]:
     rather than left out.
     """
     groups: OrderedDict[tuple[str, str], dict] = OrderedDict()
-    for _title, content in _content.doc_tab_bodies(document):
+    for content in [c for _title, c in _content.doc_tab_bodies(document)] + _beside_the_body(document):
         for el in content:
             _collect(el, groups)
     by_id = {t["suggestionId"]: t for t in document.get("suggestions", [])}
@@ -115,7 +127,8 @@ def extract_suggestions(document: dict) -> list[Suggestion]:
     found = [Suggestion(suggestion_id=g["suggestion_id"], kind=g["kind"], text="".join(g["text"]),
                         author=author(g["suggestion_id"]),
                         summary=by_id.get(g["suggestion_id"], {}).get("summaryText"),
-                        fingerprint=codes.get(g["suggestion_id"])) for g in groups.values()]
+                        fingerprint=codes.get(g["suggestion_id"])) for g in groups.values()
+             if by_id.get(g["suggestion_id"], {}).get("status", "OPEN") == "OPEN"]
     listed = {s.suggestion_id for s in found}
     return found + [Suggestion(sid, "other", t.get("summaryText", ""), author(sid), t.get("summaryText"),
                                codes[sid])

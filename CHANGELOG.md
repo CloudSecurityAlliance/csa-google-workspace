@@ -26,7 +26,7 @@
   open while there is something to review.
 
 ### Fixed
-- **For Python callers: a raw batch can no longer post a comment or accept a suggestion with only `content.write`,** and a
+- **For Python callers: a raw batch can no longer post a comment, accept a suggestion or delete content with only `content.write`,** and a
   read-only `Workspace` built on your own backend refuses to create, copy, change, bin or share files. The MCP server
   was not affected by either.
 - **The server no longer says Google can't do things it now can** (#541). Accepting or rejecting a suggestion and
