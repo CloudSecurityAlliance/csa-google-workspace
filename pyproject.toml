@@ -42,7 +42,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
-# Deliberately lower-bound-only. These ranges are the PUBLISHED package's, and raising a floor
+# Deliberately wide: a floor, and a ceiling only below a major version we have not tested. These ranges are the PUBLISHED package's, and raising a floor
 # excludes somebody on a perfectly good older release for no benefit; the 2026-07-22 audit
 # settled that as "benign and standard for a library" and the 2026-08-27 one says explicitly to
 # leave them permissive. Reproducibility of CI and release is a different question, tracked as

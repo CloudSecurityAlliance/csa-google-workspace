@@ -24,13 +24,13 @@
 - **A weekly check of Google's published API documents** (#541). `scripts/api_review.py` and
   `.github/workflows/api-review.yml` compare `specs/` with the live documents and release notes, and keep one issue
   open while there is something to review.
-- **`modified_by_me_time` on every file result** (#538): when you last edited it, beside `modified_time`, which is the
+- **`modified_by_me_time` from `search_files` and `list_recent_files`** (#538): when you last edited it, beside `modified_time`, which is the
   latest edit by anybody. Null if you never did.
 
 ### Fixed
 - **A new major version of `mcp` (3) or `oauthlib` (5) is no longer installed untested** (#518).
-- **`nearest_text` is gone from the documented `context_kind` values** (#492). It could never be returned. A comment on
-  something without text arrives as `no_quote`, as it always has.
+- **`nearest_text` is gone from the documented `context_kind` values** (#492). It could never be returned. In a Doc, a
+  comment on something without text arrives as `no_quote`, as it always has.
 - **Large downloads no longer go through the conversation** (#543). `download_file_content` takes a file of at most 1 MiB,
   down from 10. The new `save_file` puts anything up to 100 MiB in your export folder, and never replaces a file. A download
   now stops at the limit, even if Drive didn't state the size.

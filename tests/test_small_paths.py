@@ -35,8 +35,8 @@ class TestBlocksDoNotPrintDocumentText:
 class TestStructuralElementsWithNothingInThem:
     def test_an_element_that_is_neither_paragraph_nor_table_becomes_an_empty_block(self):
         """A section break, a table of contents, an embedded object. It has to occupy a
-        POSITION in the block list - dropping it would shift every index after it, and the
-        indices are what "the nearest element with text" is measured against."""
+        POSITION in the block list - dropping it would shift every index after it, and
+        the surrounding paragraphs are counted by index."""
         document = {"body": {"content": [
             {"paragraph": {"elements": [{"textRun": {"content": "First.\\n"}}]}},
             {"sectionBreak": {"sectionStyle": {}}},

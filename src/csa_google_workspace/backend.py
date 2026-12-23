@@ -950,7 +950,7 @@ class ApiBackend:
         "nextPageToken, files(id, name, mimeType, webViewLink, modifiedTime, modifiedByMeTime, createdTime, "
         f"driveId, owners({_USER_FIELDS}), lastModifyingUser({_USER_FIELDS}))")
 
-    _NEW_FILE_FIELDS = "id, name, mimeType, webViewLink, parents"
+    _NEW_FILE_FIELDS = "id, name, mimeType, webViewLink, parents, createdTime, modifiedTime, modifiedByMeTime"
 
     def create_file(self, name, mime_type, *, parent_id=None, content=None,
                     content_mime_type=None):

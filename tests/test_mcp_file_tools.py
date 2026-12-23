@@ -46,7 +46,21 @@ def test_when_you_last_edited_it_is_separate_from_when_anybody_did():
 
 def test_drive_is_asked_for_it():
     from csa_google_workspace.backend import ApiBackend
-    assert "modifiedByMeTime" in ApiBackend._SEARCH_FIELDS and "modifiedByMeTime" in ApiBackend._FILE_FIELDS
+    for asked in (ApiBackend._SEARCH_FIELDS, ApiBackend._FILE_FIELDS, ApiBackend._NEW_FILE_FIELDS):
+        assert "modifiedByMeTime" in asked
+
+
+def test_your_own_edits_are_sorted_by_your_own_time():
+    asked = {}
+
+    class Recording(FakeBackend):
+        def search_files(self, query, **kw):
+            asked.update(kw)
+            return super().search_files(query, **kw)
+
+    app = create_server(lambda: Workspace(Recording({})))
+    _call(app, "list_recent_files", {"orderBy": "lastModifiedByMe"})
+    assert asked["order_by"] == "modifiedByMeTime desc"
 
 
 def test_search_files_takes_no_file_id():
