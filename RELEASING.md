@@ -94,8 +94,8 @@ answer at a glance.
 installs on publish, and the README shown on PyPI is frozen per release, so documentation
 corrections wait for the next version regardless of what `main` says.
 
-**The workflow is two jobs, and the approval now sits between them.** `build` runs the security
-gate, the suite, the build and the sdist guard, holding **no** publishing credential; `publish`
+**The workflow is three jobs, and the approval sits before the last.** `scan` runs the security gate on
+a machine of its own, because it installs unpinned packages. `build` then runs the suite, the build and the sdist guard, holding **no** publishing credential; `publish`
 holds `id-token: write` and does nothing but download the artifacts and hand them to the PyPA
 action — it does not even check out the repository.
 

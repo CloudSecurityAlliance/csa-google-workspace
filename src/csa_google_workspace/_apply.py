@@ -175,6 +175,8 @@ def truthy(value: Any) -> bool | None:
 
 def read_rows(path: Path) -> list[dict]:
     """The register back, from .csv or .xlsx."""
+    if path.suffix.lower() not in (XLSX_SUFFIX, ".csv"):
+        raise ValueError(f"a register is a .csv or {XLSX_SUFFIX} file; {path.name!r} is neither. Nothing was changed.")
     if path.suffix.lower() == XLSX_SUFFIX:
         try:
             from openpyxl import load_workbook

@@ -96,7 +96,7 @@ def test_the_sharing_question_names_who_and_what():
     steps = {s.tool: s for s in build("p", "p", "jo@example.org", keep=True) if s.group == "document"}
     share, change = steps["share_file"], steps["update_file_permission"]
     assert "jo@example.org" in share.narrate and "commenter" in share.narrate
-    state = initial_state("p", "p", "jo@example.org") | {"document_id": "x"}
+    state = initial_state("p", "p", "jo@example.org") | {"document_id": "x", "perm_document": "y"}
     # The next step is described as a downgrade, so it has to be one.
     assert share.args(state)["role"] == "commenter" and change.args(state)["role"] == "reader"
 
@@ -131,3 +131,42 @@ def test_branch_protection_must_require_the_checks_that_matter(monkeypatch):
     monkeypatch.setattr(controls, "get", lambda url, token=None: (200, data))
     result = controls.check_branch_protection(controls.REPO, "t")
     assert result.state == controls.VIOLATED and "security" in result.detail
+
+
+@pytest.mark.parametrize("text,quotes,expected", [
+    ("banana", ["ana"], "banana"),                                   # twice, overlapping
+    ("Budget Q3 total", ["Q3", "Q3 total"], "Budget Q3[[C1]] total[[C2]]")])
+def test_every_inline_marker_that_is_promised_is_there(text, quotes, expected):
+    comments = [SimpleNamespace(quoted_text=q, content="c", resolved=False, replies=[], author=None, location=None)
+                for q in quotes]
+    out = inline_comments(text, comments)
+    assert out.startswith(expected + "\n") and out.count("the only") == expected.count("[[")
+
+
+def test_terminal_codes_come_in_a_one_character_form_too():
+    from csa_google_workspace.mcp._untrusted import scrub
+    assert scrub("a\x9b2Jb") == "a\N{SYMBOL FOR ESCAPE}[2Jb"
+
+    def refuse():
+        raise exc.NotFoundError("real\rfake")
+    with pytest.raises(ToolError) as e:
+        app = create_server(refuse, settings=settings_from_env({}))
+        asyncio.run(app.call_tool("read_file_content", {"fileId": "s"}))
+    assert "\r" not in str(e.value)
+
+
+def test_access_the_demonstration_could_not_take_back_is_a_failure():
+    revoke = next(s for s in build("p", "p", "jo@example.org", keep=True) if s.tool == "unshare_file")
+    assert revoke.optional is False
+    with pytest.raises(KeyError):                      # nothing was shared: skipped, not failed
+        revoke.args(initial_state("p", "p", "") | {"document_id": "x"})
+
+
+def test_the_repository_is_recognised_however_it_is_typed(monkeypatch):
+    spec = importlib.util.spec_from_file_location("controls_case", ROOT / "scripts/check_controls.py")
+    controls = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(__import__("sys").modules, "controls_case", controls)
+    spec.loader.exec_module(controls)
+    data = {"required_status_checks": {"contexts": ["lint"]}, "enforce_admins": {"enabled": True}}
+    monkeypatch.setattr(controls, "get", lambda url, token=None: (200, data))
+    assert controls.check_branch_protection(controls.REPO.lower(), "t").state == controls.VIOLATED

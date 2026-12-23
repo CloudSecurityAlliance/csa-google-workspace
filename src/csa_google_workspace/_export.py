@@ -396,11 +396,7 @@ def resolve_export_path(path: str | None, *, default_dir: str | None, doc_name: 
     """
     given = (path or "").strip()
     told_where = False
-    # The path comes from the model. On Windows these name another machine, or a device, and only looking
-    # is enough to contact it. An operator who wants a share sets it as the export folder.
-    if given.replace("\\", "/").startswith("//"):
-        raise ValueError("a network or device path can't be used here. Give a file name, or a folder on this "
-                         "machine; to export to a share, set CSA_GW_EXPORT_DIR to it.")
+    refuse_network_path(given)
 
     if not given:
         given = f"{_slug(doc_name)} comments {stamp}{suffix}"
@@ -436,6 +432,14 @@ def resolve_export_path(path: str | None, *, default_dir: str | None, doc_name: 
     if told_where:
         note += f"Written to {target}. "
     return target, note
+
+
+def refuse_network_path(given: str) -> None:
+    """The path comes from the model. On Windows these name another machine, or a device, and only looking
+    is enough to contact it. An operator who wants a share sets it as the export folder."""
+    if given.strip().replace("\\", "/").startswith("//"):
+        raise ValueError("a network or device path can't be used here. Give a file on this machine; to export "
+                         "to a share, set CSA_GW_EXPORT_DIR to it.")
 
 
 def write_new(target: Path, data: bytes) -> Path:

@@ -529,9 +529,9 @@ def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
             return [COMMENT_RESOLVE]
         plain = set(post) <= {"content", "commentAction"} and action == "NO_COMMENT_ACTION_CHANGE"
         return [COMMENT_REPLY] if plain else [COMMENT_REPLY, COMMENT_RESOLVE]
-    if kind in ("acceptSuggestion", "rejectSuggestion"):
+    if kind in ("acceptSuggestion", "rejectSuggestion", "deleteSuggestion"):
         raise exc.UnsupportedOperation(
-            "a batch can't accept or reject a suggestion, because nothing checks that it is still the one "
+            "a batch can't accept, reject or delete a suggestion, because nothing checks that it is still the one "
             "the person saw. Use accept_suggestion or reject_suggestion with its fingerprint.")
     if kind in _ALSO_NEEDS:
         return [_ALSO_NEEDS[kind]]

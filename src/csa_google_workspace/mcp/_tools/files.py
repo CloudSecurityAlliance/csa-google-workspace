@@ -167,7 +167,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination not in ("rows", "csv", "sheet", "file"):
             raise ValueError(f"destination must be one of rows, csv, sheet, file - "
                              f"not {destination!r}")
-        inv = get_workspace().files.inventory(
+        workspace = get_workspace()
+        inv = workspace.files.inventory(
             query=query, file_ids=fileIds, subject=subject, limit=limit,
             include_comments=includeComments, order_by=orderBy)
         out = inventory_out(inv, destination=destination)
@@ -183,7 +184,6 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, inv.rows)
         elif destination == "sheet":
-            workspace = get_workspace()
             name = sheetName or f"Work inventory - {subject or 'files'} - {inv.generated_at[:10]}"
             if _export.xlsx_supported():
                 # Same reasoning as the comment register: upload a formatted workbook and let

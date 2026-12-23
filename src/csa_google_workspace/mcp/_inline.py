@@ -89,7 +89,8 @@ def _anchor(text: str, quote: str | None) -> str | None:
     """The quote, if it occurs exactly once. `None` means "do not anchor"."""
     if not quote:
         return None
-    return quote if text.count(quote) == 1 else None
+    first = text.find(quote)                 # not `count`, which misses one that overlaps
+    return quote if first >= 0 and text.find(quote, first + 1) < 0 else None
 
 
 def inline_comments(text: str, comments: list[Any]) -> str:
@@ -97,14 +98,14 @@ def inline_comments(text: str, comments: list[Any]) -> str:
     if not comments:
         return text
 
-    body = text; lines: list[str] = []
+    marks: list[tuple[int, str]] = []; lines: list[str] = []
     for n, comment in enumerate(comments, start=1):
         tag = f"C{n}"
         quote = _anchor(text, getattr(comment, "quoted_text", None))
         cell = getattr(getattr(comment, "location", None), "cell", None)
 
         if quote:
-            body = body.replace(quote, f"{quote}[[{tag}]]", 1)
+            marks.append((text.index(quote) + len(quote), f"[[{tag}]]"))
             # The quote is document text, and a break in it forges a line the same way.
             # Worked out from words the commenter supplied, so say that rather than claim the place is known.
             where = f'marked at the only "{one_line(quote)}" in this text'
@@ -119,4 +120,8 @@ def inline_comments(text: str, comments: list[Any]) -> str:
         for reply in getattr(comment, "replies", None) or []:
             lines.append(f"    {_author(reply)}: {one_line(reply.content or '(deleted)')}")
 
+    # Last first, so that no marker moves another's place or splits the words another one quotes.
+    body = text
+    for end, mark in sorted(reversed(marks), key=lambda m: m[0], reverse=True):
+        body = body[:end] + mark + body[end:]
     return body + HEADER + "\n".join(lines) + "\n"

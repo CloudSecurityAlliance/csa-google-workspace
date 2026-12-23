@@ -31,7 +31,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..auth import _harden
+from ..auth import write_private
 
 SERVER_KEY = "csa-google-workspace"
 SCRIPT_NAME = "csa-google-workspace-mcp"
@@ -164,48 +164,21 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
 
     backup = None
     if not created and changed:
-        # Timestamped rather than a single `.bak`, so a second run cannot destroy the copy of
-        # the file the user actually hand-wrote.
-        backup = path.with_suffix(path.suffix + f".bak.{time.strftime('%Y%m%d-%H%M%S')}")
-        _write_private(backup, path.read_bytes())
-        # A backup of a sensitive file is a sensitive file, whatever mode the original had. (#192)
-        _restrict(backup)
+        # Timestamped rather than a single `.bak`, and never a name already used, so a second run cannot
+        # destroy the copy of the file the user actually hand-wrote.
+        stamp = path.suffix + f".bak.{time.strftime('%Y%m%d-%H%M%S')}"
+        backup, n = path.with_suffix(stamp), 1
+        while backup.exists():
+            n += 1
+            backup = path.with_suffix(f"{stamp}-{n}")
+        write_private(str(backup), path.read_bytes())       # other servers' keys may be in it (#192)
         _prune_backups(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    _write_private(path, rendered.encode("utf-8"))
-    # 0600 EXPLICITLY, and on every run rather than only at creation. No secret VALUE lands
-    # here - carried_env() excludes CSA_GW_CLIENT_SECRETS, deliberately - but CSA_GW_TOKEN
-    # points a local reader straight at the full-Drive token, and the allowlisted URLs are the
-    # policy itself. Rewriting an existing file is the only chance to tighten one an older
-    # version left at 0644, and skipping that would leave the exposure with exactly the people
-    # who have been using this longest. (#192)
-    _restrict(path)
+    # Private on every run, not only at creation: CSA_GW_TOKEN points a local reader straight at the
+    # full-Drive token, and rewriting is the only chance to tighten a file an older version left at 0644
+    # (#192). `realpath`, so a config that is a link into somebody's dotfiles stays one.
+    write_private(os.path.realpath(path), rendered.encode("utf-8"))
     return Result(path=path, rendered=rendered, created=created, backup=backup, changed=changed)
-
-
-def _write_private(path: Path, data: bytes) -> None:
-    """A new file is owner-only from the start: other servers' keys may be in it."""
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
-        f.write(data)
-
-
-def _restrict(path: Path) -> None:
-    """Owner-only. Best-effort: a filesystem without POSIX modes must not fail a configure.
-
-    Delegates to `auth._harden`, which is where the platform knowledge lives (#451). This used to
-    be a bare `path.chmod(0o600)`, and "a filesystem without POSIX modes" turned out not to be a
-    hypothetical: on Windows `chmod` moves only the read-only bit, so this silently did nothing
-    while the docstring and the call site both said `0600`.
-
-    That mattered more here than almost anywhere else. `CSA_GW_CLIENT_SECRETS` is deliberately
-    excluded from this file, but `CSA_GW_TOKEN` points a local reader straight at the full-Drive
-    token and the allowlisted URLs are the policy itself - so an unprotected config is a map to
-    the credential, sitting beside a credential whose own protection had the same hole. (#453)
-    """
-    try:
-        _harden(str(path))
-    except OSError:                       # pragma: no cover - platform-dependent
-        pass
 
 
 def _prune_backups(path: Path) -> None:

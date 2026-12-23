@@ -12,7 +12,7 @@ USAGE = """usage: csa-google-workspace-mcp demo [--auto] [--keep] [--share EMAIL
 
   --auto          run every step without asking. Start it and come back.
   --keep          leave the files behind instead of trashing them
-  --share EMAIL   address to share one file with (default: your own account)
+  --share EMAIL   share each of the three files with this address, briefly (default: don't share)
   --no-feedback   skip the closing question (implied by --auto)
 
 Creates a dated folder in your Drive, then for each of a Doc, a Sheet and a deck: creates it,

@@ -20,7 +20,7 @@ import os
 import sys
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .. import auth
 from ..allowlist import ALL_SYNONYMS, AllowlistError, Listing, parse_setting
@@ -327,9 +327,13 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
 def settings_from_env(env: Mapping[str, str]) -> Settings:
     # Resolved once, so the policy and the record of WHICH control produced it cannot disagree.
     policy, capability_source = _policy_and_source(env)
+    read_only = _switch(env, "CSA_GW_READ_ONLY", unset=False)
+    if read_only:
+        # The connection refuses every change anyway; without this the server's own account of itself didn't say so.
+        policy = replace(policy or Policy.default(), enabled=frozenset())
     return Settings(
         token_path=env.get("CSA_GW_TOKEN") or DEFAULT_TOKEN_PATH,
-        read_only=_switch(env, "CSA_GW_READ_ONLY", unset=False),
+        read_only=read_only,
         client_secrets=env.get("CSA_GW_CLIENT_SECRETS") or None,
         policy=policy,
         capability_source=capability_source,
@@ -442,7 +446,8 @@ class WorkspaceProvider:
     def __call__(self) -> Workspace:
         # Signing in as somebody else replaces the token file, here or from a terminal. Without this
         # check a worker went on acting as the account it started with.
-        saved = self._saved_login()
+        saved = auth.cache_version(os.path.expanduser(
+            auth.token_path_for(self._settings.token_path, self._settings.read_only)))
         existing = getattr(self._local, "workspace", None)
         if existing is not None and self._local.login == saved:
             return existing
@@ -454,11 +459,3 @@ class WorkspaceProvider:
             creds, read_only=self._settings.read_only, policy=self._settings.policy)
         self._local.workspace, self._local.login = workspace, saved
         return workspace
-
-    def _saved_login(self) -> tuple[int, int, int] | None:
-        """Which token file is in place now. Changes when it is replaced; None when there is none."""
-        try:
-            s = os.stat(os.path.expanduser(auth.token_path_for(self._settings.token_path, self._settings.read_only)))
-        except OSError:
-            return None
-        return s.st_ino, s.st_mtime_ns, s.st_size

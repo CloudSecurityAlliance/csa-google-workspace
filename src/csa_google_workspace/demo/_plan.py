@@ -465,20 +465,21 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
         # wrong on every run.
         Step("update_file_permission",
              lambda s, key=key, k=kind: {"fileId": s[key],
-                                         "permissionId": s.get(f"perm_{k}", ""),
+                                         "permissionId": s[f"perm_{k}"],
                                          "role": "reader"},
              "Downgrade that share from commenter to reader",
              "Often what is actually wanted: the person keeps seeing the document and stops "
              "being able to comment, rather than losing access mid-task.",
              requires="file.share", optional=True, group=kind),
+        # Not optional: access we gave and could not take back is a failure, not a skipped step.
         Step("unshare_file",
              lambda s, key=key, k=kind: {"fileId": s[key],
-                                         "permissionId": s.get(f"perm_{k}", "")},
+                                         "permissionId": s[f"perm_{k}"]},
              "Revoke it again",
              "The grant is gone, so the demo leaves nothing behind. Worth noticing what it "
              "does NOT do: a copy the recipient already took is not recalled, and Drive sends "
              "no notification - 'revoked' means less than it sounds.",
-             requires="file.share", optional=True, group=kind),
+             requires="file.share", group=kind),
     ]
     return steps
 

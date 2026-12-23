@@ -10,7 +10,7 @@ import sys
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from csa_google_workspace import Workspace, _export, auth
+from csa_google_workspace import Workspace, _apply, _export, auth
 from csa_google_workspace import workspace as workspace_module
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import _auth_flow, _desktop, settings_from_env
@@ -172,3 +172,123 @@ def test_showing_the_desktop_setup_shows_only_ours(tmp_path, capsys, monkeypatch
     assert not cli.main()
     err = capsys.readouterr().err
     assert "s3cret-value" not in err and "csa-google-workspace" in err and "other" in err
+
+
+# --- what sign-in and the log give away ------------------------------------------------------------
+
+def test_a_check_that_fails_oddly_does_not_repeat_the_whole_error():
+    from csa_google_workspace.mcp._tools.auth import _verify_live
+
+    def odd():
+        raise RuntimeError("proxy http://user:hunter2@proxy")
+    outcome, why = _verify_live(odd)
+    assert outcome == "unverified" and "proxy" in why and "hunter2" not in why
+
+
+@pytest.mark.parametrize("given,logged", [
+    ("https://docs.google.com/document/d/1AbCdEfGhIjKlMn/edit?resourcekey=0-secret", "1AbCdEfGhIjKlMn"),
+    ("not an id\nERROR forged line", None)])
+def test_the_log_names_a_file_by_its_id_or_not_at_all(caplog, given, logged):
+    import logging
+    with caplog.at_level(logging.DEBUG, logger="csa_google_workspace"), pytest.raises(ToolError):
+        call("read_file_content", {}, fileId=given)
+    assert "secret" not in caplog.text and "forged" not in caplog.text
+    assert logged is None or logged in caplog.text
+
+
+# --- what the review of these fixes found ---------------------------------------------------------
+
+def test_one_call_uses_one_account_throughout(monkeypatch):
+    """Now that a new sign-in is noticed, a tool that asked twice could read as one person and write as another."""
+    import ast
+    from pathlib import Path
+
+    from csa_google_workspace.mcp import _tools
+    for source in Path(_tools.__file__).parent.glob("*.py"):
+        for f in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and not f.name.startswith("register"):
+                asks = [c for c in ast.walk(f)
+                        if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "get_workspace"]
+                assert len(asks) <= 1, f"{source.name}: {f.name} asks for the workspace {len(asks)} times"
+
+
+def test_a_refresh_does_not_undo_a_new_sign_in(tmp_path, monkeypatch):
+    token = tmp_path / "token.json"
+    auth._write_token(str(token), Token("old"))
+
+    class Creds(Token):
+        expired, refresh_token = True, "r"
+
+        @property
+        def valid(self):
+            return self.text == "new"
+
+    monkeypatch.setattr(auth, "_read_cached", lambda path, *a, **k: Creds(token.read_text()))
+    monkeypatch.setattr(auth, "_refresh", lambda creds: auth._write_token(str(token), Token("new")))
+    assert auth.load_cached_credentials(str(token), False).text == "new"
+    assert token.read_text() == "new"
+
+
+def test_a_private_login_is_not_replaced_by_one_that_could_not_be_protected(tmp_path, monkeypatch):
+    token = tmp_path / "token.json"
+    auth._write_token(str(token), Token("good"))
+    monkeypatch.setattr(auth, "_harden", lambda path, fd=None: False)
+    with pytest.raises(OSError, match="private"):
+        auth._write_token(str(token), Token("new"))
+    assert token.read_text() == "good" and len(list(tmp_path.iterdir())) == 1
+
+
+def test_a_first_login_is_still_saved_where_protection_is_not_available(tmp_path, monkeypatch):
+    """Existing decision: without `icacls` nobody could sign in at all. `_harden` has already warned."""
+    def unsupported(path, fd=None):
+        raise OSError("not on this disk")
+    monkeypatch.setattr(auth, "_harden", unsupported)
+    auth._write_token(str(tmp_path / "token.json"), Token("new"))
+    assert (tmp_path / "token.json").read_text() == "new"
+
+
+def test_the_desktop_setup_is_private_before_anything_is_in_it(tmp_path, monkeypatch):
+    config = tmp_path / "real.json"
+    config.write_text(json.dumps({"mcpServers": {"other": {"env": {"KEY": "s3cret"}}}}))
+    config.chmod(0o644)
+    link = tmp_path / "claude_desktop_config.json"
+    try:
+        link.symlink_to(config)
+    except OSError:
+        link = config                       # Windows without the right to make links
+    monkeypatch.setattr(_desktop, "config_path", lambda env=None: link)
+    monkeypatch.setattr(_desktop.time, "strftime", lambda *a: "20261223-150000")
+    seen = []
+    harden = auth._harden
+    monkeypatch.setattr(auth, "_harden", lambda path, fd=None: seen.append(os.path.getsize(path)) or harden(path, fd))
+    kept = [_desktop.configure(env={"CSA_GW_PROFILE": p}).backup for p in ("reader", "writer")]
+    assert seen and set(seen) == {0}, "something was written before the file was private"
+    assert kept[0] != kept[1] and "CSA_GW_PROFILE" not in kept[0].read_text(), "the original's copy was replaced"
+    assert "other" in json.loads(config.read_text())["mcpServers"] and (link == config or link.is_symlink())
+    assert auth.file_is_owner_only(str(config)) is True
+
+
+def test_a_register_is_not_fetched_from_another_machine():
+    with pytest.raises(ToolError, match="network"):
+        call("apply_comment_actions", {}, fileId="d", path="//server/share/r.csv")
+
+
+def test_a_register_of_another_kind_is_refused_before_anything_is_done(tmp_path):
+    source = tmp_path / "r.txt"
+    source.write_text(_export.to_csv(list(_export.COLUMNS), []))
+    with pytest.raises(ToolError, match=r"\.csv or \.xlsx"):
+        call("apply_comment_actions", {}, fileId="d", path=str(source), apply=True)
+
+
+def test_work_done_on_the_register_meanwhile_is_kept(tmp_path, monkeypatch):
+    source = tmp_path / "r.csv"
+    row = dict.fromkeys(_export.COLUMNS, "") | {"thread_id": "t1"}
+    source.write_text(_export.to_csv(list(_export.COLUMNS), [row]))
+
+    def slow(doc, rows, **k):
+        rows[0]["reply_comment_completed"] = "yes"
+        source.write_text("edited while Google was answering")
+        return _apply.Report()
+    monkeypatch.setattr(_apply, "apply_rows", slow)
+    out = call("apply_comment_actions", {}, fileId="d", path=str(source), apply=True)
+    assert "changed while" in out["detail"] and source.read_text() == "edited while Google was answering"

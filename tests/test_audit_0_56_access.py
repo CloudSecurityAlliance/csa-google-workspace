@@ -1,6 +1,8 @@
 """What the v0.56 security audit found about who may reach what."""
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from csa_google_workspace import Workspace, auth
@@ -10,6 +12,7 @@ from csa_google_workspace.allowlist import AllowlistError, parse_setting
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp._config import WorkspaceProvider
+from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import (
     ALL_CAPABILITIES,
     CONTENT_DELETE,
@@ -69,3 +72,22 @@ def test_a_raw_batch_cannot_settle_a_suggestion_nobody_checked(kind):
     backend = PolicyBackend(FakeBackend({}), Policy.of(CONTENT_WRITE, CONTENT_DELETE))
     with pytest.raises(exc.UnsupportedOperation, match="fingerprint"):
         backend.docs_batch_update("d", [{kind: {"suggestionId": "x"}}])
+
+
+def test_every_file_does_not_hide_a_mistake_beside_it():
+    from csa_google_workspace.allowlist import AllowlistError, parse_setting
+    with pytest.raises(AllowlistError):
+        parse_setting("not/a link\n*", variable="CSA_GW_ALLOWLIST_READ")
+
+
+def test_read_only_mode_reports_no_changes_as_possible():
+    app = create_server(lambda: None, settings=settings_from_env({"CSA_GW_READ_ONLY": "1"}))
+    out = asyncio.run(app.call_tool("describe_configuration", {})).structured_content
+    assert out["capabilities_reachable"] == out["capabilities_enabled"] == []
+    assert asyncio.run(app.call_tool("demonstration_plan", {})).structured_content["cleanup_possible"] is False
+
+
+def test_a_batch_cannot_remove_a_suggestion_nobody_compared():
+    from csa_google_workspace.policy import Policy, PolicyBackend
+    with pytest.raises(exc.UnsupportedOperation, match="fingerprint"):
+        PolicyBackend(FakeBackend({}), Policy.default()).docs_batch_update("d", [{"deleteSuggestion": {}}])

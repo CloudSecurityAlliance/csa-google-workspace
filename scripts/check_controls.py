@@ -214,7 +214,7 @@ def check_branch_protection(repo: str, token: str | None = None, *,
     problems = []
     if not checks:
         problems.append("no required status checks")
-    missing = sorted(REQUIRED - set(checks)) if repo == REPO else []
+    missing = sorted(REQUIRED - set(checks)) if repo.lower() == REPO.lower() else []
     if missing:
         problems.append(f"not required: {', '.join(missing)}")
     if not (data.get("enforce_admins") or {}).get("enabled"):
