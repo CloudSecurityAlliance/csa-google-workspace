@@ -67,7 +67,7 @@ dependencies = [
 # The MCP server is an optional delivery layer; the core library never imports it.
 # Floor is 2.1: `mcp.server.fastmcp` was removed in 2.0 (FastMCP -> MCPServer) and 2.x
 # is where sync tool handlers run on a worker thread. Pinning lower would be fiction.
-mcp = ["mcp>=2.1", 'typing_extensions>=4.0; python_version < "3.12"', "openpyxl>=3.1"]
+mcp = ["mcp>=2.1", "openpyxl>=3.1"]
 # `export_comments(destination="xlsx")` only. Included in `mcp` rather than left as an
 # opt-in, because "can you give me that as an Excel file?" is the first thing asked of a
 # comment export and an answer of "not unless you install something" is not an answer.
@@ -78,7 +78,7 @@ xlsx = ["openpyxl>=3.1"]
 # and `mypy` give materially different answers across majors, so a contributor on ruff 0.6 or
 # mypy 1.x sees a different verdict from the one that will block their PR.
 dev = ["pytest>=9.0", "pytest-cov>=7.0", "ruff>=0.16", "mypy>=2.0", "mcp>=2.1",
-       'typing_extensions>=4.0; python_version < "3.12"', "openpyxl>=3.1",
+       "openpyxl>=3.1",
        # tests/test_release_workflow_shape.py parses .github/workflows/release.yml to assert
        # the publish job holds no project code. Declared rather than assumed present: it was
        # installed ad hoc in a local venv, passed locally, and failed all five CI matrix jobs.
@@ -161,13 +161,6 @@ exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if TYPE_CHECK
 # from csa-google-gmail-calendar, which hit this when it set its gate to 100.
 exclude_also = [
     ":\\s*\\.\\.\\.\\s*$",
-    # A version-gated import can never be fully covered, because the gate runs PER VERSION:
-    # on 3.12+ the `typing` arm executes and the `typing_extensions` one does not, and on
-    # 3.10/3.11 the reverse. Excluding the statement is honest where a pragma on either arm
-    # would be a lie on half the matrix. `_schemas.py` has the only one, and what it guards
-    # is real - pydantic cannot introspect `typing.TypedDict` below 3.12 and fails SILENTLY,
-    # returning null structuredContent, which is why the CI matrix exists at all.
-    "if sys\\.version_info",
 ]
 # 100. `TESTING.md` says the standard is 100 and that a gate below the measured number cannot
 # fail - this repo spent a long time at 85 against a real 91, which left six points of silent
