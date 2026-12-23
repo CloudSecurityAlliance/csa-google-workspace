@@ -601,3 +601,84 @@ def test_googles_other_spelling_does_not_get_past_the_check(request_, needs):
     allowed = [CONTENT_WRITE] + [COMMENT_REPLY] * (needs == "comment.resolve")
     with pytest.raises(exc.ReadOnlyError, match=needs.replace(".", r"\.")):
         PolicyBackend(fake(), Policy.of(*allowed)).docs_batch_update("d", [request_])
+
+
+# --- the third review ------------------------------------------------------------------------
+
+def noted(text):
+    ref = {"footnoteReference": {"footnoteId": "n1", "suggestedDeletionIds": ["s1"]}}
+    return {"suggestions": THREADS[:1], "tabs": [{"documentTab": {
+        "body": {"content": [para(run(1, "Kept. "), ref)]},
+        "footnotes": {"n1": {"content": [para(run(0, text))]}}}}]}
+
+
+def test_deleting_a_footnote_shows_the_note_and_covers_it():
+    draft, longer = noted("Draft"), noted("Draft, and more")
+    assert [(s.kind, s.text) for s in _suggestions.extract_suggestions(draft)] == [("deletion", "Draft")]
+    assert _suggestions.fingerprints(draft) != _suggestions.fingerprints(longer)
+
+
+def test_a_note_that_marks_its_own_text_is_shown_once():
+    doc = noted("Draft")
+    run_ = doc["tabs"][0]["documentTab"]["footnotes"]["n1"]["content"][0]["paragraph"]["elements"][0]
+    run_["textRun"]["suggestedDeletionIds"] = ["s1"]
+    assert [s.text for s in _suggestions.extract_suggestions(doc)] == ["Draft"]
+
+
+@pytest.mark.parametrize("place", ["table", "row", "cell"])
+def test_deleting_part_of_a_table_shows_what_is_in_it(place):
+    cell = {"content": [para(run(5, "Unpaid balance 5000"))]}
+    row = {"tableCells": [cell]}
+    table = {"tableRows": [row]}
+    {"table": table, "row": row, "cell": cell}[place]["suggestedDeletionIds"] = ["s1"]
+    found = _suggestions.extract_suggestions({"suggestions": THREADS[:1], "body": {"content": [{"table": table}]}})
+    assert [(s.kind, s.text) for s in found] == [("deletion", "Unpaid balance 5000")]
+
+
+def test_a_refreshed_image_link_is_not_a_change():
+    def doc(uri, title="a"):
+        return {"suggestions": THREADS[:1], "inlineObjects": {"i1": {"suggestedInsertionId": "s1", "title": title,
+                "imageProperties": {"contentUri": uri}}}}
+    first = _suggestions.fingerprints(doc("https://x/1"))
+    assert first == _suggestions.fingerprints(doc("https://x/2"))
+    assert first != _suggestions.fingerprints(doc("https://x/1", title="b"))
+
+
+def test_a_batch_that_only_resolves_needs_only_that():
+    from csa_google_workspace.policy import COMMENT_RESOLVE, CONTENT_WRITE, Policy, PolicyBackend
+    b = PolicyBackend(fake(), Policy.of(CONTENT_WRITE, COMMENT_RESOLVE))
+    b.docs_batch_update("d", [{"addCommentReply": {"post": {"commentAction": "RESOLVE"}}}])
+
+
+def test_a_cell_comment_reads_the_tabs_once():
+    """A rename between two reads left the tab found in one and missing from the other."""
+    b, reads = fake(), []
+    real = b.get_spreadsheet
+    b.get_spreadsheet = lambda f: reads.append(f) or real(f)
+    sheet = Workspace(b).open("s")
+    reads.clear()
+    sheet.create_comment("x", cell="q1 costs!B2")
+    assert len(reads) == 1 and b._writes[-1][2]["sheet_id"] == 77
+    with pytest.raises(exc.NotFoundError, match="Q1 Costs"):
+        sheet.create_comment("x", cell="Nope!B2")
+
+
+def test_the_fake_does_not_count_tab_names_as_text():
+    doc = {"tabs": [{"tabProperties": {"title": "Budget"}, "documentTab": {"body": {"content": [
+        para(run(1, text))]}}} for text in ("one\n", "two\n")]}
+    assert Workspace(FakeBackend(dict(FILES), documents={"d": doc})).open("d").replace_text("Budget", "x") == 0
+
+
+def test_the_fake_quotes_slide_text_as_google_does():
+    made = Workspace(fake()).open("p").create_comment("x", quote="beta")
+    assert made.quoted_text == "beta"
+
+
+def test_a_suggestion_in_a_nested_tab_is_found_beside_things_that_are_not_text():
+    words = run(3, "inner")
+    words["textRun"]["suggestedInsertionIds"] = ["s1"]
+    image = {"inlineObjectElement": {"inlineObjectId": "i1", "suggestedInsertionIds": ["s2"]}}
+    doc = {"suggestions": THREADS, "tabs": [{"documentTab": {}, "childTabs": [
+        {"documentTab": {"body": {"content": [para(image, words)]}}}]}]}
+    assert [(s.suggestion_id, s.kind, s.text) for s in _suggestions.extract_suggestions(doc)] == [
+        ("s1", "insertion", "inner"), ("s2", "other", "Delete: s2")]
