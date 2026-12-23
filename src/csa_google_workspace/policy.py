@@ -498,7 +498,8 @@ _GATES: dict[str, Gate] = {
 
 
 # What a raw batch may ALSO need, by the requests inside it. Without this, `content.write` alone could post
-# a comment, accept a suggestion or delete a tab by wrapping it in a batch.
+# a comment, accept a suggestion or delete a tab by wrapping it in a batch. It keeps the named operations
+# apart; it is not a wall against losing content, which `content.write` can always blank or shrink away.
 _BATCHES = ("docs_batch_update", "docs_suggest", "sheets_batch_update", "slides_batch_update")
 _ALSO_NEEDS = {
     "insertComment": COMMENT_CREATE,
@@ -518,10 +519,12 @@ def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
     first, *rest = kind.split("_")
     kind = first + "".join(word[:1].upper() + word[1:] for word in rest)
     if kind == "addCommentReply":
-        # A reply can also resolve or reopen; see `_reply_gate`. Only one that is plainly neither is let off.
+        # Resolving and reopening are replies too; see `_reply_gate`. Anything unrecognised needs both.
         post = (body or {}).get("post") or {}
-        plain = set(post) <= {"content", "commentAction"} and (
-            post.get("commentAction", "NO_COMMENT_ACTION_CHANGE") == "NO_COMMENT_ACTION_CHANGE")
+        action = post.get("commentAction", "NO_COMMENT_ACTION_CHANGE")
+        if set(post) <= {"content", "commentAction"} and action in ("RESOLVE", "REOPEN"):
+            return [COMMENT_RESOLVE]
+        plain = set(post) <= {"content", "commentAction"} and action == "NO_COMMENT_ACTION_CHANGE"
         return [COMMENT_REPLY] if plain else [COMMENT_REPLY, COMMENT_RESOLVE]
     if kind in _ALSO_NEEDS:
         return [_ALSO_NEEDS[kind]]

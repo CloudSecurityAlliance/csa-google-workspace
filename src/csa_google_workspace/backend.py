@@ -199,7 +199,8 @@ class FakeBackend:
 
     def slides_insert_comment(self, file_id, content, *, object_id, start=None, end=None, revision_id=None):
         return self._attached(file_id, content, {"object_id": object_id, "start": start, "end": end,
-                                                 "revision_id": revision_id})
+                                                 "revision_id": revision_id},
+                              _anchoring.slide_text_at(self.get_presentation(file_id), object_id, start, end))
 
     def _new_id(self, prefix):
         self._seq += 1
@@ -583,7 +584,8 @@ class FakeBackend:
             find = spec.get("containsText", {}).get("text", "")
             body = self._documents.get(file_id, {})
             from . import _content
-            text = _content.doc_text(body) if body else ""
+            # Not `doc_text`, which adds each tab's name as a heading.
+            text = "".join(_content.doc_text({"body": {"content": c}}) for _title, c in _content.doc_tab_bodies(body))
             if not spec.get("containsText", {}).get("matchCase", True):
                 count = text.lower().count(find.lower())
             else:

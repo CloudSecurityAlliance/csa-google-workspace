@@ -225,9 +225,7 @@ class TestSuggestionsInsideATable:
         than assume there is a row to descend into."""
         from csa_google_workspace import suggestions
 
-        groups: dict = {}
-        suggestions._collect({"table": {"tableRows": []}}, groups)
-        assert groups == {}
+        assert suggestions.extract_suggestions({"body": {"content": [{"table": {"tableRows": []}}]}}) == []
 
     def test_a_suggestion_inside_a_table_cell_is_found(self):
         """The reason the walk recurses at all. A suggested edit in a table would otherwise be
@@ -235,13 +233,10 @@ class TestSuggestionsInsideATable:
         document is ready."""
         from csa_google_workspace import suggestions
 
-        groups: dict = {}
-        suggestions._collect({"table": {"tableRows": [{"tableCells": [{"content": [
-            {"paragraph": {"elements": [{"textRun": {
-                "content": "added", "suggestedInsertionIds": ["s1"]}}]}},
-        ]}]}]}}, groups)
-
-        assert groups, "a suggestion inside a table cell was not found"
+        found = suggestions.extract_suggestions({"body": {"content": [{"table": {"tableRows": [
+            {"tableCells": [{"content": [{"paragraph": {"elements": [{"textRun": {
+                "content": "added", "suggestedInsertionIds": ["s1"]}}]}}]}]}]}}]}})
+        assert [s.text for s in found] == ["added"], "a suggestion inside a table cell was not found"
 
 
 class TestAnUnreadableTokenIsNotAnError:

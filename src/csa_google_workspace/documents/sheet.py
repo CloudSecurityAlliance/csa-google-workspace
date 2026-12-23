@@ -225,9 +225,9 @@ class Sheet(Document):
         if name is None and len(tabs) > 1:
             raise ValueError(f"nothing was posted: this spreadsheet has {len(tabs)} tabs, so {bare!r} is ambiguous. "
                              f"Name the tab, as in 'Tab name'!{bare}. Tabs: {[t['title'] for t in tabs]}")
-        title = tabs[0]["title"] if name is None else self.resolve_tab(name)
-        sheet_id = next(t["sheet_id"] for t in tabs if t["title"] == title)
-        raw = self._backend.sheets_insert_comment(self.id, content, sheet_id=sheet_id, row=row, column=column)
+        found = tabs[0] if name is None else self._tab_named(name, tabs)
+        title = found["title"]
+        raw = self._backend.sheets_insert_comment(self.id, content, sheet_id=found["sheet_id"], row=row, column=column)
         # Built without `comments._wrap`, whose locate hook would download the workbook to find the cell
         # that was just named.
         made = CommentCollection(self._backend, self.id, self.read_only)._wrap(raw)
@@ -310,13 +310,16 @@ class Sheet(Document):
         Public because the MCP layer needs the same resolution to report honestly, and because
         duplicating this comparison is how the two layers would drift apart.
         """
+        return str(self._tab_named(tab, self.tab_details)["title"])
+
+    @staticmethod
+    def _tab_named(tab: str, details: list) -> dict:
         wanted = tab.strip().casefold()
-        for detail in self.tab_details:
+        for detail in details:
             if detail["title"].casefold() == wanted:
-                return str(detail["title"])
+                return dict(detail)
         raise exc.NotFoundError(
-            f"no tab named {tab!r} in this spreadsheet; present: "
-            f"{[d['title'] for d in self.tab_details]}")
+            f"no tab named {tab!r} in this spreadsheet; present: {[d['title'] for d in details]}")
 
     def reload(self) -> None:
         self._cell_map_cache = None

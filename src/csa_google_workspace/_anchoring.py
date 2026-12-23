@@ -7,7 +7,7 @@ characters would shift every comment after one.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 # Google's limit on a natively created comment, in bytes. Drive's own comments allow more.
@@ -77,6 +77,11 @@ def find_in_doc(document: dict, quote: str) -> list[tuple[str | None, int, int]]
     return found
 
 
+def _between(runs: Iterable[tuple[int, str]], start: int, end: int) -> str | None:
+    return "".join(content.encode("utf-16-le")[max(start - at, 0) * 2:(end - at) * 2].decode("utf-16-le")
+                   for at, content in runs if at < end) or None
+
+
 def text_at(document: dict, tab_id: str | None, start: int, end: int) -> str | None:
     """The text between two positions of one tab. The in-memory backend uses it to report a quote, as
     Google does."""
@@ -86,27 +91,31 @@ def text_at(document: dict, tab_id: str | None, start: int, end: int) -> str | N
         pending.extend(tab.get("childTabs") or [])
         if (tab.get("tabProperties") or {}).get("tabId") == tab_id:
             body = (tab.get("documentTab") or {}).get("body") or {}
-            return "".join(
-                content.encode("utf-16-le")[max(start - at, 0) * 2:(end - at) * 2].decode("utf-16-le")
-                for at, content in _runs(body.get("content", [])) if at < end) or None
+            return _between(_runs(body.get("content", [])), start, end)
     return None
+
+
+def _boxes(presentation: dict) -> Iterator[tuple[str, list[tuple[int, str]]]]:
+    """Each shape in the deck with its text, inside groups too. Not tables."""
+    pending = [el for slide in presentation.get("slides", []) for el in slide.get("pageElements", [])]
+    while pending:
+        element = pending.pop(0)
+        pending = (element.get("elementGroup") or {}).get("children", []) + pending
+        pieces = ((element.get("shape") or {}).get("text") or {}).get("textElements", [])
+        yield element["objectId"], [(p.get("startIndex", 0), p["textRun"].get("content", ""))
+                                    for p in pieces if "textRun" in p]
+
+
+def slide_text_at(presentation: dict, object_id: str, start: int | None, end: int | None) -> str | None:
+    """As `text_at`, for one shape. None when the comment is on the whole object."""
+    if start is None or end is None:
+        return None
+    return _between([run for box, runs in _boxes(presentation) if box == object_id for run in runs], start, end)
 
 
 def find_in_slides(presentation: dict, quote: str) -> list[tuple[str, int, int]]:
     """Every place `quote` appears in a shape's text, as (shape id, start, end). Not tables."""
-    found: list[tuple[str, int, int]] = []
-
-    def walk(element: dict) -> None:
-        pieces = ((element.get("shape") or {}).get("text") or {}).get("textElements", [])
-        runs = [(p.get("startIndex", 0), p["textRun"].get("content", "")) for p in pieces if "textRun" in p]
-        found.extend((element["objectId"], a, b) for a, b in _matches(runs, quote))
-        for child in (element.get("elementGroup") or {}).get("children", []):
-            walk(child)
-
-    for slide in presentation.get("slides", []):
-        for element in slide.get("pageElements", []):
-            walk(element)
-    return found
+    return [(box, a, b) for box, runs in _boxes(presentation) for a, b in _matches(runs, quote)]
 
 
 def only(found: list, quote: str, where: str) -> Any:
