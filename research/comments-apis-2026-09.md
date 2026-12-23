@@ -2,7 +2,8 @@
 
 > **Update, 2026-12-22:** the native APIs described here became generally available on 2026-09-30, so
 > every statement below about preview enrolment is history. The schemas are pinned in
-> [`specs/`](../specs/). None of the native requests has been exercised live from this repository.
+> [`specs/`](../specs/). The requests recorded in §2 were refused, as expected without enrolment;
+> none has succeeded from this repository.
 
 **Background research, 2026-09-02.** Not a plan — the decision is recorded at the bottom and in
 `TODO.md`. This file exists because the situation changed under the project: for its whole life

@@ -58,6 +58,6 @@ most in the CSA MCP fleet.
 ## Gaps
 
 - **Google's API surface is checked weekly, not continuously.** `.github/workflows/api-review.yml`
-  compares `specs/` with Google's live documents and release notes, and keeps one issue open while
-  they differ. It sees what Google publishes, so a change nobody documents still needs a probe.
+  compares `specs/` (Drive, Docs, Sheets, Slides) with Google's live documents and release notes, and
+  keeps one issue open while there is something to review. **Drive Labels is not covered.** It sees what Google publishes, so a change nobody documents still needs a probe.
 - **No Windows or macOS CI**, per the limit above.

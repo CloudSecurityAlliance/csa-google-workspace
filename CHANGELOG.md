@@ -15,7 +15,7 @@
 ### Added
 - **A weekly check of Google's published API documents** (#541). `scripts/api_review.py` and
   `.github/workflows/api-review.yml` compare `specs/` with the live documents and release notes, and keep one issue
-  open while they differ.
+  open while there is something to review.
 
 ### Fixed
 - **The server no longer says Google can't do things it now can** (#541). Accepting or rejecting a suggestion and
@@ -23,7 +23,7 @@
   open comments since 2026-09-02. This server doesn't do them yet, and its messages, tool descriptions and
   documentation now say that (#364, #339).
 - **The help text no longer says the tab of a spreadsheet comment is never known.** It has been filled in where the
-  match is certain since #290.
+  match is certain since #290, and `export_comments` now tells the model to use it.
 
 ## 2026-09-29 — v0.55.1 (Python 3.14, and two dead guards a sibling found)
 

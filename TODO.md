@@ -540,8 +540,8 @@ the control that scopes it existed.
   exactly as this entry required. `replace_text`, `append_text`, `update_cells`, `append_rows`,
   `insert_slide_text`, all behind the single `content.write` capability.
 - [x] **Docs suggestions** (`list_suggestions`) and the `as_text(suggestions=…)` preview —
-  **done 2026-08-26** (v0.20.0). Read-only, because the Docs API has no accept or reject
-  endpoint.
+  **done 2026-08-26** (v0.20.0). Read-only: the Docs API had no accept or reject then. It has
+  since 2026-09-30, and using it is #364.
 - [x] **Resources — the configuration ones, done 2026-08-25** (v0.11.0): `csa-gw://config`
   (effective policy, live) and `csa-gw://help/configuration` (the reference), plus a
   `describe_configuration` tool for clients that do not surface resources.
@@ -1129,8 +1129,8 @@ is not a read.)
       this document say if the edits were taken"* is the review question, and Google renders that
       preview server-side rather than us applying edits in our head.
 
-      **Read-only, and the wording is the control.** The Docs API has no accept or reject
-      endpoint, so the risk is not an exception - it is a model answering "done" to *"accept
+      **Read-only, and the wording is the control.** The Docs API had no accept or reject
+      endpoint then, and no tool here has one now (#364), so the risk is not an exception - it is a model answering "done" to *"accept
       these"* when nothing happened. So the refusal is stated in the tool description, again in a
       `can_accept_or_reject` field of the result, and again in the `detail` string; a test asserts
       all three, because there is no API call to get wrong and therefore nothing else to check.

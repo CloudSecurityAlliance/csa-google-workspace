@@ -177,3 +177,18 @@ class TestTheDescriptionsCarryTheOneFactModelsGetWrong:
         text = self._tool(server, "read_file_content").description.lower()
         assert "suggestions" in text
         assert "accepted" in text and "rejected" in text
+
+    def test_the_result_says_the_limit_is_this_server_s(self):
+        from csa_google_workspace.mcp._schemas import suggestions_out
+
+        detail = suggestions_out([])["detail"].lower()
+        assert "this server" in detail
+        assert "has to be done in the document" not in detail
+
+
+class TestTheExportSaysWhenTheTabIsKnown:
+    def test_it_points_at_the_tab_column(self, server):
+        """The rows have carried `tab` where the match is certain since #290."""
+        text = next(t for t in asyncio.run(server.list_tools()) if t.name == "export_comments").description
+        assert "there is no tab column" not in text
+        assert "`tab`" in text and "cell_text_by_tab" in text

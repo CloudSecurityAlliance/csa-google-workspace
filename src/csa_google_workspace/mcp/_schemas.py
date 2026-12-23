@@ -683,7 +683,7 @@ def comment_out(comment: Any) -> CommentOut:
 
 _NO_ACCEPT = (
     "Read-only: this server has no tool that accepts or rejects a suggestion, so nothing here can "
-    "apply or discard one. It has to be done in the document. Use "
+    "apply or discard one. A person can do it in the document. Use "
     "read_file_content(suggestions=\"accepted\"|\"rejected\") to see what the document would "
     "say either way.")
 

@@ -42,12 +42,12 @@ This is the frame the reference needs, because most confusion is people conflati
 | surface | status | comments? | what it is for |
 |---|---|---|---|
 | **The web editor** | GA | yes, natively | what every user expectation is set by. Not an API. |
-| **Drive API v3** `comments` | GA | **yes — the only GA comment API** | what this library uses |
-| **Docs / Sheets / Slides API** (GA) | GA | **NO** | content, structure, suggestions (read-only). **No comment surface at all** |
+| **Drive API v3** `comments` | GA | **yes** | what this library uses |
+| **Docs / Sheets / Slides API**, as this library calls it | GA | **NO** | content, structure, suggestions (read-only) |
 | **Docs / Sheets / Slides native comments** | GA since 2026-09-30 | yes | the editors' own comment model; not used here yet (#364) |
 
-**The single most common misconception, and worth the reference opening with it:** the Docs API is
-not where comments live. It has never had a comments surface. MEASURED 2026-09-03 —
+**The single most common misconception, and worth the reference opening with it:** an ordinary Docs
+API read does not return comments. Until 2026-09-30 it could not return them at all. MEASURED 2026-09-03 —
 `documents.get(includeTabsContent=True)` on a document with a real anchored comment contains no
 `kix.`, no anchor field, no comment field, and no `namedRanges`. Six candidate read parameters
 (`commentsViewMode`, `includeCommentsMode`, `commentMode`, `includeComments`, `commentsMode`) are
@@ -120,8 +120,8 @@ all rejected as *unknown fields*, identically to a made-up control.
 
 ## Coverage: the native comment APIs (measured in Developer Preview; GA since 2026-09-30)
 
-**This is the largest gap and it is mostly UNTESTABLE for us.** What is established is only that
-the surface *exists* and is *gated*:
+**This is the largest gap.** The rows below are what we measured in September 2026, when the surface was
+gated behind preview enrolment. It no longer is, so the UNTESTED rows can now be tested (#364):
 
 | question | status | source |
 |---|---|---|
@@ -129,11 +129,11 @@ the surface *exists* and is *gated*:
 | Anchor field is per-editor: Docs `range`, Sheets `coordinate`, Slides `objectId` | MEASURED 2026-09-02 | ditto |
 | `acceptSuggestion` / `rejectSuggestion` exist in Docs | MEASURED 2026-09-02 | ditto |
 | Sheets read side: `spreadsheets.get?commentsViewMode=` → `sheets.commentAnchors` | MEASURED (name recognised, gated) | ditto |
-| Docs read side | **MEASURED ABSENT** — six candidate names all rejected | 2026-09-03, above |
-| Everything behavioural: does an anchored native comment survive edits? Does it render as a native comment? Does it notify? | **UNTESTABLE** | needs preview enrolment |
-| **Do native and Drive comments share an identity?** | **UNTESTABLE** | `comments-apis-2026-09.md` §2.5 — the question that gates the dedup design |
+| Docs read side | **MEASURED ABSENT** then; `commentsViewMode` is in the 2026-12-22 document | 2026-09-03, above |
+| Everything behavioural: does an anchored native comment survive edits? Does it render as a native comment? Does it notify? | **UNTESTED** | needed preview enrolment until 2026-09-30 |
+| **Do native and Drive comments share an identity?** | **UNTESTED** | `comments-apis-2026-09.md` §2.5 — the question that gates the dedup design |
 | `PostAuthor.user` as a stable identity | **DOCUMENTED** | Google; unverified |
-| Whether preview→GA changes any of the above | **UNKNOWN** | Google says preview typically 3–6 months |
+| Whether preview→GA changed any of the above | **UNKNOWN** | compare with `specs/` when building #364 |
 
 ## The gaps that are worth closing, ranked
 

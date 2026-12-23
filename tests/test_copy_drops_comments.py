@@ -24,7 +24,7 @@ import asyncio
 import pytest
 
 from csa_google_workspace import Workspace
-from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.files import FileCollection
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
@@ -71,3 +71,26 @@ class TestTheLibraryMethodSaysItToo:
         doc = FileCollection.copy.__doc__ or ""
         assert "no comments" in doc.lower()
         assert "copyComments" in doc and "#339" in doc, "say WHOSE limit it is, or somebody blames Drive"
+
+
+class TestTheRequestMatchesTheWarning:
+    def test_the_copy_does_not_ask_for_comments(self):
+        """The day this starts passing `copyComments`, every warning above becomes false. This
+        fails then, so the two change together."""
+        sent = {}
+
+        class Files:
+            def copy(self, **kwargs):
+                sent.update(kwargs)
+                return self
+
+            def execute(self, **_):
+                return {"id": "copy1"}
+
+        class Services:
+            class drive:
+                files = staticmethod(Files)
+
+        ApiBackend(Services()).copy_file("F", name="v2")
+        assert sent["fileId"] == "F" and sent["body"] == {"name": "v2"}
+        assert "copyComments" not in sent

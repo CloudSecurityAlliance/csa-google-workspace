@@ -29,8 +29,8 @@ report the wrong thing to a user, and nothing failed.
 
 Then it happened again. Google made both generally available on 2026-09-30, and the message went
 on saying they needed Developer Preview enrolment until 2026-12-22 (#541). NOT BUILT exists
-because neither of the other two kinds was true any more. `specs/sources.json` now carries these
-statements as `claims`, which the weekly API review tests against the live documents.
+because neither of the other two kinds was true any more. The weekly API review now reports
+when Google's documents change, and tests three similar claims (`claims` in `specs/sources.json`).
 """
 from __future__ import annotations
 

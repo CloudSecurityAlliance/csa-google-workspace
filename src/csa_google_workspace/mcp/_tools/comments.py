@@ -225,10 +225,11 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
           - spreadsheets: `cell` plus `cell_text` - what that cell actually HOLDS. "A comment
             on B11" is useless in a register; "B11, which reads Q3 revenue" is not.
 
-        ON A MULTI-TAB SPREADSHEET there is no tab column, because Google's export gives no way
-        to tell which tab a comment is on. Instead `cell_text_by_tab` shows what that cell holds
-        on EVERY tab - and the content almost always makes it obvious which tab was meant. Read
-        `caveats` and pass that on; do not present a guess as the answer.
+        ON A MULTI-TAB SPREADSHEET, use `tab` when it is filled in: it is known, not guessed.
+        When `cell` is filled in and `tab` is empty, the cell was matched but its tab could not
+        be read; `cell_text_by_tab` then shows what that cell holds on EVERY tab, and the content
+        usually makes it obvious which was meant. When `cell` is empty too, the comment could not
+        be matched to a cell. Read `caveats` and pass that on; do not present a guess as the answer.
 
         `row_header` and `column_header` are what makes a cell comment interpretable - "B11,
         which reads 388000, in the row labelled Southwest, column Q3 actual". They are read from

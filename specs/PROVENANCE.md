@@ -18,7 +18,7 @@ wrong. Add one whenever you write "the API has no way to".
 ## Current pins
 
 <!-- api-review: generated, do not edit -->
-| File | Version | Operations | Schemas | Reviewed | Source |
+| File | Version | Operations | Schemas | Reviewed (UTC) | Source |
 |---|---|---:|---:|---|---|
 | `drive-v3-discovery.json` | 20261215 | 64 | 54 | 2026-12-23 | https://www.googleapis.com/discovery/v1/apis/drive/v3/rest |
 | `docs-v1-discovery.json` | 20261217 | 3 | 202 | 2026-12-23 | https://docs.googleapis.com/$discovery/rest?version=v1 |
@@ -68,15 +68,17 @@ resources) over a comparatively small type system (54 schemas).
 
 ### 2026-12-22 (#541), from the pins of 2026-09-16
 
-Additions only; nothing this library calls was removed or altered.
+Nothing this library calls was removed, and nothing it sends means something different.
 
 - **Docs, Sheets and Slides** gained native comments: `insertComment`, `addCommentReply`, `updateCommentPost`,
   `deleteComment`, `deleteCommentReply`, and threads with anchors on read through `commentsViewMode`.
-- **Docs** also gained `acceptSuggestion`, `rejectSuggestion`, `deleteSuggestion`, a `suggestions` list with authors,
+- **Docs** also gained `acceptSuggestion`, `rejectSuggestion`, `deleteSuggestion`, a `suggestions` list with authors where known,
   `writeControl.writeMode`, and dropdowns.
 - **Sheets** returns `drawings` and `embeddedImages`, and accepts stepped-area series in combo charts.
 - **Drive** has `shortcutDetails.targetUrl`. Its description now warns that two permission changes at once on the
   same file, folder or shared drive are not supported, across all users and clients.
+  `copyComments` is now described as copying *open (unresolved)* comments, and five `Approval` fields are no longer
+  marked read-only.
 
-Google announced the comment and suggestion methods as generally available on 2026-09-30. None has been exercised live
-from this repository; building on them is #364.
+Google announced the comment and suggestion methods as generally available on 2026-09-30. None has succeeded from
+this repository, which only saw them refused in September; building on them is #364.

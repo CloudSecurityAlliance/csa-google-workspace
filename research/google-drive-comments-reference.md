@@ -4,8 +4,10 @@
 > This document consolidates and supersedes the earlier `Google Drive API Comment-Related Capabilities.md`, `report-claude.md`, and `report-chatgpt.md`. See `../CHANGELOG.md` for what changed and why.
 
 > **Out of date in part (noted 2026-12-22).** This describes the **Drive** API, and is still right about
-> it. Point 1 is no longer true of Google as a whole: since 2026-09-30 the Sheets, Docs and Slides APIs
-> read and write comments themselves, and Sheets can anchor one to a cell. See
+> it. Points 1, 3, 4 and 5 are no longer true of Google as a whole: since 2026-09-30 the Sheets, Docs and Slides APIs
+> read and write comments themselves, and Sheets can anchor one to a cell
+> (`insertComment.coordinate`) and say which cell each is on (`sheets.commentAnchors`), with no XLSX
+> export. This library uses neither yet. See
 > [`comments-apis-2026-09.md`](./comments-apis-2026-09.md) and #364.
 
 ---

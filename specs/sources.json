@@ -7,13 +7,13 @@
       "claim": "Sheets has no suggestions, so there is nothing to list or accept there",
       "where": "src/csa_google_workspace/mcp/_tools/suggestions.py",
       "source": "sheets-v4-discovery.json",
-      "false_if": "^Request\\.\\w*[sS]uggestion"
+      "false_if": "[sS]uggestion"
     },
     {
       "claim": "Slides has no suggestions, so there is nothing to list or accept there",
       "where": "src/csa_google_workspace/mcp/_tools/suggestions.py",
       "source": "slides-v1-discovery.json",
-      "false_if": "^Request\\.\\w*[sS]uggestion"
+      "false_if": "[sS]uggestion"
     },
     {
       "claim": "Drive v3 has no patch method on comments or replies",

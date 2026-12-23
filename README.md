@@ -784,18 +784,18 @@ Counting rather than claiming, because the table below is long enough to be misc
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
 | Tools they do not have | — | — | **47** |
 
-**Every tool either of them ships is here**, under the same name and the same argument shapes.
-The twenty-three they do not have: **eleven** comment tools, five content-write tools,
+**Every tool either of them shipped then is here**, under the same name and the same argument shapes.
+The ones they did not have include comment tools, five content-write tools,
 `list_slides` and `list_suggestions`, four in which the server accounts for itself
 (`describe_configuration`, `read_server_resource`, `authenticate`, `auth_status`, `whoami`,
 `report_a_problem`), and
 `demonstration_plan`.
 
 **Counting tools is the wrong way to compare these three**, though, and that row is here mainly
-to retire the question. The three that actually distinguish them are the ones Google
-deliberately declines to offer — `update_file`, `share_file`, `trash_file`: the mutating, the
-exfiltrating, the destructive. They exist here, and **each is off until an operator turns it on
-by name**, with the file also listed for modify
+to retire the question. These counts are from **2026-08**; Google's servers have grown since, and the
+next section says how. What an operator should look at is what can change, share or destroy a file:
+`update_file`, `share_file`, `trash_file`. They exist here and are **on by default**; each needs its
+capability and the file listed for modify, and either can be switched off
 ([#82](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/82)). *Having* a
 tool and *being permitted to call it* are separate facts in this server, and that is the
 difference a tool count cannot show.
@@ -846,7 +846,7 @@ those are the answer and this is not.
 **What is actually only here**, checked against each of the above rather than assumed:
 
 - **A Sheets comment mapped to the cell it is about.** No MCP server can *create* a cell-anchored
-  comment — the ceiling is Google's Drive API, not the servers, and `experiments/anchor-probe/`
+  comment through Google's Drive API, and `experiments/anchor-probe/`
   proved the anchor is an opaque `workbook-range` id. This project maps it anyway on the read
   side, by exporting XLSX and parsing `threadedComments`. `a-bonus` is the only other project
   that seriously engineers around the gap (deep-links plus native cell *notes*), and its
@@ -885,8 +885,9 @@ Drive, Docs, Sheets and Slides have been generally available since 2026-11-24:
 | Universal | `workspacemcp.googleapis.com` | a combined surface over the above |
 
 So **neither content editing nor comments sets this server apart from Google's any more.**
-Google's Docs, Sheets and Slides servers also gained comment tools on 2026-10-01, in Developer
-Preview. We found none of these in Google's documentation as of the date above:
+Google's Docs and Sheets servers were already offering tools to write comments, and Slides to read
+them, when we captured them on 2026-09-16; its release notes announced comment tools for all three on
+2026-10-01, in Developer Preview. We found none of these in Google's documentation as of the date above:
 
 - **comment export to a register, and applying an edited register back**
 - **a library underneath**, so the tool list is not the ceiling
@@ -919,9 +920,9 @@ accepting a share URL, which neither of theirs does.
 | `create_file` | Create or upload a **new** file | ✅ | ✅ | ✅ ⁶ |
 | `copy_file` | Duplicate a file | ✅ | ✅ | ✅ |
 | `update_file` | Rename and move. **Metadata only** | ✗ | ✅ | ✅ ⁷ |
-| `share_file` | Grant an address `reader`/`commenter`/`writer` | ✗ | ✅ | ✅ ⁷ |
+| `share_file` | Grant an address `reader`/`commenter`/`writer` | ✅ ⁹ | ✅ | ✅ ⁷ |
 | `update_file_permission` | Change a grant's role — usually a **downgrade** | ✗ | ✗ | ✅ ⁷ |
-| `unshare_file` | Revoke a grant. Neither Google server can take a share back | ✗ | ✗ | ✅ ⁷ |
+| `unshare_file` | Revoke a grant. No tool for it in the August comparison | ✗ | ✗ | ✅ ⁷ |
 | `trash_file` | Move to trash. Not a permanent delete | ✗ | ✅ | ✅ ⁷ |
 | `list_access_proposals` | Who has **asked** for access and is still waiting | ✗ | ✗ | ✅ |
 | `resolve_access_proposal` | Approve or refuse a request. Approving **is** sharing | ✗ | ✗ | ✅ ⁷ |
@@ -932,9 +933,9 @@ accepting a share URL, which neither of theirs does.
 | `read_range` · `clear_cells` | One range in, one range emptied — without pulling the workbook | ✗ | ✗ | ✅ |
 | `insert_text` · `delete_range` | Insert at a position; delete a span. Not the same as replace | ✗ | ✗ | ✅ |
 | `list_comments`, `get_comment` | Comments as **structured objects** — ids, authors, resolved state, replies, cell | ✗ | *inline text only* | ✅ |
-| `create_comment` | Post a comment | ✗ | ✗ | ✅ |
-| `reply_comment` | Reply to a thread | ✗ | ✗ | ✅ |
-| `resolve_comment`, `reopen_comment` | Close or reopen a thread | ✗ | ✗ | ✅ |
+| `create_comment` | Post a comment | ✅ ⁹ | ✗ | ✅ |
+| `reply_comment` | Reply to a thread | ✅ ⁹ | ✗ | ✅ |
+| `resolve_comment`, `reopen_comment` | Close or reopen a thread | ✅ ⁹ | ✗ | ✅ |
 | `edit_comment` · `delete_comment` | Change or remove a comment — **the two Google gives no way to undo**, so both sit at `fileOrganizer` | ✗ | ✗ | ✅ |
 | `list_slides` | A deck's slides, with speaker notes and shape ids | ✗ | ✗ | ✅ |
 | `comments_by_cell` | Map a Sheets comment to **the cell it is about** | ✗ | ✗ | ✅ |
@@ -958,7 +959,8 @@ accepting a share URL, which neither of theirs does.
 Text extraction from uploaded PDF and Office files is on the roadmap — see *Formats* below.
 ³ Not configurable, but bounded by the **`drive.file`** scope, so Google enforces the
 equivalent upstream — where it cannot be misconfigured.
-⁴ Not configurable, but its only writes create *new* files, so there is nothing to scope.
+⁴ Not configurable. In August its only writes created *new* files; it can now also share existing files and
+change their comments.
 ⁵ Not configurable, but enforced instead by the tools it does not ship.
 ⁶ Creates Google-native files — Doc, Sheet, deck or folder — with an optional **Markdown** body
 that Drive converts into real headings, lists and tables. Not arbitrary media upload: Google's
@@ -979,9 +981,10 @@ cannot rename, share or trash anything". All three parts were wrong by v0.31.0: 
 default, there is no default profile, and `writer` may rename and trash. It also contradicted the
 profile table above it in this same file.)*
 ⁸ `list_suggestions` returns them as objects; `read_file_content(suggestions="accepted")`
-renders what the document would say. **Neither accepts nor rejects** — the Docs API has no
-endpoint for either, which is a Google limitation rather than a scoping decision, and the only
-thing here reserved for a future UI-automation backend.
+renders what the document would say. **Neither accepts nor rejects.** Google's Docs API has
+offered both since 2026-09-30; this server does not use them yet
+([#364](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/364)).
+⁹ Added after the August comparison, from Google's documentation as of 2026-12-22. Not tested by us.
 
 ### The same table, by underlying API
 
@@ -1269,7 +1272,7 @@ This library is a building block for MCP servers / agents / automations acting *
 | [`docs/superpowers/specs/2026-07-20-csa-google-workspace-design.md`](./docs/superpowers/specs/2026-07-20-csa-google-workspace-design.md) | **The design spec.** Scope, two-axis architecture, API surface, error model, phasing. |
 | [`docs/superpowers/plans/`](./docs/superpowers/plans/) | The six phased, TDD implementation plans (foundations · comments · content read · cell-mapping · content write · suggestions read). |
 | [`research/google-drive-comments-reference.md`](./research/google-drive-comments-reference.md) | Canonical reference on how Drive/Sheets comments actually work: the 10 API methods, fields, resolution/deletion models, OAuth scopes, and the hard truth about the `anchor` field. |
-| [`research/docs-suggestions-reference.md`](./research/docs-suggestions-reference.md) | How Docs **suggestions** behave: readable (incl. accepted/rejected previews), but **no accept/reject endpoint** and no author exposed. |
+| [`research/docs-suggestions-reference.md`](./research/docs-suggestions-reference.md) | How Docs **suggestions** behave: readable here, with accepted/rejected previews. Google added accepting, rejecting and authors on 2026-09-30; not used here yet. |
 | [`research/server-landscape.md`](./research/server-landscape.md) | Source-verified survey of prior-art servers that handle Google comments. |
 | [`docs/superpowers/specs/2026-07-23-mcp-server-design.md`](./docs/superpowers/specs/2026-07-23-mcp-server-design.md) | **The MCP server spec** (phase 2). Transport, tool surface, config, error mapping, security posture. |
 | [`research/mcp-server-design.md`](./research/mcp-server-design.md) · [`research/mcp-protocol-notes.md`](./research/mcp-protocol-notes.md) | **Superseded** by the spec above — earlier MCP design + protocol notes, kept for history only. |
