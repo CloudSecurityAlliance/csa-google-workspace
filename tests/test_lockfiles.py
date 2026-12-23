@@ -305,12 +305,14 @@ class TestDependabotDoesNotTouchTheLockfiles:
                     f"fully-pinned lock - it patches single lines and cannot re-resolve. See "
                     f"PR #225. relock.yml does this job.")
 
-    def test_dependabot_does_not_open_pip_updates(self):
-        """Listing only `/` did not keep it out of the locks (#456, #469, #478, #542), so there is
-        no pip entry at all (#471). Vulnerable versions are still reported by Dependabot alerts,
-        which come from the dependency graph and not from this file."""
+    def test_dependabot_scans_pip_but_opens_no_updates(self):
+        """Both halves matter. Without the limit it opens pull requests that cannot be installed,
+        even listing only `/` (#456, #469, #478, #542). Without the entry, GitHub stopped
+        rebuilding its dependency list, so alerts went stale (#548)."""
         updates = yaml.safe_load(self.DEPENDABOT.read_text(encoding="utf-8"))["updates"]
-        assert {u["package-ecosystem"] for u in updates} == {"github-actions"}
+        pip = [u for u in updates if u["package-ecosystem"] == "pip"]
+        assert len(pip) == 1, "the pip entry is what keeps the dependency scan running"
+        assert pip[0]["open-pull-requests-limit"] == 0
 
     def test_the_replacement_exists_and_is_scheduled(self):
         text = self.RELOCK.read_text(encoding="utf-8")
