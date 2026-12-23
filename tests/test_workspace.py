@@ -19,6 +19,9 @@ FILES = {
     ("https://docs.google.com/document/d/ABC123/edit?tab=t.0", "ABC123"),
     ("https://docs.google.com/spreadsheets/d/S-9_x/edit#gid=0", "S-9_x"),
     ("https://drive.google.com/file/d/FID/view", "FID"),
+    ("https://drive.google.com/drive/folders/F-1_x?usp=sharing", "F-1_x"),
+    ("https://drive.google.com/drive/u/0/folders/F2", "F2"),
+    ("https://drive.google.com/open?id=OPEN1&usp=drive_fs", "OPEN1"),
 ])
 def test_parse_file_id(value, expected):
     assert parse_file_id(value) == expected

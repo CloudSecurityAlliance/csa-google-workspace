@@ -110,3 +110,4 @@ def test_a_good_token_refused_for_being_able_to_write_is_not_reported_as_missing
     out = call(server(env), "auth_status")
     assert out["status"] == "scope_too_broad"
     assert "read-only" in out["detail"] and "could not be read" not in out["detail"]
+    assert "login --force" in out["detail"]        # plain `login` reads the same file and stops again

@@ -25,6 +25,7 @@ from ... import _export, _formats
 from ... import exceptions as exc
 from ...files import FileRef
 from .. import _inline
+from .._config import DEFAULT_EXPORT_DIR
 from .._schemas import (
     SNIPPET_CHARS,
     DownloadOut,
@@ -44,8 +45,8 @@ from .._schemas import (
 )
 from ._base import READ, WRITE, WorkspaceProviderT, _errors, _require
 
-# The most one RESULT may carry. It was 10 MiB, about 13 MB of text in one message, and the connection
-# dropped after large exports (#543). Anything bigger is saved to a file instead.
+# The biggest FILE one result may carry (a third more once encoded). It was 10 MiB, about 13 MB of text
+# in one message, and the connection dropped after large exports (#543). Anything bigger is saved.
 MAX_DOWNLOAD_BYTES = 1024 * 1024
 # The most that is saved: the whole file is held in memory on the way.
 MAX_SAVED_BYTES = 100 * 1024 * 1024
@@ -112,7 +113,8 @@ DEFAULT_EXPORT = {"document": _formats.MARKDOWN, "spreadsheet": "text/csv",
 
 
 def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
-                           export_dir: str | None = None, local_write: bool = True) -> None:
+                           export_dir: str | None = None, local_write: bool = True,
+                           can_save: bool = True) -> None:
     @app.tool(annotations=READ)
     @_errors
     def get_file_metadata(fileId: str, excludeContentSnippets: bool = False) -> FileMetadataOut:
@@ -318,12 +320,19 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             text = _inline.inline_comments(text, list(doc.comments.all()))
         return {"text": text}
 
-    def fetch(fileId: str, exportMimeType: str | None, limit: int, instead: str) -> tuple[FileRef, str, bytes]:
+    def fetch(fileId: str, exportMimeType: str | None, limit: int,
+              what: str) -> tuple[FileRef, str, bytes]:
         workspace = get_workspace()
         ref = workspace.files.get(fileId)
 
         def too_big(size: int) -> str:
-            return f"{ref.name!r} is {_mib(size)} MiB, over the {_mib(limit)} MiB limit for {instead}"
+            # Only what would work: saving may be hidden or off, and an upload has no text to read.
+            ways = ["use save_file to put it on this machine"] if can_save and limit < MAX_SAVED_BYTES else []
+            if ref.openable:
+                ways.append("use read_file_content for the text")
+            way = " or ".join(ways) or "open it in Drive and download it there"
+            return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what} ({_mib(size)} MiB). "
+                    f"{way[0].upper()}{way[1:]}.")
 
         if not ref.openable:
             if exportMimeType:
@@ -339,7 +348,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             if ref.size_bytes is not None and ref.size_bytes > limit:
                 raise ToolError(f"{too_big(ref.size_bytes)} Not downloaded - refused before reading it, "
                                 f"so nothing was transferred.")
-            mime, data = ref.mime_type, workspace.files.download(fileId)
+            mime, data = ref.mime_type, workspace.files.download(fileId, max_bytes=limit)
         else:
             doc = workspace.open(fileId)
             mime = _formats.resolve(exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN),
@@ -354,7 +363,9 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
     @app.tool(annotations=READ)
     @_errors
     def download_file_content(fileId: str, exportMimeType: str | None = None) -> DownloadOut:
-        """Return a file's bytes, base64 encoded, converted to the format you ask for. At most 1 MiB.
+        """Return a file's bytes, base64 encoded, converted to the format you ask for.
+
+        The file may be at most 1 MiB, which is about 1.4 MB of text once encoded.
 
         FOR A DOCX, A PDF OR ANYTHING LONG, use `save_file`: it puts the file on this machine and
         nothing large passes through the conversation.
@@ -372,9 +383,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         they were uploaded. `exportMimeType` is Drive's conversion of a GOOGLE-NATIVE file, so
         it is refused for those: asking a .docx for markdown would otherwise hand back the
         .docx and look like it had converted."""
-        _ref, mime, data = fetch(fileId, exportMimeType, MAX_DOWNLOAD_BYTES,
-                                 "one response. Use save_file to put it on this machine, or "
-                                 "read_file_content for the text.")
+        _ref, mime, data = fetch(fileId, exportMimeType, MAX_DOWNLOAD_BYTES, "one response")
         return {"content_base64": base64.b64encode(data).decode("ascii"), "mime_type": mime,
                 "size_bytes": len(data)}
 
@@ -393,11 +402,12 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             raise ValueError(
                 "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
                 "DATA-HANDLING setting, not a permission. download_file_content returns up to 1 MiB.")
-        folder = os.path.expanduser(export_dir or "")
-        if not os.path.isdir(folder):
-            raise ValueError(f"the export folder {folder or '(not set)'} does not exist, so nothing was saved. "
+        # Resolved before the transfer, so a link swapped meanwhile does not move where the file lands.
+        folder = Path(os.path.expanduser(export_dir or DEFAULT_EXPORT_DIR)).resolve()
+        if not folder.is_dir():
+            raise ValueError(f"the export folder {folder} does not exist, so nothing was saved. "
                              f"Create it, or set CSA_GW_EXPORT_DIR to one that does.")
-        ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file.")
+        ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file")
         suffix = _SUFFIXES.get(mime, ".bin")
         name = fileName or (ref.name if ref.openable else PurePath(ref.name).stem)
         # Never a path. The contents are often somebody else's, and a folder of the model's choosing
@@ -405,13 +415,18 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         stem = _export._slug(name.removesuffix(suffix))
         n = 1
         while True:
-            target = Path(folder).resolve() / f"{stem}{f'-{n}' if n > 1 else ''}{suffix}"
+            target = folder / f"{stem}{f'-{n}' if n > 1 else ''}{suffix}"
             try:
-                with open(target, "xb") as f:       # never replaces a file, and never follows a link
-                    f.write(data)
+                f = open(target, "xb")      # noqa: SIM115 - never replaces a file or follows a link
                 break
             except FileExistsError:
                 n += 1
+        try:
+            with f:
+                f.write(data)
+        except OSError as e:
+            target.unlink(missing_ok=True)          # ours, and cut off: it would look finished
+            raise ToolError(f"could not save {target.name}: {e.strerror}. Nothing was left behind.") from e
         renamed = " A file of that name already existed, and was left alone." if n > 1 else ""
         return {"written_path": str(target), "mime_type": mime, "size_bytes": len(data),
                 "detail": f"Written to {target}.{renamed}"}

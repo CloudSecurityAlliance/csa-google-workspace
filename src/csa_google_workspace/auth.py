@@ -160,9 +160,9 @@ def _read_cached(token_path: str, required: list[str], *,
         raise WriteScopeError(
             "this token carries WRITE scopes and the server is configured read-only, so it "
             "will not be used - a read-only posture has to mean a read-only credential, not a "
-            "full-Drive one with writes blocked in software. Run the login again with "
-            "CSA_GW_READ_ONLY=1 set to consent to read-only scopes; it is written to a separate "
-            "cache file, so the read-write token you already have is left untouched.")
+            "full-Drive one with writes blocked in software. Run `csa-google-workspace-mcp login "
+            "--force` with CSA_GW_READ_ONLY=1 set to consent to read-only scopes. That replaces "
+            "only the read-only cache file; a read-write token in its own file is left alone.")
     missing = [s for s in required if s not in set(granted)]
     if missing and explain_missing_scopes:
         # NAME THE MISSING SCOPES. Returning a bare None here was the whole of the defect: a

@@ -94,3 +94,88 @@ def test_there_is_still_a_limit(tmp_path):
 def test_a_missing_folder_is_named_with_the_setting_that_changes_it(tmp_path):
     with pytest.raises(ToolError, match="CSA_GW_EXPORT_DIR"):
         call(tmp_path / "absent", fileId="p")
+
+
+def test_a_save_that_fails_part_way_leaves_nothing_behind(tmp_path, monkeypatch):
+    """A cut-off file under the right name looks finished, and the retry would sit beside it."""
+    real = open
+
+    class Full:
+        def __init__(self, f):
+            self.f = f
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.f.close()
+
+        def write(self, data):
+            self.f.write(data[:2])
+            raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(content, "open", lambda p, m: Full(real(p, m)), raising=False)
+    with pytest.raises(ToolError, match="No space left"):
+        call(tmp_path, fileId="p")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_folder_is_settled_before_the_transfer(tmp_path):
+    """Swapping it for a link while the file is on its way must not move where the file lands."""
+    first, second, link = tmp_path / "first", tmp_path / "second", tmp_path / "exports"
+    first.mkdir()
+    second.mkdir()
+    link.symlink_to(first)
+
+    class Swaps(FakeBackend):
+        def download_file(self, file_id, max_bytes=None):
+            link.unlink()
+            link.symlink_to(second)
+            return b"%PDF"
+
+    app = create_server(lambda: Workspace(Swaps(FILES)), settings=settings_from_env({"CSA_GW_EXPORT_DIR": str(link)}))
+    asyncio.run(app.call_tool("save_file", {"fileId": "p"}))
+    assert [p.name for p in first.iterdir()] == ["notes.pdf"] and list(second.iterdir()) == []
+
+
+def test_a_server_built_without_settings_saves_to_the_documented_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(content, "DEFAULT_EXPORT_DIR", str(tmp_path))
+    app = create_server(lambda: Workspace(FakeBackend(FILES, media={"p": b"%PDF"})))
+    out = asyncio.run(app.call_tool("save_file", {"fileId": "p"})).structured_content
+    assert pathlib.Path(out["written_path"]).parent == tmp_path.resolve()
+
+
+@pytest.mark.parametrize("env", [{"CSA_GW_FLAVOUR": "google"}, {"CSA_GW_FLAVOUR": "claude"},
+                                 {"CSA_GW_LOCAL_WRITE": "0"}])
+def test_a_refusal_only_suggests_what_would_work(tmp_path, env):
+    """Neither tool can help here: saving is hidden or off, and an uploaded PDF has no text to read."""
+    files = {"big": {"id": "big", "name": "b.pdf", "mimeType": "application/pdf", "size": str(2 * 1024 * 1024)}}
+    app = create_server(lambda: Workspace(FakeBackend(files)),
+                        settings=settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path), **env}))
+    with pytest.raises(ToolError) as e:
+        asyncio.run(app.call_tool("download_file_content", {"fileId": "big"}))
+    assert "Use save_file" not in str(e.value) and "read_file_content" not in str(e.value)
+    assert "Drive" in str(e.value)
+
+
+def test_an_upload_with_no_stated_size_is_not_read_whole():
+    """`size` can be missing or out of date, so the transfer itself has to stop."""
+    from googleapiclient.http import HttpMockSequence, HttpRequest
+
+    from csa_google_workspace.backend import ApiBackend
+
+    total, chunk = 50, 11
+    http = HttpMockSequence([({"status": "206", "content-range": f"bytes 0-{chunk - 1}/{total}"}, b"x" * chunk)])
+
+    class Files:
+        def get_media(self, **kw):
+            return HttpRequest(http, lambda r, c: c, "https://example.test/f")
+
+    class Services:
+        class drive:  # noqa: N801 - the attribute's real name
+            files = staticmethod(lambda: Files())
+
+    b = ApiBackend.__new__(ApiBackend)
+    b._services = Services()
+    assert len(b.download_file("f", max_bytes=10)) == chunk      # one over: enough to know, and no more
+    assert len(http.request_sequence) == 1

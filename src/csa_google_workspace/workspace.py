@@ -14,7 +14,7 @@ from .restrictions import SharedDrive
 if TYPE_CHECKING:
     from google.auth.credentials import Credentials
 
-_ID_IN_URL = re.compile(r"/d/([a-zA-Z0-9_-]+)")
+_ID_IN_URL = re.compile(r"(?:/d/|/folders/|[?&]id=)([a-zA-Z0-9_-]+)")
 
 
 def parse_file_id(url_or_id: str) -> str:

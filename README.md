@@ -920,7 +920,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `get_file_metadata` | Name, type, owner, times, content snippet | ✅ | ✅ | ✅ |
 | `get_file_permissions` | Who it is shared with, and at what role | ✅ | ✅ | ✅ ¹ |
 | `read_file_content` | A file's text | ✅ | ✅ | ✅ ² |
-| `download_file_content` | Raw bytes as base64, converted on the way out, up to 1 MiB | ✅ | ✅ | ✅ |
+| `download_file_content` | Raw bytes as base64, converted on the way out, for a file up to 1 MiB | ✅ | ✅ | ✅ |
 | `save_file` | Save it on your machine, up to 100 MiB | ✗ | ✗ | ✅ |
 | `create_file` | Create or upload a **new** file | ✅ | ✅ | ✅ ⁶ |
 | `copy_file` | Duplicate a file | ✅ | ✅ | ✅ |

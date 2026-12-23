@@ -328,8 +328,11 @@ class FileCollection:
         from .workspace import parse_file_id
         return self._wrap(self._backend.get_file_metadata(parse_file_id(file_id_or_url)))
 
-    def download(self, file_id_or_url: str) -> bytes:
+    def download(self, file_id_or_url: str, *, max_bytes: int | None = None) -> bytes:
         """Raw bytes of an UPLOADED file, unconverted (`alt=media`).
+
+        With `max_bytes` the transfer stops as soon as it has gone past that, so a result longer
+        than `max_bytes` means the file is too big and what came back is only the start of it.
 
         Not `export`, which is Drive's Google-native conversion and refuses a file it did not
         create. Reading TEXT out of these stays unsupported on purpose - that means parsing an
@@ -338,7 +341,7 @@ class FileCollection:
         extraction is not.
         """
         from .workspace import parse_file_id
-        return self._backend.download_file(parse_file_id(file_id_or_url))
+        return self._backend.download_file(parse_file_id(file_id_or_url), max_bytes=max_bytes)
 
     def create(self, name: str, kind: str, *, parent_id: str | None = None,
                content: str | bytes | None = None) -> FileRef:

@@ -266,7 +266,8 @@ operator who has not narrowed anything; malformed is one who tried and failed, a
 to every file would hand them the opposite of what they wrote.
 
 Two further switches are **data handling, not permissions** — they cannot contain confidential
-data, because by the time either runs the content is already in the model's context:
+data, because the model can read the same content through other tools. (`save_file` itself does not
+show it to the model: the file goes from Drive to your disk, and the model gets its name and size.)
 
 | Variable | Governs | Unset |
 |---|---|---|

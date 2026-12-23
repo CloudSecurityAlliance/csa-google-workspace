@@ -26,8 +26,9 @@
   open while there is something to review.
 
 ### Fixed
-- **Large downloads no longer go through the conversation** (#543). `download_file_content` returns at most 1 MiB, down
-  from 10. The new `save_file` puts anything up to 100 MiB in your export folder, and never replaces a file.
+- **Large downloads no longer go through the conversation** (#543). `download_file_content` takes a file of at most 1 MiB,
+  down from 10. The new `save_file` puts anything up to 100 MiB in your export folder, and never replaces a file. A download
+  now stops at the limit, even if Drive didn't state the size.
   `CSA_GW_LOCAL_WRITE=0` switches it off.
 - **`export_file_inventory` is no longer marked read-only.** It can create a Sheet or a local file, so a client may now
   ask you before running it.
