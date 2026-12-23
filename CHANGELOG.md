@@ -24,8 +24,8 @@ Found by an audit of this version before its release. The first is the one to ac
 - **Signing in as somebody else now takes effect everywhere at once.** Parts of a running server went on using the
   previous account, while `auth_status` named the new one.
 - **Exports never replace a file.** Two in the same second, or one meeting an older file, could.
-- **`apply_comment_actions` leaves other files alone.** It rewrote any `.csv` it was given, register or not. It also keeps
-  changes you make to the register while it runs.
+- **`apply_comment_actions` leaves other files alone.** It rewrote any `.csv` it was given, register or not. If you save
+  the register while it runs, yours is kept.
 - **On Windows, a register can't be sent to or read from a `\\server` path the model names.** Your own `CSA_GW_EXPORT_DIR`
   can still be one, and a network drive with a letter counts as part of your machine. A private login file is no longer replaced by one that couldn't be made private.
 - **Five more tools are marked as replacing something,** so clients that ask first will: `apply_comment_actions`,

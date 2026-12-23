@@ -208,8 +208,11 @@ def _current_windows_principal() -> str:  # pragma: no cover - Windows-only; see
 
 def _icacls(*args: str) -> subprocess.CompletedProcess:  # pragma: no cover - Windows-only
     # Fixed argv, no shell, and every path is one this process constructed.
-    return subprocess.run(["icacls", *args], capture_output=True, text=True,  # nosec B603 B607
-                          check=False)
+    try:
+        return subprocess.run(["icacls", *args], capture_output=True, text=True,  # nosec B603 B607
+                              check=False)
+    except OSError as e:
+        return subprocess.CompletedProcess(args, 1, "", f"it could not be run ({e.strerror or e})")
 
 
 def file_is_owner_only(path: str) -> bool | None:
@@ -268,7 +271,7 @@ def _read_acl(path: str) -> tuple[list[str], bool] | None:  # pragma: no cover -
     inherited = False
     for raw in result.stdout.splitlines():
         line = raw.removeprefix(path).strip()
-        if not line or line.startswith("Successfully processed"):
+        if ":(" not in line:            # the closing summary, which Windows writes in its own language
             continue
         if "(I)" in line:
             inherited = True
@@ -339,14 +342,15 @@ def _harden(path: str, fd: int | None = None) -> bool:
         if result.returncode == 0:
             for principal in _unexpected_principals(path):
                 _icacls(path, "/remove:g", principal)
-        if result.returncode != 0:
+        restricted = result.returncode == 0 and file_is_owner_only(path) is True
+        if not restricted:
             # Warn rather than refuse: failing the write would leave a user unable to log in at
             # all because an ACL tool was unavailable, and they would still have no token. The
             # warning goes to stderr, which is safe under stdio (only stdout carries JSON-RPC).
-            print(f"Warning: could not restrict {path} to your account; it inherits the "
-                  f"directory's permissions. icacls said: {result.stderr.strip() or 'nothing'}",
+            print(f"Warning: could not restrict {path} to your account; other "
+                  f"people on this machine may be able to read it. icacls said: {result.stderr.strip() or 'nothing'}",
                   file=sys.stderr)
-        return result.returncode == 0 and file_is_owner_only(path) is True
+        return restricted
     if fd is not None and hasattr(os, "fchmod"):
         os.fchmod(fd, 0o600)
     else:

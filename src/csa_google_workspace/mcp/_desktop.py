@@ -169,7 +169,7 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
         stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns():020d}"
         backup = path.with_suffix(f"{path.suffix}.bak.{stamp}")
         write_private(str(backup), path.read_bytes(), copy_of=str(path))    # other servers' keys may be in it (#192)
-        _prune_backups(path)
+        _prune_backups(path, backup)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Private on every run, not only at creation: CSA_GW_TOKEN points a local reader straight at the
     # full-Drive token, and rewriting is the only chance to tighten a file an older version left at 0644
@@ -178,8 +178,8 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
     return Result(path=path, rendered=rendered, created=created, backup=backup, changed=changed)
 
 
-def _prune_backups(path: Path) -> None:
-    """Keep the newest `KEEP_BACKUPS`, delete the rest.
+def _prune_backups(path: Path, newest: Path) -> None:
+    """Keep the newest `KEEP_BACKUPS`, delete the rest. `newest` is told, not worked out: clocks go back.
 
     Capped rather than dropped: backups exist so a second run cannot destroy a hand-written
     file, and that reason survives. What does not survive is keeping every one since
@@ -190,7 +190,7 @@ def _prune_backups(path: Path) -> None:
     Sorted by name, which is sorted by time: the stamp is `%Y%m%d-%H%M%S`. Deliberately not by
     mtime, which a backup/restore cycle can reorder.
     """
-    backups = sorted(path.parent.glob(path.name + ".bak.*"))
+    backups = sorted(path.parent.glob(path.name + ".bak.*"), key=lambda p: (p == newest, p.name))
     for stale in backups[:-KEEP_BACKUPS] if KEEP_BACKUPS else backups:
         try:
             stale.unlink()

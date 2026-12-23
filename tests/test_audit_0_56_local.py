@@ -336,3 +336,56 @@ def test_the_copy_it_reports_is_there(tmp_path, monkeypatch):
     for n in range(_desktop.KEEP_BACKUPS + 3):
         backup = _desktop.configure(env={"CSA_GW_PROFILE": ("reader", "writer")[n % 2]}).backup
         assert backup.exists()
+
+
+# --- Windows, with its permission tool played by us. tests/test_windows_acl.py uses the real one. -------
+
+@pytest.fixture
+def windows(monkeypatch):
+    """`icacls` in German, on a file that starts with whatever `acl` holds. Grants work; removals may not."""
+    from types import SimpleNamespace
+    state = SimpleNamespace(acl=[], removable=True)
+    monkeypatch.setenv("USERDOMAIN", "PC")
+    monkeypatch.setenv("USERNAME", "me")
+
+    def icacls(path, *args):
+        if "/grant:r" in args:
+            state.acl = [*state.acl, r"PC\me:(F)"]
+        elif "/remove:g" in args and state.removable:
+            state.acl = [a for a in state.acl if not a.startswith(args[-1])]
+        text = "\n".join(state.acl) + "\n1 Dateien erfolgreich verarbeitet"
+        return SimpleNamespace(returncode=0, stdout=text, stderr="")
+    monkeypatch.setattr(auth, "_WINDOWS", True)
+    monkeypatch.setattr(auth, "_icacls", icacls)
+    return state
+
+
+def test_windows_reads_its_answer_in_any_language(windows, tmp_path, capsys):
+    windows.acl = ["Everyone:(R)"]
+    assert auth._harden(str(tmp_path)) is True and windows.acl == [r"PC\me:(F)"]
+    assert not capsys.readouterr().err
+
+
+def test_windows_says_so_when_somebody_else_can_still_read_it(windows, tmp_path, capsys):
+    windows.acl, windows.removable = ["Everyone:(R)"], False
+    assert auth._harden(str(tmp_path)) is False
+    assert "could not restrict" in capsys.readouterr().err
+
+
+def test_a_missing_windows_tool_does_not_stop_a_first_login(tmp_path, monkeypatch, capsys):
+    def missing(*a, **k):
+        raise FileNotFoundError("icacls")
+    monkeypatch.setattr(auth, "_WINDOWS", True)
+    monkeypatch.setattr(auth.subprocess, "run", missing)
+    auth._write_token(str(tmp_path / "new" / "token.json"), Token("first"))
+    assert (tmp_path / "new" / "token.json").read_text() == "first" and "could not" in capsys.readouterr().err
+
+
+def test_the_copy_just_made_is_kept_when_the_clocks_go_back(tmp_path, monkeypatch):
+    config = tmp_path / "claude_desktop_config.json"
+    config.write_text("{}")
+    monkeypatch.setattr(_desktop, "config_path", lambda env=None: config)
+    for hour in range(_desktop.KEEP_BACKUPS + 2, 0, -1):
+        monkeypatch.setattr(_desktop.time, "strftime", lambda *a, h=hour: f"20261101-{h:02d}0000")
+        assert _desktop.configure(env={"CSA_GW_PROFILE": ("reader", "writer")[hour % 2]}).backup.exists()
+    assert len(list(tmp_path.glob("*.bak.*"))) == _desktop.KEEP_BACKUPS
