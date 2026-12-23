@@ -1,0 +1,50 @@
+# Results: native comments and suggestions, 2026-12-23
+
+Run with `probe.py` (what each call returned: [`results/`](./results/)), signed in as an ordinary Workspace user through this server's usual OAuth client. Every write went to
+files the run made, checked were private, and then trashed (9 made, none left). Versions of the API documents: Docs `20261217`, Sheets `20261216`,
+Slides `20261217`.
+
+## What we found
+
+| Question | Docs | Sheets | Slides |
+|---|---|---|---|
+| Attach a new comment to exact text, a cell or a shape | Works | Works | Works, on a shape or on text in it |
+| The Drive API returns that comment, with the same ID | Yes | Yes | Yes |
+| A comment made with the Drive API is returned natively, with the same ID | Yes | Yes | Yes |
+| Resolve and reopen natively; does Drive agree? | Yes | Yes | Yes |
+| Reply with the Drive API to a native comment | Works | Works | Works |
+| Reply, edit or resolve natively on an **unattached** comment | **Refused** | **Refused** | **Refused** |
+| Delete natively an unattached comment | Works | Works | Works |
+| `copyComments=true` copies open comments, attached to the same place | Yes | Yes | Yes |
+| `copyComments=true` copies resolved comments | **No** | **No** | **No** |
+
+**Suggestions (Docs only)**
+
+| Question | Answer |
+|---|---|
+| Write an insertion as a suggestion | Works, with `writeControl.writeMode: SUGGEST` |
+| Write a deletion or a replacement as a suggestion | Works. The text stays until someone accepts |
+| Accept a suggested deletion | **Removes the text**, so it needs the same permission as deleting |
+| Accept, reject, delete a suggestion | All work. Rejecting and deleting both leave the text out |
+| Who suggested it, and is it open, accepted or rejected? | Returned in the suggestion thread, with a summary |
+| Reply to a suggestion | Works |
+| Are suggestions in Drive's comment list? | No |
+
+## What it means for this server
+
+1. **There is one set of comments, not two.** No merging or duplicate removal is needed (`research/comments-apis-2026-09.md`
+   §2.5 asked).
+2. **Create natively when there is something to attach to. Do everything else through the Drive API**, because only
+   the Drive API works on every comment.
+3. **Copying with comments must say that resolved ones are left behind.**
+4. Reading Docs comments natively needs `suggestionsViewMode: SUGGESTIONS_INLINE` in the same request. Without it Google
+   answers 400.
+
+## Not tested
+
+Assigning a comment to someone, and whether a native comment sends email: both reach another person. Whether someone
+with comment-only access can attach comments or write suggestions. Files over the
+editors' comment limit. Shared drives.
+
+The refusals say only "An error occurred while saving comments." They came back the same straight away and 8 seconds
+later. That unattached comments are the cause is our reading: attached ones accepted the same calls.

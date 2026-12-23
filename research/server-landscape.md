@@ -1,5 +1,8 @@
 # MCP Server Landscape — Who Handles Google Comments (and How)
 
+> **Out of date in part, 2026-12-23.** Google's servers now handle comments, and another server attaches comments to cells.
+> See [`2026-12-23-full-update.md`](2026-12-23-full-update.md).
+
 > **First surveyed July 2026; re-verified 2026-08-31** — star counts and last-push dates from the
 > GitHub API, tool lists and comment support from each project's own tool reference or source, not
 > from its README's claims. This is the "prior art" the design doc's market section used to hand-wave. See [`mcp-server-design.md`](./mcp-server-design.md) for why this matters and [`../CHANGELOG.md`](../CHANGELOG.md) for history.

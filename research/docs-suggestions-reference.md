@@ -1,5 +1,8 @@
 # Google Docs Suggestions — API Reference & Behavior
 
+> **Out of date in part, 2026-12-23.** Google's API can now write, accept, reject and delete suggestions, tested with this server's sign-in.
+> See [`2026-12-23-full-update.md`](2026-12-23-full-update.md).
+
 > **Empirically measured 2026-07-20** via [`experiments/docs-suggestions`](../experiments/docs-suggestions/).
 > "Suggesting mode" edits are a *different* system from comments; this documents what
 > the Docs API can and cannot do with them. See `../CHANGELOG.md` for history.

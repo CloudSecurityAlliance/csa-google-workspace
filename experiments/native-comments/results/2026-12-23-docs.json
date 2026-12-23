@@ -1,0 +1,292 @@
+{
+ "cleanup": {
+  "fact": {
+   "made": 3,
+   "not_trashed": 0
+  }
+ },
+ "docs.acceptSuggestion": {
+  "ok": true
+ },
+ "docs.acceptSuggestion.after": {
+  "fact": {
+   "in_text": true,
+   "still_pending": false
+  }
+ },
+ "docs.acceptSuggestion.pending": {
+  "fact": {
+   "in_text_before": false,
+   "new_ids": 1
+  }
+ },
+ "docs.accept_suggested_delete": {
+  "ok": true
+ },
+ "docs.accept_suggested_replace": {
+  "ok": true
+ },
+ "docs.addCommentReply": {
+  "ok": true
+ },
+ "docs.after_REOPEN": {
+  "fact": {
+   "drive_resolved": false,
+   "native": "OPEN"
+  }
+ },
+ "docs.after_RESOLVE": {
+  "fact": {
+   "drive_resolved": true,
+   "native": "RESOLVED"
+  }
+ },
+ "docs.copy_False_carried": {
+  "fact": {
+   "anchored": [],
+   "count": 0,
+   "open": false,
+   "resolved": false,
+   "same_ids": false
+  }
+ },
+ "docs.copy_True_carried": {
+  "fact": {
+   "anchored": [
+    true
+   ],
+   "count": 2,
+   "open": true,
+   "resolved": false,
+   "same_ids": true
+  }
+ },
+ "docs.copy_copyComments_False": {
+  "ok": true
+ },
+ "docs.copy_copyComments_True": {
+  "ok": true
+ },
+ "docs.copy_lands_in_the_same_place": {
+  "fact": true
+ },
+ "docs.deleteCommentReply": {
+  "ok": true
+ },
+ "docs.deleteSuggestion": {
+  "ok": true
+ },
+ "docs.deleteSuggestion.after": {
+  "fact": {
+   "in_text": false,
+   "still_pending": false
+  }
+ },
+ "docs.deleteSuggestion.pending": {
+  "fact": {
+   "in_text_before": false,
+   "new_ids": 1
+  }
+ },
+ "docs.drive_comment_has_native_anchor": {
+  "fact": false
+ },
+ "docs.drive_comment_visible_natively_with_same_id": {
+  "fact": true
+ },
+ "docs.drive_create": {
+  "ok": true
+ },
+ "docs.drive_reply_to_native_comment": {
+  "ok": true
+ },
+ "docs.drive_view_of_it": {
+  "fact": {
+   "has_anchor": true,
+   "quoted_text": "beta"
+  }
+ },
+ "docs.insertComment": {
+  "ok": true,
+  "saw": [
+   "anchorId",
+   "commentId",
+   "headPost",
+   "plainTextQuote",
+   "status"
+  ]
+ },
+ "docs.native_comment_visible_in_drive_with_same_id": {
+  "fact": true
+ },
+ "docs.native_delete_of_drive_comment": {
+  "ok": true
+ },
+ "docs.native_edit_of_drive_comment": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "docs.native_read_returns_it": {
+  "fact": true
+ },
+ "docs.native_reply_to_drive_comment_after_0s": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "docs.native_reply_to_drive_comment_after_8s": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "docs.native_resolve_of_drive_comment": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "docs.native_view_of_it": {
+  "fact": {
+   "author_fields": [
+    "displayName",
+    "me",
+    "user"
+   ],
+   "has_anchorId": true,
+   "plainTextQuote": "beta",
+   "post_fields": [
+    "author",
+    "commentAction",
+    "content",
+    "contentHtml",
+    "createTime",
+    "postId",
+    "updateTime"
+   ],
+   "status": "OPEN"
+  }
+ },
+ "docs.read_with_comments_and_inline_suggestions": {
+  "ok": true,
+  "saw": [
+   "commentsViewMode",
+   "documentId",
+   "revisionId",
+   "suggestionsViewMode",
+   "tabs",
+   "title"
+  ]
+ },
+ "docs.read_with_comments_only": {
+  "error": "Comments may only be explicitly included if inline suggestions are also explicitly requested.",
+  "ok": false,
+  "status": 400
+ },
+ "docs.rejectSuggestion": {
+  "ok": true
+ },
+ "docs.rejectSuggestion.after": {
+  "fact": {
+   "in_text": false,
+   "still_pending": false
+  }
+ },
+ "docs.rejectSuggestion.pending": {
+  "fact": {
+   "in_text_before": false,
+   "new_ids": 1
+  }
+ },
+ "docs.reply_REOPEN": {
+  "ok": true
+ },
+ "docs.reply_RESOLVE": {
+  "ok": true
+ },
+ "docs.reply_to_suggestion": {
+  "ok": true
+ },
+ "docs.suggest_delete": {
+  "ok": true,
+  "saw": [
+   {}
+  ]
+ },
+ "docs.suggest_delete.accepted": {
+  "fact": {
+   "text_still_there": false
+  }
+ },
+ "docs.suggest_delete.found_the_text": {
+  "fact": true
+ },
+ "docs.suggest_delete.pending": {
+  "fact": {
+   "new_ids": 1,
+   "text_still_there": true
+  }
+ },
+ "docs.suggest_insert": {
+  "ok": true
+ },
+ "docs.suggest_insert_for_acceptSuggestion": {
+  "ok": true
+ },
+ "docs.suggest_insert_for_deleteSuggestion": {
+  "ok": true
+ },
+ "docs.suggest_insert_for_rejectSuggestion": {
+  "ok": true
+ },
+ "docs.suggest_replace": {
+  "ok": true,
+  "saw": [
+   {
+    "occurrencesChanged": 1
+   }
+  ]
+ },
+ "docs.suggest_replace.accepted": {
+  "fact": {
+   "text_still_there": false
+  }
+ },
+ "docs.suggest_replace.found_the_text": {
+  "fact": true
+ },
+ "docs.suggest_replace.pending": {
+  "fact": {
+   "new_ids": 1,
+   "text_still_there": true
+  }
+ },
+ "docs.suggestion_threads": {
+  "fact": {
+   "author_fields": [
+    "displayName",
+    "me",
+    "user"
+   ],
+   "count": 5,
+   "fields": [
+    "headPost",
+    "replies",
+    "status",
+    "suggestionId",
+    "summaryHtml",
+    "summaryText"
+   ],
+   "statuses": [
+    "ACCEPTED",
+    "OPEN",
+    "REJECTED"
+   ]
+  }
+ },
+ "docs.suggestions_visible_in_drive_comments": {
+  "fact": false
+ },
+ "docs.updateCommentPost_head": {
+  "ok": true
+ }
+}

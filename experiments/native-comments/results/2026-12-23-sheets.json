@@ -1,0 +1,161 @@
+{
+ "cleanup": {
+  "fact": {
+   "made": 3,
+   "not_trashed": 0
+  }
+ },
+ "sheets.addCommentReply": {
+  "ok": true
+ },
+ "sheets.after_REOPEN": {
+  "fact": {
+   "drive_resolved": false,
+   "native": "OPEN"
+  }
+ },
+ "sheets.after_RESOLVE": {
+  "fact": {
+   "drive_resolved": true,
+   "native": "RESOLVED"
+  }
+ },
+ "sheets.anchor_range": {
+  "fact": [
+   {
+    "endColumnIndex": 2,
+    "endRowIndex": 2,
+    "startColumnIndex": 1,
+    "startRowIndex": 1
+   }
+  ]
+ },
+ "sheets.copy_False_carried": {
+  "fact": {
+   "anchored": [],
+   "count": 0,
+   "open": false,
+   "resolved": false,
+   "same_ids": false
+  }
+ },
+ "sheets.copy_True_carried": {
+  "fact": {
+   "anchored": [
+    true
+   ],
+   "count": 2,
+   "open": true,
+   "resolved": false,
+   "same_ids": true
+  }
+ },
+ "sheets.copy_copyComments_False": {
+  "ok": true
+ },
+ "sheets.copy_copyComments_True": {
+  "ok": true
+ },
+ "sheets.copy_lands_in_the_same_place": {
+  "fact": true
+ },
+ "sheets.deleteCommentReply": {
+  "ok": true
+ },
+ "sheets.drive_comment_has_native_anchor": {
+  "fact": false
+ },
+ "sheets.drive_comment_visible_natively_with_same_id": {
+  "fact": true
+ },
+ "sheets.drive_create": {
+  "ok": true
+ },
+ "sheets.drive_reply_to_native_comment": {
+  "ok": true
+ },
+ "sheets.drive_view_of_it": {
+  "fact": {
+   "has_anchor": true,
+   "quoted_text": "b"
+  }
+ },
+ "sheets.insertComment": {
+  "ok": true,
+  "saw": [
+   "anchorId",
+   "commentId",
+   "headPost",
+   "plainTextQuote",
+   "status"
+  ]
+ },
+ "sheets.native_comment_visible_in_drive_with_same_id": {
+  "fact": true
+ },
+ "sheets.native_delete_of_drive_comment": {
+  "ok": true
+ },
+ "sheets.native_edit_of_drive_comment": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "sheets.native_read_returns_it": {
+  "fact": true
+ },
+ "sheets.native_reply_to_drive_comment_after_0s": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "sheets.native_reply_to_drive_comment_after_8s": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "sheets.native_resolve_of_drive_comment": {
+  "error": "An error occurred while saving comments.",
+  "ok": false,
+  "status": 400
+ },
+ "sheets.native_view_of_it": {
+  "fact": {
+   "author_fields": [
+    "displayName",
+    "me",
+    "user"
+   ],
+   "has_anchorId": true,
+   "plainTextQuote": "b",
+   "post_fields": [
+    "author",
+    "commentAction",
+    "content",
+    "contentHtml",
+    "createTime",
+    "postId",
+    "updateTime"
+   ],
+   "status": "OPEN"
+  }
+ },
+ "sheets.read_with_comments": {
+  "ok": true,
+  "saw": [
+   "properties",
+   "sheets",
+   "spreadsheetId",
+   "spreadsheetUrl"
+  ]
+ },
+ "sheets.reply_REOPEN": {
+  "ok": true
+ },
+ "sheets.reply_RESOLVE": {
+  "ok": true
+ },
+ "sheets.updateCommentPost_head": {
+  "ok": true
+ }
+}

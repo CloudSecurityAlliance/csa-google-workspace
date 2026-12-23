@@ -1,0 +1,21 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "capabilities": {
+   "resources": {
+    "listChanged": false,
+    "subscribe": false
+   },
+   "tools": {
+    "listChanged": false
+   }
+  },
+  "instructions": "This is an MCP server provided by Drive API. The server provides tools for developers to build LLM applications on top of Drive.",
+  "protocolVersion": "2025-06-18",
+  "serverInfo": {
+   "name": "StatelessServer",
+   "version": "ESF"
+  }
+ }
+}

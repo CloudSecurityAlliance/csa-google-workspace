@@ -1,5 +1,9 @@
 # Captures of Google's official Workspace MCP servers
 
+> **Captured again 2026-12-23** (`2026-12-23-*`, tool lists and `initialize` only, same method). Now 18, 2, 9 and 4 tools,
+> with sharing, and with comment writes in Slides. What that changes: [`../2026-12-23-full-update.md`](../2026-12-23-full-update.md).
+> The text below describes the September capture.
+
 **Captured 2026-09-16 at 20:47:47Z UTC**, unauthenticated, from this machine. Method: a raw JSON-RPC
 `initialize`, then `tools/list`, `resources/list` and `prompts/list` POSTed to each endpoint.
 No credentials were used and no Google account was involved — the tool registries are served to
