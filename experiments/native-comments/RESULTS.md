@@ -48,3 +48,16 @@ editors' comment limit. Shared drives.
 
 The refusals say only "An error occurred while saving comments." They came back the same straight away and 8 seconds
 later. That unattached comments are the cause is our reading: attached ones accepted the same calls.
+
+## Added while building (2026-12-23, `tests/integration/test_all_types_live.py`)
+
+- **Listing suggestions needs `includeTabsContent=true` as well as both view modes.** Without it Google answers 400,
+  "Comments view mode may only be specified if tabs content is also requested".
+- **The suggestion id in the document's text is the thread's `suggestionId`.**
+- **Suggestions that touch become one.** A suggested deletion of "Drop that. " followed by a suggested replacement of the
+  next word gave a single suggestion, "Delete: Drop that. ChangeSwap". Accepting it removed both words, the replacement
+  included. The same two edits with other text between them stayed separate.
+- **One replacement is one suggestion, however many places it matches:** "Replace: a with A (5 times)", accepted or
+  rejected together.
+- **A comment attached to a cell through the Sheets API is found at the same cell and tab** in the XLSX export this library
+  reads.

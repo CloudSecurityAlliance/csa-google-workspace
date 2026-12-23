@@ -192,6 +192,8 @@ That covers accept/reject of suggestions, native per-editor comments, and Sheets
 in the refusal messages (`exceptions.UnsupportedOperation`), which is the honest state and needs
 no further work to stay true.
 
+**Superseded:** Google made all three generally available on 2026-09-30, and v0.56 uses them (#364).
+
 Revisit when either the feature reaches GA, or a consumer says they are enrolled and blocked.
 
 ### Native editor comment APIs — post-1.0, behind a flag · decided 2026-09-02
@@ -2592,5 +2594,4 @@ These are recorded design decisions, **not bugs**:
 - [x] **10 MB XLSX export cap** — large sheets degrade the cell-map. ✅ No longer *silent*
   as of PR #26: the shared logging story records a WARNING naming the cause. (Raising the
   cap itself is still out of reach — it's a Google export limit.)
-- [ ] **Accept/reject suggestions & true cell-anchored comment creation** — in Google's API since
-  2026-09-30, not built here yet: #364. `ApiBackend` raises `UnsupportedOperation`.
+- [x] **Accept/reject suggestions & true cell-anchored comment creation** — built in v0.56 (#364).

@@ -67,8 +67,8 @@ all. `tests/test_backend_conformance.py` will tell you what moved.
   *names* will join the contract above and be listed here.)
 - **Error message text.** The exception *types* in `exceptions.py` are public; the strings are
   written for humans and models and will be improved.
-- **Anything Google decides.** Mime types, export formats, comment anchor opacity, the absence
-  of an accept-suggestion endpoint. Where Google changes behaviour, this library follows and
+- **Anything Google decides.** Mime types, export formats, comment anchor opacity, which
+  suggestions share an id. Where Google changes behaviour, this library follows and
   says so; it will not emulate a Google behaviour that has gone away.
 - **The demonstration plan's contents.** `demonstration_plan` returns steps; the *shape* is
   contract, the *list* changes every time a tool is added.
