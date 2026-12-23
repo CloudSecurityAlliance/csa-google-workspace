@@ -65,3 +65,5 @@ later. That unattached comments are the cause is our reading: attached ones acce
   after another edit (400), and accept it with the current revision.
 - **The summary is cut short:** 111 characters for a suggested deletion of 2,899.
 - **`endOfSegmentLocation` works for a suggestion** as it does for an edit.
+- **Google accepts a request's other spelling.** `delete_content_range` deleted text exactly as `deleteContentRange`
+  does, so a check on request names has to read both.
