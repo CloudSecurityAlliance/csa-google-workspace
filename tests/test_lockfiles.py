@@ -217,13 +217,16 @@ class TestTheLockfilesAreReproducible:
         assert f"FLOOR={floor}" in script, (
             f"scripts/lock.sh must compile at the requires-python floor ({floor})")
 
-    def test_the_oldest_python_has_its_own_marked_entries(self):
-        """The observable consequence of the above: a correct lock carries version-conditional
-        entries, because one version set does not serve 3.10 through 3.14."""
-        text = lock("dev.txt")
-        assert "python_full_version < '3.11'" in text, (
-            "no 3.10-specific pins - the lock was probably compiled on a newer interpreter, "
-            "and will fail the 3.10 matrix leg at install time")
+    def test_the_lock_carries_nothing_for_pythons_below_the_floor(self):
+        """The observable consequence of the above. A lock compiled at the floor has no entry
+        that only applies below it; one that does was compiled for an older floor."""
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        floor = tuple(map(int, re.search(
+            r'requires-python\s*=\s*">=([0-9.]+)"', pyproject).group(1).split(".")))
+        for name in ("dev.txt", "build.txt"):
+            stale = [v for v in re.findall(r"python_full_version <=? '([0-9.]+)'", lock(name))
+                     if tuple(map(int, v.split(".")))[:2] <= floor]
+            assert not stale, f"{name} has entries for Python below {floor}: {sorted(set(stale))}"
 
 
 class TestTheConstraintTrapStaysDocumented:
@@ -296,11 +299,14 @@ class TestDependabotDoesNotTouchTheLockfiles:
                     f"fully-pinned lock - it patches single lines and cannot re-resolve. See "
                     f"PR #225. relock.yml does this job.")
 
-    def test_dependabot_still_watches_pyproject(self):
-        """Removing the lockfiles must not remove advisory coverage of the declared ranges,
-        which is the thing Dependabot is genuinely good at."""
-        text = self.DEPENDABOT.read_text(encoding="utf-8")
-        assert "package-ecosystem: pip" in text
+    def test_dependabot_does_not_open_pip_updates(self):
+        """Listing only `/` did not keep it out of the locks (#456, #469, #478, #542), so there is
+        no pip entry at all (#471). Vulnerable versions are still reported by Dependabot alerts,
+        which come from the dependency graph and not from this file."""
+        lines = self.DEPENDABOT.read_text(encoding="utf-8").splitlines()
+        live = "\n".join(ln for ln in lines if not ln.strip().startswith("#"))
+        assert "package-ecosystem: github-actions" in live
+        assert not re.search(r"package-ecosystem:\s*[\"']?(pip|uv)\b", live)
 
     def test_the_replacement_exists_and_is_scheduled(self):
         text = self.RELOCK.read_text(encoding="utf-8")

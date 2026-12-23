@@ -25,6 +25,12 @@
 - **The help text no longer says the tab of a spreadsheet comment is never known.** It has been filled in where the
   match is certain since #290, and `export_comments` now tells the model to use it.
 
+### Changed
+- **Refreshed every pinned version our automation uses** (#471), past the versions in 17 open security alerts. People
+  who install the package were not affected: it takes current versions.
+- **Dependabot no longer opens Python updates here** (#471). It patches a lock one line at a time, which can't be
+  installed. The weekly re-lock check and Dependabot's security alerts stay.
+
 ## 2026-09-29 — v0.55.1 (Python 3.14, and two dead guards a sibling found)
 
 ### Changed

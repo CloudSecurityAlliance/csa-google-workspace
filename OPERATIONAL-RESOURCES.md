@@ -36,7 +36,8 @@ most in the CSA MCP fleet.
 - **Tier** `simple-scheduled` / `triggered` · **Status** `production`
 - **Serves** — the supply-chain posture in `PUBLIC-GITHUB-REPO-STANDARDS.md`.
 - **Health check** — "lockfiles are behind the current resolution" has been filed twice (#334, #442),
-  so drift here is recurrent rather than theoretical.
+  so drift here is recurrent rather than theoretical. An open `lockfile` issue can also mean open security alerts:
+  17 had built up by 2026-12-23 (#471).
 - **Next review** 2026-12-16
 
 ## Release — `release.yml`
