@@ -25,7 +25,7 @@ def parse_file_id(url_or_id: str) -> str:
     Read as a link, part by part, and never as one string: what follows a `#` can't choose the file.
     """
     try:
-        link = urlsplit(url_or_id if "://" in url_or_id else f"https://{url_or_id}")
+        link = urlsplit(url_or_id if re.match(r"\w+://", url_or_id) else f"https://{url_or_id}")
     except ValueError:
         return url_or_id
     found = re.search(f"/d/{_ID}", link.path)

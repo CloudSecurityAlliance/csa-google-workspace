@@ -28,6 +28,7 @@ FILES = {
     ("https://DRIVE.GOOGLE.COM/open?id=OPEN1", "OPEN1"),
     ("https://drive.google.com:443/drive/folders/F2", "F2"),
     ("drive.google.com/drive/folders/F2", "F2"),
+    ("drive.google.com/open?id=REPORT#https://example.com", "REPORT"),
     ("https://docs.google.com/a/example.com/document/d/ABC123/edit", "ABC123"),
     ("https://drive.google.com/open?id=", "https://drive.google.com/open?id="),
     ("https://[broken/d/ABC", "https://[broken/d/ABC"),
