@@ -419,7 +419,11 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         while True:
             target = folder / f"{stem}{f'-{n}' if n > 1 else ''}{suffix}"
             try:
-                f = open(target, "xb")      # noqa: SIM115 - never replaces a file or follows a link
+                # `x` never replaces a file. It refuses a link too, except on Windows, which follows one
+                # that points nowhere and creates the file at the other end.
+                if os.path.islink(target):
+                    raise FileExistsError(target)
+                f = open(target, "xb")      # noqa: SIM115 - closed below, after its identity is noted
                 break
             except FileExistsError:
                 n += 1
