@@ -5,7 +5,9 @@ here record *why* each piece exists; they are the expensive part.
 """
 from __future__ import annotations
 
+import contextlib
 import functools
+import inspect
 import logging
 import time
 from collections.abc import Callable
@@ -64,61 +66,80 @@ def _errors(fn):
     debugging" is how untrusted content becomes a durable artifact outside its own governance.
     See `mcp/_logging.py`.
     """
-    @functools.wraps(fn)          # keeps __wrapped__ so the SDK can read the real signature
-    def wrapped(*args, **kwargs):
-        started = time.monotonic()
-        file_id = kwargs.get("fileId") or kwargs.get("file_id")
-        log.debug("%s called%s", fn.__name__, f" on {file_id}" if file_id else "")
-        try:
-            result = fn(*args, **kwargs)
-        except exc.ReadOnlyError as e:
-            raise _refused(fn, started, e, ToolError(f"server is read-only: {e}")) from e
-        except exc.NotFoundError as e:
-            raise _refused(fn, started, e, ToolError(f"not found: {e}")) from e
-        except exc.AccessError as e:
-            raise _refused(fn, started, e, ToolError(f"permission denied: {e}")) from e
-        except exc.AuthError as e:
-            raise _refused(fn, started, e, ToolError(str(e))) from e
-        except exc.ConflictError as e:
-            # Added by #313, which found it as a LEAK and it was also broken: outside the
-            # ladder it became an `UnexpectedToolError` whose message the SDK drops, so a
-            # caller who asked for a tab name that already exists saw "Error executing tool
-            # add_tab" and never learned the name had clashed. Both halves fixed by one line.
-            raise _refused(fn, started, e, ToolError(f"conflict: {e}")) from e
-        except exc.UnsupportedOperation as e:
-            raise _refused(fn, started, e, ToolError(str(e))) from e
-        except exc.ApiError as e:
-            # A Google 4xx that is not one of the typed cases above - most often a malformed
-            # Drive query, which `search_files` accepts as a raw `q` string. Without this it
-            # became an UnexpectedToolError with the message suppressed, so the model saw
-            # "Error executing tool search_files" and had nothing to correct. Found by the
-            # demonstration, which passed free text where Drive syntax was required.
-            # A 5xx is NOT a rejection: Google may have done the work and lost the answer. Calling it
-            # one invites a second try, and a second comment or copy.
-            said = (f"Google rejected the request: {e}" if 400 <= e.status < 500 else
-                    f"Google failed without saying whether it finished, so if this was a change it may have "
-                    f"happened. Look before trying again: {e}")
-            raise _refused(fn, started, e, ToolError(said)) from e
-        except ValueError as e:
-            # The library raises plain ValueError for a bad argument value (an unknown
-            # `order_by`, an empty query, `as_text(suggestions="maybe")`). Without this
-            # clause every one of those became an UnexpectedToolError with the message
-            # dropped — so the model saw "Error executing tool X" and could not correct
-            # itself. Found by a test on list_recent_files; it was never search-specific.
-            raise _refused(fn, started, e, ToolError(f"invalid argument: {e}")) from e
-        except Exception as e:
-            # Not translated — re-raised as-is, so the SDK's own handling applies. Recorded at
-            # ERROR because everything above is the system working and this is not.
-            # Type only, like `_refused` and for the same reason (#313): this is the record
-            # that IS emitted at the default level, so it is the one that reaches the client's
-            # cache. An untranslated exception is a bug in the ladder below, and knowing WHICH
-            # exception is what a reader needs - the message adds content, not diagnosis.
-            log.error("%s failed after %s: %s", fn.__name__, _took(started), type(e).__name__)
-            raise
-        log.info("%s ok in %s%s", fn.__name__, _took(started),
-                 f" ({file_id})" if file_id else "")
-        return _untrusted.scrub(result)
+    if inspect.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def wrapped(*args, **kwargs):
+            with _recorded(fn, kwargs):
+                result = await fn(*args, **kwargs)
+            return _untrusted.scrub(result)
+    else:
+        @functools.wraps(fn)      # keeps __wrapped__ so the SDK can read the real signature
+        def wrapped(*args, **kwargs):
+            with _recorded(fn, kwargs):
+                result = fn(*args, **kwargs)
+            return _untrusted.scrub(result)
+    # Read by a test over the live tool list: three modules once skipped this wrapper (#516).
+    setattr(wrapped, "translates_errors", True)  # noqa: B010 - mypy has no such attribute on a function
     return wrapped
+
+
+@contextlib.contextmanager
+def _recorded(fn, kwargs):
+    """Run the body, turning our exceptions into `ToolError` and recording the outcome."""
+    started = time.monotonic()
+    file_id = kwargs.get("fileId") or kwargs.get("file_id")
+    log.debug("%s called%s", fn.__name__, f" on {file_id}" if file_id else "")
+    try:
+        yield
+    except ToolError as e:
+        # Already worded for the user. `authenticate` raises these itself.
+        raise _refused(fn, started, e, e) from e.__cause__
+    except exc.ReadOnlyError as e:
+        raise _refused(fn, started, e, ToolError(f"server is read-only: {e}")) from e
+    except exc.NotFoundError as e:
+        raise _refused(fn, started, e, ToolError(f"not found: {e}")) from e
+    except exc.AccessError as e:
+        raise _refused(fn, started, e, ToolError(f"permission denied: {e}")) from e
+    except exc.AuthError as e:
+        raise _refused(fn, started, e, ToolError(str(e))) from e
+    except exc.ConflictError as e:
+        # Added by #313, which found it as a LEAK and it was also broken: outside the
+        # ladder it became an `UnexpectedToolError` whose message the SDK drops, so a
+        # caller who asked for a tab name that already exists saw "Error executing tool
+        # add_tab" and never learned the name had clashed. Both halves fixed by one line.
+        raise _refused(fn, started, e, ToolError(f"conflict: {e}")) from e
+    except exc.UnsupportedOperation as e:
+        raise _refused(fn, started, e, ToolError(str(e))) from e
+    except exc.ApiError as e:
+        # A Google 4xx that is not one of the typed cases above - most often a malformed
+        # Drive query, which `search_files` accepts as a raw `q` string. Without this it
+        # became an UnexpectedToolError with the message suppressed, so the model saw
+        # "Error executing tool search_files" and had nothing to correct. Found by the
+        # demonstration, which passed free text where Drive syntax was required.
+        # A 5xx is NOT a rejection: Google may have done the work and lost the answer. Calling it
+        # one invites a second try, and a second comment or copy.
+        said = (f"Google rejected the request: {e}" if 400 <= e.status < 500 else
+                f"Google failed without saying whether it finished, so if this was a change it may have "
+                f"happened. Look before trying again: {e}")
+        raise _refused(fn, started, e, ToolError(said)) from e
+    except ValueError as e:
+        # The library raises plain ValueError for a bad argument value (an unknown
+        # `order_by`, an empty query, `as_text(suggestions="maybe")`). Without this
+        # clause every one of those became an UnexpectedToolError with the message
+        # dropped — so the model saw "Error executing tool X" and could not correct
+        # itself. Found by a test on list_recent_files; it was never search-specific.
+        raise _refused(fn, started, e, ToolError(f"invalid argument: {e}")) from e
+    except Exception as e:
+        # Not translated — re-raised as-is, so the SDK's own handling applies. Recorded at
+        # ERROR because everything above is the system working and this is not.
+        # Type only, like `_refused` and for the same reason (#313): this is the record
+        # that IS emitted at the default level, so it is the one that reaches the client's
+        # cache. An untranslated exception is a bug in the ladder below, and knowing WHICH
+        # exception is what a reader needs - the message adds content, not diagnosis.
+        log.error("%s failed after %s: %s", fn.__name__, _took(started), type(e).__name__)
+        raise
+    log.info("%s ok in %s%s", fn.__name__, _took(started),
+             f" ({file_id})" if file_id else "")
 
 
 def _took(started: float) -> str:

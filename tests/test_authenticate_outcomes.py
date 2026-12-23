@@ -210,9 +210,8 @@ class TestUnreadableCachedCredential:
 
     def test_a_write_token_under_a_read_only_posture_is_refused(self, tmp_path):
         """#185's other half, seen from the status tool: a full-Drive token is REFUSED by a
-        read-only deployment rather than accepted and policed in software. It reports as
-        `no_credential` - the detail explains why, but the status does not distinguish this
-        from an absent file the way `scope_short` distinguishes a stale one. Filed as #488."""
+        read-only deployment rather than accepted and policed in software. It has its own status
+        since v0.56: "no credential" was a false description of a good one (#488)."""
         from csa_google_workspace import auth
 
         path = tmp_path / "token.readonly.json"
@@ -224,5 +223,5 @@ class TestUnreadableCachedCredential:
         out = call(build({"token": str(tmp_path / "token.json"), "secrets": None},
                          read_only=True), "auth_status")
 
-        assert out["status"] == "no_credential"
+        assert out["status"] == "scope_too_broad"
         assert "WRITE scopes" in out["detail"]

@@ -26,7 +26,7 @@ from ...demo import build
 from ...policy import Policy
 from .._config import Settings
 from .._schemas import DemonstrationOut, DemonstrationStepOut
-from ._base import READ
+from ._base import READ, _errors
 
 UNATTENDED = "csa-google-workspace-mcp demo --auto"
 NARRATED = "csa-google-workspace-mcp demo"
@@ -35,6 +35,7 @@ NARRATED = "csa-google-workspace-mcp demo"
 def register_demo_tools(app: MCPServer, settings: Settings) -> None:
 
     @app.tool(annotations=READ)
+    @_errors
     def demonstration_plan() -> DemonstrationOut:
         """An ordered plan for demonstrating everything this server can do, on real files.
 

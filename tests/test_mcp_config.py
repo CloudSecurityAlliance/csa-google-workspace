@@ -78,9 +78,9 @@ def test_client_secrets_picked_up_from_env_or_default(monkeypatch, tmp_path):
     present = tmp_path / "client_secret.json"
     present.write_text("{}")
     monkeypatch.setattr(_config, "DEFAULT_CLIENT_SECRETS_PATH", str(present))
-    assert _config.settings_from_env({}).client_secrets == str(present)
+    assert _config.settings_from_env({}).current_client_secrets() == str(present)
     other = tmp_path / "other.json"
-    assert _config.settings_from_env({"CSA_GW_CLIENT_SECRETS": str(other)}).client_secrets == str(other)
+    assert _config.settings_from_env({"CSA_GW_CLIENT_SECRETS": str(other)}).current_client_secrets() == str(other)
 
 
 # --- provider ---------------------------------------------------------------

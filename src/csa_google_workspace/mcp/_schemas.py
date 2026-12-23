@@ -602,7 +602,7 @@ class WhoamiOut(TypedDict):
 
 
 class AuthStatusOut(TypedDict):
-    """Five states, and the reason this is not a boolean is that three of them are not "no".
+    """Not a boolean, because most of the ways this is not `ready` are not "no".
 
     `no_credential` - nothing usable is cached; this is a first login.
     `scope_short`   - a credential IS cached and IS valid, it just predates a scope this
@@ -610,6 +610,9 @@ class AuthStatusOut(TypedDict):
                       first login, and collapsing this into `no_credential` would say "you are
                       not logged in" about a credential sitting right there and working fine
                       for everything it was issued for.
+    `scope_too_broad`
+                    - a good credential, refused because it can write and this server is configured
+                      read-only (#488).
     `ready`         - cached, complete, AND verified against Google. The detail names the
                       account, because that is what the check learned and it is worth seeing
                       before a write.
@@ -626,7 +629,7 @@ class AuthStatusOut(TypedDict):
     client belongs to, or `None` if none is configured or it could not be read. See
     `auth.client_project_id` for the incident that made its absence worth fixing.
     """
-    status: str                      # no_credential | scope_short | ready
+    status: str                      # as listed above
     token_path: str
     client_project: str | None
     detail: str

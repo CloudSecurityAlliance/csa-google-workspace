@@ -22,11 +22,11 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from ... import auth as _auth
 from ... import exceptions as exc
-from ...auth import ScopesMissingError, load_cached_credentials, token_path_for
+from ...auth import ScopesMissingError, WriteScopeError, load_cached_credentials, token_path_for
 from .._auth_flow import build_flow, consent_url, finish, start_loopback
 from .._config import Settings
 from .._schemas import AuthOut, AuthStatusOut, WhoamiOut
-from ._base import READ, WRITE
+from ._base import READ, WRITE, _errors
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..server import WorkspaceProviderT
@@ -148,6 +148,9 @@ def _auth_status_payload(token_path: str, read_only: bool,
     except ScopesMissingError as e:
         return {"status": "scope_short", "token_path": path, "client_project": project,
                 "detail": str(e)}
+    except WriteScopeError as e:
+        return {"status": "scope_too_broad", "token_path": path, "client_project": project,
+                "detail": f"{e}"}
     except exc.AuthError as e:
         return {"status": "no_credential", "token_path": path, "client_project": project,
                 "detail": f"The cached credential at {path} could not be read ({e}). "
@@ -204,6 +207,7 @@ def register_auth_tools(app: MCPServer, settings: Settings,
     """
 
     @app.tool(annotations=WRITE)
+    @_errors
     async def authenticate(ctx: Context, force: bool = False) -> AuthOut:
         """Authorize this server to reach your Google Drive, via your browser.
 
@@ -221,7 +225,8 @@ def register_auth_tools(app: MCPServer, settings: Settings,
                                   f"{token_path_for(settings.token_path, settings.read_only)}. "
                                   f"Pass force=true to authorize again."}
 
-        if not settings.client_secrets:
+        client_secrets = settings.current_client_secrets()
+        if not client_secrets:
             raise ToolError(
                 "No OAuth client is configured, so a consent URL cannot be built. Set "
                 "CSA_GW_CLIENT_SECRETS or place the client at "
@@ -230,7 +235,7 @@ def register_auth_tools(app: MCPServer, settings: Settings,
 
         loopback = start_loopback()
         try:
-            flow = build_flow(settings.client_secrets, settings.read_only,
+            flow = build_flow(client_secrets, settings.read_only,
                               loopback.redirect_uri_base)
             url = consent_url(flow)
             elicitation_id = uuid.uuid4().hex
@@ -277,16 +282,19 @@ def register_auth_tools(app: MCPServer, settings: Settings,
             loopback.close()
 
     @app.tool(annotations=READ)
+    @_errors
     def auth_status() -> AuthStatusOut:
         """Whether a credential is cached, whether it covers every scope this deployment needs,
         and - if so - whether Google still accepts it. Makes ONE bounded call and never returns
         the credential itself.
 
-        Call this BEFORE `authenticate` rather than guessing from a failed tool call. Three
-        states, not two: `no_credential` (nothing usable cached - call `authenticate`),
+        Call this BEFORE `authenticate` rather than guessing from a failed tool call. The state says
+        what to do, and `detail` says why: `no_credential` (nothing usable cached - call `authenticate`),
         `scope_short` (a credential IS cached and IS valid, it just predates a scope this
         deployment has since started requiring - also `authenticate`, but the fix is a
-        re-consent, not a first login), and `ready`.
+        re-consent, not a first login), `scope_too_broad` (a good credential, refused because this server
+        is read-only and it can write - `authenticate` again), and `ready`. Anything else is explained in
+        `detail`.
 
         Every state also carries `client_project`: the Google Cloud project this deployment's
         OAuth client belongs to, or `None` if none is configured or it could not be read. That
@@ -294,10 +302,11 @@ def register_auth_tools(app: MCPServer, settings: Settings,
         and it is how a person tells which side of the `cino-workspace-mcp` -> `csa-drive-docs-mcp`
         migration a token is on."""
         return _auth_status_payload(settings.token_path, settings.read_only,
-                                    settings.client_secrets,
+                                    settings.current_client_secrets(),
                                     verify=lambda: get_workspace().whoami())
 
     @app.tool(annotations=READ)
+    @_errors
     def whoami() -> WhoamiOut:
         """Which Google account this server is signed in as - the email address and display
         name, and nothing else.

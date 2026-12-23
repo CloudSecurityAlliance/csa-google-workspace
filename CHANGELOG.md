@@ -26,6 +26,9 @@
   open while there is something to review.
 
 ### Fixed
+- **Sign-in problems now say what is wrong.** `whoami` gave no reason when it failed (#516). `authenticate` went on
+  saying the OAuth client file was missing after it was installed, until the server was restarted (#523). `auth_status`
+  said there was no credential when a read-only server had refused a good one; that is now `scope_too_broad` (#488).
 - **For Python callers: a raw batch can no longer post a comment or accept a suggestion with only `content.write`,** and a
   read-only `Workspace` built on your own backend refuses to create, copy, change, bin or share files. The MCP server
   was not affected by either.

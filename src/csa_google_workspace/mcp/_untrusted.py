@@ -40,7 +40,8 @@ this repository keeps finding broken - see #308 and #332, both of which were a l
 stopped matching the code.
 
 So it runs once, in `_tools._base._errors`, which every tool passes through, walking the returned
-structure. A tool added tomorrow is covered without anybody remembering this file exists.
+structure. `tests/test_sign_in_tools_explain_themselves.py` asks the running server whether that is
+still true: three modules were outside it until v0.56, while this paragraph said none could be (#516).
 
 ## Why `\\t`, `\\n` and `\\r` are kept, and the residual that leaves
 

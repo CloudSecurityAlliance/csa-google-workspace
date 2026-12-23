@@ -62,6 +62,7 @@ def register_config_tools(app: MCPServer, settings: Settings,
         return contract_out(__version__)
 
     @app.tool(annotations=READ)
+    @_errors
     def describe_configuration() -> ConfigOut:
         """What this server is allowed to read and change, and why anything refused was refused.
 
@@ -103,7 +104,7 @@ def register_config_tools(app: MCPServer, settings: Settings,
             "capabilities_unreachable": sorted(policy.enabled - reachable),
             "capabilities_disabled": sorted(set(ALL_CAPABILITIES) - policy.enabled),
             "read_only": settings.read_only,
-            "client_project": client_project_id(settings.client_secrets),
+            "client_project": client_project_id(settings.current_client_secrets()),
             "flavour": settings.flavour,
             # Counted live rather than assumed: `published` is what the server actually
             # registered, and `hidden` is what the flavour filter removed at startup. A
@@ -126,6 +127,7 @@ def register_config_tools(app: MCPServer, settings: Settings,
         }
 
     @app.tool(annotations=READ)
+    @_errors
     def read_server_resource(uri: str = HELP_URI) -> ResourceOut:
         """Read one of this server's own documentation resources.
 
