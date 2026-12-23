@@ -131,7 +131,9 @@ class FileRefOut(TypedDict):
     type: str | None          # None for a type this library cannot open (PDF, folder, Form)
     mime_type: str
     url: str
-    modified_time: str | None
+    modified_time: str | None        # the latest edit by anybody
+    # The latest edit by the signed-in account; null if it never edited the file. Not its earlier edits.
+    modified_by_me_time: str | None
     created_time: str | None
     # `[]` means Drive reported no owners, which is the normal state for a file in a SHARED
     # DRIVE - the drive owns it. `null` means the call did not ask.
@@ -229,7 +231,7 @@ class ContextOut(TypedDict):
     """
     text: str
     kind: str            # paragraph | paragraphs | heading_and_following | table | table_row
-    #                      | nearest_text | not_found | ambiguous
+    #                      | not_found | ambiguous
     note: str
     paragraph_index: int | None
     paragraph_total: int | None
@@ -810,7 +812,7 @@ def context_out(ctx: Any, markers: bool = True) -> ContextOut | None:
 # `tests/test_output_contract.py` fails if a member exists with no entry here.
 CONTEXT_KIND_ADDED_IN = {
     "paragraph": "0.41.0", "paragraphs": "0.41.0", "heading_and_following": "0.41.0",
-    "table": "0.41.0", "table_row": "0.41.0", "nearest_text": "0.41.0",
+    "table": "0.41.0", "table_row": "0.41.0",
     "not_found": "0.41.0", "ambiguous": "0.41.0",
     "no_quote": "0.44.0", "unsupported": "0.44.0",
     "spanning": "0.48.0",
@@ -985,6 +987,7 @@ def file_ref_out(ref: Any) -> FileRefOut:
     modifier = getattr(ref, "last_modifying_user", None)
     return {"id": ref.id, "name": ref.name, "type": ref.type, "mime_type": ref.mime_type,
             "url": ref.url, "modified_time": _iso(ref.modified_time),
+            "modified_by_me_time": _iso(getattr(ref, "modified_by_me_time", None)),
             "created_time": _iso(getattr(ref, "created_time", None)),
             # `is not None` rather than truthiness: `()` is a real answer (a shared-drive
             # file has no owners) and must not be reported as "not asked".

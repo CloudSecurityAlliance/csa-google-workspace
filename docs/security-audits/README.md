@@ -59,7 +59,7 @@ looked for, which is the reason this table exists.
 | `demo/` | 2026-08-27 · claude-code · 81% of lines |
 | `tests/` as code | **partial** — 13/165 at 2026-09-01 · 11% of lines |
 | `.github/workflows/` | **partial** — 6/7 at 2026-09-01 · 82% of lines |
-| packaging and secret-scanning config | 2026-08-27 · claude-code · 77% of lines |
+| packaging and secret-scanning config | 2026-08-27 · claude-code · 76% of lines |
 | `scripts/` | **partial** — 6/8 at 2026-09-01 · 46% of lines |
 | `experiments/` | **not yet audited** |
 | `research/` | **not yet audited** |

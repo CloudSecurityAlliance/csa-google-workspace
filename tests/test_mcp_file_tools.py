@@ -34,6 +34,35 @@ def test_search_files_returns_refs_with_type_and_link():
     assert out["files"][0]["modified_time"].startswith("2026-08-24")
 
 
+def test_when_you_last_edited_it_is_separate_from_when_anybody_did():
+    """`orderBy="lastModifiedByMe"` sorted by a time the answer then left out (#538)."""
+    mine = [{**f, "modifiedByMeTime": "2026-08-01T09:00:00.000Z"} if f["id"] == "b" else f for f in FILES.values()]
+    app = create_server(lambda: Workspace(FakeBackend({f["id"]: f for f in mine})))
+    files = {f["id"]: f for f in _call(app, "list_recent_files", {}).structured_content["files"]}
+    assert files["b"]["modified_by_me_time"].startswith("2026-08-01")
+    assert files["b"]["modified_time"].startswith("2026-08-24")
+    assert all(f["modified_by_me_time"] is None for i, f in files.items() if i != "b")
+
+
+def test_drive_is_asked_for_it():
+    from csa_google_workspace.backend import ApiBackend
+    for asked in (ApiBackend._SEARCH_FIELDS, ApiBackend._FILE_FIELDS, ApiBackend._NEW_FILE_FIELDS):
+        assert "modifiedByMeTime" in asked
+
+
+def test_your_own_edits_are_sorted_by_your_own_time():
+    asked = {}
+
+    class Recording(FakeBackend):
+        def search_files(self, query, **kw):
+            asked.update(kw)
+            return super().search_files(query, **kw)
+
+    app = create_server(lambda: Workspace(Recording({})))
+    _call(app, "list_recent_files", {"orderBy": "lastModifiedByMe"})
+    assert asked["order_by"] == "modifiedByMeTime desc"
+
+
 def test_search_files_takes_no_file_id():
     """The first tools on the account axis — nothing to open yet."""
     tools = {t.name: t for t in asyncio.run(_server().list_tools())}

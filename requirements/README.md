@@ -22,7 +22,7 @@ does that weekly and opens an issue when the pins have moved.
 
 ## This does not pin what users get
 
-`pyproject.toml` keeps lower-bound-only ranges, deliberately. Pinning a *library's*
+`pyproject.toml` keeps wide ranges, deliberately: a floor, and a ceiling only below an untested major version. Pinning a *library's*
 dependencies pushes a resolution problem onto every application that installs it. Reproducible
 CI and a permissive published package are different questions, and the 2026-07-22 audit was
 right to call the permissive ranges "benign and standard for a library" (GA-#28) while the
