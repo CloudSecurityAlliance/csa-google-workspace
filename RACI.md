@@ -21,7 +21,7 @@ are the mitigation:
   ([`OPERATIONAL-RESOURCES.md`](OPERATIONAL-RESOURCES.md)), so documentation drift fails rather
   than accumulating in one person's memory.
 - **The threat model is a file, not a conversation** — [`THREAT_MODEL.md`](THREAT_MODEL.md), and
-  `CLAUDE.md` requires an audit to propose a change to it *by filing an issue, never by editing
+  `AGENTS.md` requires an audit to propose a change to it *by filing an issue, never by editing
   the file*. That rule is what makes the model reviewable by someone else later.
 
 What remains genuinely concentrated:

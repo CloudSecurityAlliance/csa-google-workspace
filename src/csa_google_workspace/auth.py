@@ -288,7 +288,7 @@ def _is_own_logon_session(principal: str) -> bool:
     And it could not be removed even if we wanted to. `icacls /remove:g` on that display name
     fails with **1332, ERROR_NONE_MAPPED** - the name does not resolve back to a SID - which is
     itself the evidence that it is not an ordinary principal. Trying and failing silently is what
-    this codebase calls a fallback that drops the property (CLAUDE.md invariant 12), so the
+    this codebase calls a fallback that drops the property (AGENTS.md invariant 12), so the
     decision is made explicitly here instead.
     """
     return principal.upper().startswith("NT AUTHORITY\\LOGONSESSIONID_")

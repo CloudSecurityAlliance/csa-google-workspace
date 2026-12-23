@@ -50,7 +50,7 @@ sys.path.insert(0, str(ROOT / "src"))
 # Documents that make claims about the code. CHANGELOG.md is deliberately absent: its entries are
 # statements about the past and are SUPPOSED to name things that no longer exist.
 DOCS = [
-    "README.md", "CLAUDE.md", "SECURITY.md", "TODO.md", "RELEASING.md",
+    "README.md", "AGENTS.md", "SECURITY.md", "TODO.md", "RELEASING.md",
     "INTERFACE-RESOURCES.md", "API-STABILITY.md", "CONTRIBUTING.md",
     # Added 2026-09-02 (#317). It was absent, which made `FROZEN_COUNTS` below DEAD CODE - the
     # file never entered the loop that consults it - so the comment there was false in both
@@ -393,7 +393,7 @@ def check() -> list[str]:
                 f"INTERFACE-RESOURCES.md: claims current release v{claimed}; this is "
                 f"v{__version__}")
 
-    # Modules and SUBPACKAGES that exist but no guide mentions. CLAUDE.md's layout section is how
+    # Modules and SUBPACKAGES that exist but no guide mentions. AGENTS.md's layout section is how
     # an agent learns what is in the package; a module absent from it is a module nobody is told
     # about.
     #
@@ -409,19 +409,19 @@ def check() -> list[str]:
     # CLAUDE.md names as the way a guard gets ignored. What it asserts instead are the two real
     # failure modes: a new TOP-LEVEL module nobody described, and a whole new SUBPACKAGE nobody
     # described.
-    guide = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    guide = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     pkg = ROOT / "src/csa_google_workspace"
     for module in sorted(pkg.glob("*.py")):
         if module.name == "__init__.py":
             continue
         if f"`{module.name}`" not in guide:
             problems.append(
-                f"CLAUDE.md: does not mention `{module.name}` in the code-layout section")
+                f"AGENTS.md: does not mention `{module.name}` in the code-layout section")
     for sub in sorted(d for d in pkg.iterdir() if d.is_dir() and (d / "__init__.py").exists()):
         rel = sub.relative_to(pkg).as_posix()
         if f"`{rel}/`" not in guide and f"`{rel}`" not in guide:
             problems.append(
-                f"CLAUDE.md: does not mention the `{rel}/` subpackage in the code-layout "
+                f"AGENTS.md: does not mention the `{rel}/` subpackage in the code-layout "
                 f"section - a whole directory nobody is told about")
 
     # The default-posture sweep: Markdown plus every source file, since model-facing text lives

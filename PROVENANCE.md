@@ -121,7 +121,7 @@ the reason and the version to move to.
 
 ## Secret hygiene in history
 
-`CLAUDE.md` forbids committing OAuth secrets, probe transcripts, or extracted document data. As
+`AGENTS.md` forbids committing OAuth secrets, probe transcripts, or extracted document data. As
 of 2026-08-25, across 177 commits:
 
 - **trufflehog** — 0 verified, 0 unverified secrets.

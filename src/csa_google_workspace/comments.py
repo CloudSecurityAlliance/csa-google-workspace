@@ -197,7 +197,7 @@ class Comment:
         A quote is counted as present when it is non-empty rather than merely non-`None`.
         Drive OMITS an absent field rather than sending it empty (measured), so `""` should not
         occur - and if it ever does it carries no passage, so it must not read as one. (This is
-        safe here in a way the rule in CLAUDE.md's invariant 9 warns about elsewhere: a quote
+        safe here in a way the rule in AGENTS.md's invariant 9 warns about elsewhere: a quote
         is a string, never a legitimate `False` or `0`.)
         """
         has_quote = bool(self.quoted_text)

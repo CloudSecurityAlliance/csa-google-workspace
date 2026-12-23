@@ -20,7 +20,7 @@ label. A document typically carries none or one, so that is one or two calls —
 Two ways the second API can fail while the first succeeds:
 
 * the **API is not enabled** in the Cloud project — a granted scope does not enable an API, and
-  this is the trap `CLAUDE.md` already records for Docs/Sheets/Slides;
+  this is the trap `AGENTS.md` already records for Docs/Sheets/Slides;
 * the **token predates the scope**, because `drive.labels.readonly` was added in v0.34.0 and a
   cached token from before it will not carry it.
 

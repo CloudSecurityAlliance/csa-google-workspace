@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Files that describe the interface to a reader. Hand-listed: a doc joins this set when
 # somebody decides it makes countable claims, not because of where it lives.
-DOCS = ["README.md", "CLAUDE.md", "INTERFACE-RESOURCES.md"]
+DOCS = ["README.md", "AGENTS.md", "INTERFACE-RESOURCES.md"]
 
 # "34 tools", "nine tools", "34-tool server"
 # Matches "40 tools" / "40-tools" and nothing else. NOTE, measured 2026-08-31: after the
@@ -730,10 +730,10 @@ class TestTheModuleInventoryWalksTheWholeTree:
         subs = [d.relative_to(pkg).as_posix() for d in pkg.iterdir()
                 if d.is_dir() and (d / "__init__.py").exists()]
         assert subs, "no subpackages found - this test would pass vacuously"
-        guide = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        guide = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for sub in subs:
             assert f"`{sub}/`" in guide or f"`{sub}`" in guide, (
-                f"the `{sub}/` subpackage is not mentioned in CLAUDE.md's layout section")
+                f"the `{sub}/` subpackage is not mentioned in AGENTS.md's layout section")
 
     # The three `mcp/` modules the 2026-09-01 audit found missing (F24, #329). A hand-written
     # list of three, and that IS the derive-don't-list rule being applied rather than broken:
@@ -747,9 +747,9 @@ class TestTheModuleInventoryWalksTheWholeTree:
 
     @pytest.mark.parametrize("module", AUDIT_FOUND_MISSING)
     def test_the_modules_the_audit_found_missing_are_named(self, module):
-        guide = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        guide = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         assert f"`{module}`" in guide, (
-            f"{module} is not named in CLAUDE.md. The audit found it missing once (F24); the "
+            f"{module} is not named in AGENTS.md. The audit found it missing once (F24); the "
             f"general inventory check accepts a directory-level mention for subpackage modules, "
             f"so nothing else would catch it going missing again.")
 
@@ -758,7 +758,7 @@ class TestTheModuleInventoryWalksTheWholeTree:
         deleted — a documented ghost, which is worse than an undocumented module."""
         for module in self.AUDIT_FOUND_MISSING:
             assert (ROOT / "src/csa_google_workspace" / module).exists(), (
-                f"{module} no longer exists; CLAUDE.md describes it and this guard requires it")
+                f"{module} no longer exists; AGENTS.md describes it and this guard requires it")
 
     def test_a_new_top_level_module_would_be_reported(self, tmp_path, monkeypatch):
         """Proves the check FAILS when it should, which "it is clean right now" cannot."""
@@ -858,3 +858,9 @@ class TestAProposedSpecIsNotAClaim:
                        "2026-09-03-full-api-coverage-and-admin-capabilities.md")
         assert spec.exists()
         assert "Status: proposed" in spec.read_text(encoding="utf-8")[:400]
+
+
+@pytest.mark.parametrize("name, pointer", [("CLAUDE.md", "@AGENTS.md\n"), ("GEMINI.md", "@./AGENTS.md\n")])
+def test_there_is_one_instruction_file(name, pointer):
+    """Two full copies drifted: one still said 56 tools and an 85% coverage gate (#546)."""
+    assert (ROOT / name).read_text(encoding="utf-8") == pointer
