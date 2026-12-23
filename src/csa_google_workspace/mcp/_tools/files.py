@@ -109,7 +109,7 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         only reads; it cannot grant or revoke access."""
         return permissions_out(get_workspace().files.permissions(fileId))
 
-    @app.tool(annotations=READ)
+    @app.tool(annotations=WRITE)
     @_errors
     def export_file_inventory(query: str | None = None, fileIds: list[str] | None = None,
                               subject: str | None = None, destination: str = "rows",

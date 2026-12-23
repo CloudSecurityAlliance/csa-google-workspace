@@ -15,14 +15,15 @@ the thing they adapt, and the library's own API stays Pythonic.
 from __future__ import annotations
 
 import base64
-import time
-from pathlib import PurePath
+import os
+from pathlib import Path, PurePath
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from ... import _export, _formats
 from ... import exceptions as exc
+from ...files import FileRef
 from .. import _inline
 from .._schemas import (
     SNIPPET_CHARS,
@@ -31,6 +32,7 @@ from .._schemas import (
     NotesOut,
     ProtectedRangesOut,
     RestrictionsOut,
+    SavedFileOut,
     SharedDriveOut,
     TextOut,
     file_metadata_out,
@@ -40,7 +42,7 @@ from .._schemas import (
     restrictions_out,
     shared_drive_out,
 )
-from ._base import READ, WorkspaceProviderT, _errors, _require
+from ._base import READ, WRITE, WorkspaceProviderT, _errors, _require
 
 # The most one RESULT may carry. It was 10 MiB, about 13 MB of text in one message, and the connection
 # dropped after large exports (#543). Anything bigger is saved to a file instead.
@@ -316,47 +318,12 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             text = _inline.inline_comments(text, list(doc.comments.all()))
         return {"text": text}
 
-    @app.tool(annotations=READ)
-    @_errors
-    def download_file_content(fileId: str, exportMimeType: str | None = None,
-                              destination: str = "inline", path: str | None = None) -> DownloadOut:
-        """Download a file's bytes, converted to the format you ask for: base64 in the result, or saved
-        on this machine.
-
-        USE `destination="file"` for a DOCX, a PDF or anything long. A result holds at most 1 MiB; a
-        saved file, 100 MiB. It goes to the configured export folder, or to `path`, and never
-        overwrites: `written_path` says where it is. `destination="inline"` returns the bytes.
-
-        `exportMimeType` takes a mime type or a short alias: "markdown", "pdf", "docx",
-        "odt", "html", "epub", "csv", "tsv", "xlsx", "pptx", "odp". Formats differ by file
-        type — a document exports Markdown, a slide deck does not; ask for one a file cannot
-        produce and the error lists what it can.
-
-        To read a file's text, prefer `read_file_content` — smaller, and no decoding. Use
-        this when you need the bytes: a PDF to hand on, a DOCX to archive, or Markdown to
-        feed a publishing toolchain.
-
-        WORKS ON UPLOADED FILES TOO - a .docx, a PDF, an image - which come back exactly as
-        they were uploaded. `exportMimeType` is Drive's conversion of a GOOGLE-NATIVE file, so
-        it is refused for those: asking a .docx for markdown would otherwise hand back the
-        .docx and look like it had converted."""
-        if destination not in ("inline", "file"):
-            raise ValueError(f'destination must be "inline" or "file", not {destination!r}')
-        saving = destination == "file"
-        if path and not saving:
-            raise ValueError('path is only used with destination="file"')
-        if saving and not local_write:
-            raise ValueError(
-                "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
-                "DATA-HANDLING setting, not a permission. Files up to 1 MiB can be returned inline.")
-        limit = MAX_SAVED_BYTES if saving else MAX_DOWNLOAD_BYTES
+    def fetch(fileId: str, exportMimeType: str | None, limit: int, instead: str) -> tuple[FileRef, str, bytes]:
         workspace = get_workspace()
         ref = workspace.files.get(fileId)
 
         def too_big(size: int) -> str:
-            return (f"{ref.name!r} is {_mib(size)} MiB, over the {_mib(limit)} MiB limit for "
-                    + ("a saved file." if saving else 'one response. Use destination="file" to save it on '
-                       "this machine, or read_file_content for the text."))
+            return f"{ref.name!r} is {_mib(size)} MiB, over the {_mib(limit)} MiB limit for {instead}"
 
         if not ref.openable:
             if exportMimeType:
@@ -382,15 +349,69 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         # metadata trusts the thing it is guarding against.
         if len(data) > limit:
             raise ToolError(too_big(len(data)))
-        out: DownloadOut = {"content_base64": None, "mime_type": mime, "size_bytes": len(data),
-                            "written_path": None, "detail": None}
-        if not saving:
-            out["content_base64"] = base64.b64encode(data).decode("ascii")
-            return out
+        return ref, mime, data
+
+    @app.tool(annotations=READ)
+    @_errors
+    def download_file_content(fileId: str, exportMimeType: str | None = None) -> DownloadOut:
+        """Return a file's bytes, base64 encoded, converted to the format you ask for. At most 1 MiB.
+
+        FOR A DOCX, A PDF OR ANYTHING LONG, use `save_file`: it puts the file on this machine and
+        nothing large passes through the conversation.
+
+        `exportMimeType` takes a mime type or a short alias: "markdown", "pdf", "docx",
+        "odt", "html", "epub", "csv", "tsv", "xlsx", "pptx", "odp". Formats differ by file
+        type — a document exports Markdown, a slide deck does not; ask for one a file cannot
+        produce and the error lists what it can.
+
+        To read a file's text, prefer `read_file_content` — smaller, and no decoding. Use
+        this when you need the bytes: a PDF to hand on, a DOCX to archive, or Markdown to
+        feed a publishing toolchain.
+
+        WORKS ON UPLOADED FILES TOO - a .docx, a PDF, an image - which come back exactly as
+        they were uploaded. `exportMimeType` is Drive's conversion of a GOOGLE-NATIVE file, so
+        it is refused for those: asking a .docx for markdown would otherwise hand back the
+        .docx and look like it had converted."""
+        _ref, mime, data = fetch(fileId, exportMimeType, MAX_DOWNLOAD_BYTES,
+                                 "one response. Use save_file to put it on this machine, or "
+                                 "read_file_content for the text.")
+        return {"content_base64": base64.b64encode(data).decode("ascii"), "mime_type": mime,
+                "size_bytes": len(data)}
+
+    @app.tool(annotations=WRITE)
+    @_errors
+    def save_file(fileId: str, exportMimeType: str | None = None, fileName: str | None = None) -> SavedFileOut:
+        """Save a file from Drive on this machine, up to 100 MiB, and say where it is.
+
+        It goes into the configured export folder (CSA_GW_EXPORT_DIR, or Downloads), and only there.
+        `fileName` changes its name, not its folder. The ending always matches what the file is, and an
+        existing file is never replaced. Tell the user `written_path`.
+
+        `exportMimeType` is as for `download_file_content`: "docx", "pdf", "markdown" and so on for a
+        Google Doc, Sheet or deck, and left out for an uploaded file, which is saved as it is."""
+        if not local_write:
+            raise ValueError(
+                "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
+                "DATA-HANDLING setting, not a permission. download_file_content returns up to 1 MiB.")
+        folder = os.path.expanduser(export_dir or "")
+        if not os.path.isdir(folder):
+            raise ValueError(f"the export folder {folder or '(not set)'} does not exist, so nothing was saved. "
+                             f"Create it, or set CSA_GW_EXPORT_DIR to one that does.")
+        ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file.")
         suffix = _SUFFIXES.get(mime, ".bin")
-        target, note = _export.resolve_export_path(
-            path or _export._slug(PurePath(ref.name).stem if not ref.openable else ref.name) + suffix,
-            default_dir=export_dir, doc_name=ref.name, stamp=time.strftime("%Y%m%d-%H%M%S"), suffix=suffix)
-        target.write_bytes(data)
-        out["written_path"], out["detail"] = str(target), note.strip() or f"Written to {target}."
-        return out
+        name = fileName or (ref.name if ref.openable else PurePath(ref.name).stem)
+        # Never a path. The contents are often somebody else's, and a folder of the model's choosing
+        # would let them arrive as, say, a project's instruction file.
+        stem = _export._slug(name.removesuffix(suffix))
+        n = 1
+        while True:
+            target = Path(folder).resolve() / f"{stem}{f'-{n}' if n > 1 else ''}{suffix}"
+            try:
+                with open(target, "xb") as f:       # never replaces a file, and never follows a link
+                    f.write(data)
+                break
+            except FileExistsError:
+                n += 1
+        renamed = " A file of that name already existed, and was left alone." if n > 1 else ""
+        return {"written_path": str(target), "mime_type": mime, "size_bytes": len(data),
+                "detail": f"Written to {target}.{renamed}"}

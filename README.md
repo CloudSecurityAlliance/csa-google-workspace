@@ -66,7 +66,7 @@ suggestions (make, read, accept, reject). See
 [`CHANGELOG.md`](./CHANGELOG.md); design and phased plans under
 [`docs/superpowers/`](./docs/superpowers/).
 
-**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **60
+**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **61
 tools**, so an AI client can read documents, triage and write comments, and edit content through
 the library. Content writes landed in 0.13.0 and reading Docs suggestions in 0.20.0, so the server now
 reaches everything the library does. Install with the `[mcp]` extra; see below.
@@ -610,13 +610,13 @@ guess — and so the model can explain a refusal instead of retrying it:
 Allowlist *reasons* are deliberately absent from all three: they are written for whoever
 reviews the configuration and may name people or unannounced work.
 
-**Tools** — 60, each with structured output and read-only/destructive annotations
+**Tools** — 61, each with structured output and read-only/destructive annotations
 (`tests/test_readme_tools.py` keeps this list equal to what the server actually registers):
 
 | | |
 |---|---|
 | **Find** | `search_files` · `list_recent_files` · `get_file_metadata` · `get_file_permissions` · `export_file_inventory` — the last one is the *work-handoff* question: a dated table of every file one person edited or commented on |
-| **Read** | `read_file_content` · `read_range` · `download_file_content` · `list_slides` · `comments_by_cell` · `list_suggestions` · `list_notes` — the last one is a *different annotation type*: no author, no thread, not repliable, not resolvable |
+| **Read** | `read_file_content` · `read_range` · `download_file_content` · `save_file` · `list_slides` · `comments_by_cell` · `list_suggestions` · `list_notes` — the last one is a *different annotation type*: no author, no thread, not repliable, not resolvable |
 | **Introspection** | `describe_configuration` · `describe_output_contract` — the second reports the **shape** results take: both result vocabularies (**open**, and they gain members), the export column list, and which of the two text renderings each tool returns. Call it before pinning anything about a payload, and again after upgrading |
 | **Google-side controls** (read-only) | `list_protected_ranges` · `get_file_restrictions` · `get_shared_drive` — **what Google will refuse**, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds *every* client; our own gates bind only our own calls. Read-only by construction: there is no write counterpart and no capability that enables one |
 | **Comment** | `list_comments` · `get_comment` · `create_comment` · `reply_comment` · `resolve_comment` · `reopen_comment` · `edit_comment` · `delete_comment` · `export_comments` · `apply_comment_actions` |
@@ -784,9 +784,9 @@ Counting rather than claiming, because the table below is long enough to be misc
 
 | | Google's server | Claude's connector | **csa-google-workspace** |
 |---|---|---|---|
-| MCP tools | 8 | 11 | **60** |
+| MCP tools | 8 | 11 | **61** |
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
-| Tools they do not have | — | — | **49** |
+| Tools they do not have | — | — | **50** |
 
 **Every tool either of them shipped then is here**, under the same name.
 The ones they did not have include comment tools, five content-write tools,
@@ -843,7 +843,7 @@ Hosted platforms — **Composio, Klavis AI, Pipedream, Zapier** — wrap the sam
 
 **Two of these are bigger than this project, and it is worth saying which.**
 `taylorwilsdon` covers 12+ Google services with 3095★ and enterprise auth (service accounts,
-Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 60 — Shared Drives,
+Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 61 — Shared Drives,
 revisions, Sheets formatting, Slides authoring, PDF ingestion, Calendar. If you want breadth,
 those are the answer and this is not.
 
@@ -920,7 +920,8 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `get_file_metadata` | Name, type, owner, times, content snippet | ✅ | ✅ | ✅ |
 | `get_file_permissions` | Who it is shared with, and at what role | ✅ | ✅ | ✅ ¹ |
 | `read_file_content` | A file's text | ✅ | ✅ | ✅ ² |
-| `download_file_content` | The file itself, converted on the way out: in the result up to 1 MiB, or saved on your machine up to 100 MiB | ✅ | ✅ | ✅ |
+| `download_file_content` | Raw bytes as base64, converted on the way out, up to 1 MiB | ✅ | ✅ | ✅ |
+| `save_file` | Save it on your machine, up to 100 MiB | ✗ | ✗ | ✅ |
 | `create_file` | Create or upload a **new** file | ✅ | ✅ | ✅ ⁶ |
 | `copy_file` | Duplicate a file | ✅ | ✅ | ✅ |
 | `update_file` | Rename and move. **Metadata only** | ✗ | ✅ | ✅ ⁷ |
@@ -1003,6 +1004,7 @@ any of the three servers touches, and how much of one capability lives in a sing
 | `get_file_permissions` | `drive.permissions.list` |
 | `read_file_content` | `drive.files.export` + `docs.documents.get` / `sheets.spreadsheets.values.get` / `slides.presentations.get` (+ `drive.comments.list` for `includeComments`) |
 | `download_file_content` | `drive.files.export` (Google-native) · `drive.files.get(alt=media)` (uploaded) |
+| `save_file` | `drive.files.export` (Google-native) · `drive.files.get(alt=media)` (uploaded) |
 | `create_file` | `drive.files.create` + media upload |
 | `copy_file` | `drive.files.copy` |
 | `update_file` | `drive.files.update` (`name`, `parents`) |

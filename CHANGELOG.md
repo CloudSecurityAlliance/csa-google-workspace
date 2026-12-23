@@ -26,9 +26,11 @@
   open while there is something to review.
 
 ### Fixed
-- **Large downloads no longer go through the conversation** (#543). `download_file_content` returns at most 1 MiB in a
-  result, down from 10. `destination="file"` saves anything up to 100 MiB on your machine, in the export folder or at
-  `path`, and never overwrites. `CSA_GW_LOCAL_WRITE=0` switches saving off.
+- **Large downloads no longer go through the conversation** (#543). `download_file_content` returns at most 1 MiB, down
+  from 10. The new `save_file` puts anything up to 100 MiB in your export folder, and never replaces a file.
+  `CSA_GW_LOCAL_WRITE=0` switches it off.
+- **`export_file_inventory` is no longer marked read-only.** It can create a Sheet or a local file, so a client may now
+  ask you before running it.
 - **`get_file_permissions` works on folders and uploaded files,** and says in `sources` whether access was given on the
   file or inherited, and from where (#528).
 - **Sign-in problems now say what is wrong.** `whoami` gave no reason when it failed (#516). `authenticate` went on
