@@ -44,7 +44,7 @@ This is the frame the reference needs, because most confusion is people conflati
 | **The web editor** | GA | yes, natively | what every user expectation is set by. Not an API. |
 | **Drive API v3** `comments` | GA | **yes — the only GA comment API** | what this library uses |
 | **Docs / Sheets / Slides API** (GA) | GA | **NO** | content, structure, suggestions (read-only). **No comment surface at all** |
-| **Docs / Sheets / Slides native comments** | Developer Preview | yes | the editors' own comment model; gated |
+| **Docs / Sheets / Slides native comments** | GA since 2026-09-30 | yes | the editors' own comment model; not used here yet (#364) |
 
 **The single most common misconception, and worth the reference opening with it:** the Docs API is
 not where comments live. It has never had a comments surface. MEASURED 2026-09-03 —
@@ -118,7 +118,7 @@ all rejected as *unknown fields*, identically to a made-up control.
 | Whether a comment survives **cut-and-paste** of its target — does the object id change? | **UNKNOWN** | raised 2026-09-05; matters because a Slides anchor IS the object id, so paste-as-new-id would silently orphan every comment on a moved shape |
 | Whether a comment survives its target being moved to **another slide / another file** | **UNKNOWN** | ditto; `copy_file` already drops comments entirely (#339) |
 
-## Coverage: the native comment APIs (Developer Preview)
+## Coverage: the native comment APIs (measured in Developer Preview; GA since 2026-09-30)
 
 **This is the largest gap and it is mostly UNTESTABLE for us.** What is established is only that
 the surface *exists* and is *gated*:

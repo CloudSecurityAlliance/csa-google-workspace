@@ -248,7 +248,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) ->
         Reach for "accepted" whenever somebody asks what a suggested edit does to a document.
         It is far more reliable than listing the suggestions and applying them mentally — and
         it is the only way to answer the question, because **nothing here can accept or reject
-        a suggestion**: the Docs API has no endpoint for either. A preview is a preview. Use
+        a suggestion**. A preview is a preview. Use
         `list_suggestions` for the individual edits and their ids.
 
         `tab` and `suggestions` cannot be combined — one is Sheets-only and the other

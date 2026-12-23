@@ -1,6 +1,6 @@
 """Backend seam. ApiBackend uses the real Google APIs; FakeBackend is in-memory for tests.
-Operations Google exposes only through the UI raise UnsupportedOperation on ApiBackend; a
-future PlaywrightBackend could implement them without changing the public API."""
+Operations this library does not implement raise UnsupportedOperation on ApiBackend, and the
+message says whose limit it is."""
 import copy
 from typing import Any, Protocol
 
@@ -147,7 +147,7 @@ class FakeBackend:
     def create_cell_anchored_comment(self, file_id: str, cell: str, text: str) -> None:
         raise exc.UnsupportedOperation(
             "FAKE BACKEND: cell-anchored comment creation is not implemented by the in-memory "
-            "double, matching ApiBackend - which refuses for an UPSTREAM reason. See there.")
+            "double, matching ApiBackend - which has not built it either. See there.")
 
     def _new_id(self, prefix):
         self._seq += 1
@@ -632,29 +632,20 @@ class ApiBackend:
 
     def accept_suggestion(self, file_id: str, suggestion_id: str) -> None:
         raise exc.UnsupportedOperation(
-            "UPSTREAM: accepting or rejecting a suggestion is not on the GA Docs API. "
-            "MEASURED 2026-09-02: `acceptSuggestion` and `rejectSuggestion` DO exist and are "
-            "gated behind Google's Developer Preview Program - a fully-formed request returns "
-            "'No request set', which means the name was accepted and dispatch is disabled for "
-            "callers who are not enrolled. So this is not impossible, it is not yet reachable: "
-            "enrolment unlocks it, and no setting here does. "
-            "(This message previously said a PlaywrightBackend was REQUIRED, which was true of "
-            "the published surface when written and became false without anybody noticing - "
-            "see research/comments-apis-2026-09.md, which retires that plan.)"
+            "NOT BUILT: this server cannot accept or reject a suggestion yet. Google's Docs API "
+            "can: `acceptSuggestion` and `rejectSuggestion` have been generally available since "
+            "2026-09-30. Adding them here is #364, and no setting turns it on. Until then a "
+            "person accepts or rejects it in the document."
         )
 
     def create_cell_anchored_comment(self, file_id: str, cell: str, text: str) -> None:
         raise exc.UnsupportedOperation(
-            "UPSTREAM: the GA Drive comments API cannot anchor a comment to a cell. "
-            "MEASURED 2026-07-09: an anchor sent through Drive is stored verbatim and then "
-            "treated as UN-ANCHORED by the editors, so it appears to work and does not. "
-            "MEASURED 2026-09-02: Sheets `insertComment.coordinate` IS cell-anchored creation "
-            "and is gated behind Google's Developer Preview Program. "
-            "MEASURED 2026-09-03: a DOCS comment reusing a REAL `kix.*` anchor from an "
-            "existing comment IS honoured - so anchor REUSE works where minting does not, "
-            "which does not help a cell but bounds the claim honestly. "
-            "Workaround available now: a file-level comment with a #range deep-link, which "
-            "`create_comment(cell=)` does. Nothing configurable here changes this."
+            "NOT BUILT: this server cannot anchor a new comment to a cell yet. Google's Sheets "
+            "API can: `insertComment` with a `coordinate` has been generally available since "
+            "2026-09-30. Adding it here is #364, and no setting turns it on. The Drive API this "
+            "server uses for comments cannot do it: an anchor sent that way is stored and then "
+            "ignored by the editors (measured 2026-07-09). Available now: `create_comment(cell=)` "
+            "posts a file-level comment with a link to the cell."
         )
 
     # `mentionedEmailAddresses` and `assigneeEmailAddress` must be NAMED (#398). They are

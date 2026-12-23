@@ -1,9 +1,9 @@
 """Copying a file loses every comment, and the tool has to say so.
 
 **Measured 2026-08-31** against live Google, while trying to test something else: a copy of a
-spreadsheet carrying one anchored comment came back with **zero** comments. Drive v3's
-`files.copy` has **no comments parameter at all** — v2 had one, v3 does not — so this is not a
-default that can be changed.
+spreadsheet carrying one anchored comment came back with **zero** comments. Google added a
+`copyComments` option to `files.copy` on 2026-09-02, which copies the open threads. This server
+does not pass it yet (#339), so its copies still arrive with none.
 
 **Why this matters more here than in a general Drive library.** This project exists for comment
 triage. Duplicating a reviewed document to make a "v2" leaves the entire review behind, and the
@@ -53,12 +53,14 @@ class TestTheToolSaysCommentsAreNotCopied:
         knows only "comments are not copied" may still not think to mention it."""
         assert "silent" in descriptions["copy_file"].lower()
 
-    def test_it_does_not_claim_an_option_exists(self, descriptions):
-        """Drive v3 has no comments parameter on `files.copy`. A description hinting at one
-        would send a model looking for a flag it cannot find, which is worse than the plain
-        limitation."""
-        text = descriptions["copy_file"].lower()
-        assert "no option" in text or "no comments parameter" in text
+    def test_it_says_whose_limit_it_is(self, descriptions):
+        """Drive has had `copyComments` since 2026-09-02 and this tool does not pass it. Blaming
+        Drive would be false, and naming the option without saying it is missing here would send a
+        model looking for an argument it cannot find."""
+        text = descriptions["copy_file"]
+        assert "this tool does not" in text.lower()
+        assert "#339" in text
+        assert "no comments parameter" not in text.lower()
 
 
 class TestTheLibraryMethodSaysItToo:
@@ -68,4 +70,4 @@ class TestTheLibraryMethodSaysItToo:
         """
         doc = FileCollection.copy.__doc__ or ""
         assert "no comments" in doc.lower()
-        assert "v2 had one" in doc, "say WHY there is no option, or somebody will look for one"
+        assert "copyComments" in doc and "#339" in doc, "say WHOSE limit it is, or somebody blames Drive"

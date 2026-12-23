@@ -94,7 +94,7 @@ injection posture.
 ### Also-rans
 - **us-all/google-drive-mcp-server** (TS, brand-new, ~0★): broad tool count, file-level Drive comments only, unproven. Watch, don't adopt.
 - **Managed platforms — Composio, Klavis AI, Pipedream** (hosted): convenient OAuth, but all expose **file-level** Drive comments only; none solve Sheets cell mapping. (Pipedream is being acquired by Workday.)
-- **Official Google Workspace MCP** (<https://developers.google.com/workspace/guides/configure-mcp-servers>): Developer Preview; Gmail/Drive/Calendar/Chat/People — **no comment tools at all.**
+- **Official Google Workspace MCP** (<https://developers.google.com/workspace/guides/configure-mcp-servers>): Developer Preview; Gmail/Drive/Calendar/Chat/People — **no comment tools at all.** *(Outdated: by 2026-12-04 the Drive server is generally available and adds, replies to and resolves comments. See the README's comparison.)*
 - **Anthropic's built-in Google Workspace connector**: retrieval-oriented; no comment-write tooling.
 
 ## Summary

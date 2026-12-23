@@ -265,8 +265,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                   parentId: str | None = None) -> FileRefOut:
         """Duplicate a file. `fileId` is an id or a share URL.
 
-        **THE COPY HAS NO COMMENTS.** Drive does not copy them, and there is no option to ask
-        it to — `files.copy` has no comments parameter at all. Measured, not assumed.
+        **THE COPY HAS NO COMMENTS.** This tool does not copy them. Drive itself can copy the
+        open ones, but that is not built here yet (#339), so there is no argument for it.
 
         Say this before copying a document somebody has reviewed. Duplicating a reviewed
         document to make a "v2" silently leaves the entire review behind, and the copy looks

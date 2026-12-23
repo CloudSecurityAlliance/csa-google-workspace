@@ -177,6 +177,11 @@ is what makes the difference credible.
 
 ### Developer Preview is OFF the near-term list · decided 2026-09-04
 
+> **The revisit condition below was met (noted 2026-12-22).** Accept/reject, native comments and
+> `insertComment.coordinate` became generally available on 2026-09-30, so this decision no longer
+> holds them back. The work is #364; `copyComments` is #339. The decision still covers anything
+> that is in preview now.
+
 **Nothing gated behind Google's Developer Preview Program is worked on before 1.0.0** (CINO).
 The reason is not effort, it is audience: **most users of this library will not be enrolled**, so
 building against the preview would ship a capability most people cannot use — and worse, a tool
@@ -190,6 +195,9 @@ no further work to stay true.
 Revisit when either the feature reaches GA, or a consumer says they are enrolled and blocked.
 
 ### Native editor comment APIs — post-1.0, behind a flag · decided 2026-09-02
+
+> **Overtaken (noted 2026-12-22).** They reached general availability on 2026-09-30, before any of
+> this was built. When to build is open again: #364.
 
 Google's Docs, Sheets and Slides APIs each gained a **native** comment surface in Developer
 Preview during mid-2026. Measured against the live API on 2026-09-02: all three exist, each anchors
@@ -2584,6 +2592,5 @@ These are recorded design decisions, **not bugs**:
 - [x] **10 MB XLSX export cap** — large sheets degrade the cell-map. ✅ No longer *silent*
   as of PR #26: the shared logging story records a WARNING naming the cause. (Raising the
   cap itself is still out of reach — it's a Google export limit.)
-- [ ] **Accept/reject suggestions & true cell-anchored comment creation** — API-impossible
-  (proven by probe); reserved for a future `PlaywrightBackend`. `ApiBackend` raises
-  `UnsupportedOperation`.
+- [ ] **Accept/reject suggestions & true cell-anchored comment creation** — in Google's API since
+  2026-09-30, not built here yet: #364. `ApiBackend` raises `UnsupportedOperation`.

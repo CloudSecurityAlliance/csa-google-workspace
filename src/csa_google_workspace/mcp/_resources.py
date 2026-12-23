@@ -462,25 +462,28 @@ def render_ceiling() -> str:
 Read this before concluding a task is impossible, and before working around a refusal.
 
 Two kinds of limit, and they call for different responses. **Google's limits cannot be
-configured away** — say so and stop. **Ours can** — an operator may be able to change the
-configuration, so say which one it is.
+configured away** — say so and stop. **Ours are choices** — an operator may be able to change the
+configuration, or the feature is not built yet, so say which one it is.
 
 ## Google's limits — no configuration changes these
 
-**Accept or reject a suggestion.** The Docs API exposes no endpoint for it, proven by full API
-enumeration rather than assumed. You *can* read suggestions (`list_suggestions`) and preview the
-outcome (`read_file_content(suggestions=...)`); applying one is something only the Docs web
-interface can do.
+**Anything it refuses to every client.** A protected range, a file nobody shared with you, or a
+download the owner blocked. The refusal comes from Google and names itself.
 
-**Create a comment anchored to a specific cell.** The Sheets anchor is an opaque
-`workbook-range` id that an API client cannot construct. `create_comment(cell=...)` posts a
-file-level comment carrying a deep link to the cell instead, which is the closest thing that
-exists.
+## This project's limits — some deliberate, some not built yet
 
-**Tell which tab a spreadsheet comment belongs to.** `Location.tab` is unresolved for multi-tab
-files; the mapping needs a detour through the workbook's internal XML.
+**Accept or reject a suggestion.** Not built here yet. Google's API can do it, so do not say it is
+impossible: say this server cannot, and that a person can do it in the document. You *can* read
+suggestions (`list_suggestions`) and preview the outcome (`read_file_content(suggestions=...)`).
 
-## This project's limits — deliberate, and an operator could revisit them
+**Create a comment anchored to a specific cell.** Not built here yet. `create_comment(cell=...)`
+posts a file-level comment carrying a link to the cell instead.
+
+**Always say which tab a spreadsheet comment is on.** `Location.tab` is empty when the match is
+uncertain, for example when the same comment text appears on two tabs. Empty means unknown.
+
+**Copy a file with its comments.** Not built here yet. `copy_file` always produces a copy with
+none, so export them first with `export_comments` if they matter.
 
 **Permanently delete anything, or empty the trash.** There is no permanent delete here and no
 capability that empties the bin. The worst any configuration can do to a file is trash it, where

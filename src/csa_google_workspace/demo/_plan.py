@@ -190,8 +190,7 @@ def per_type(kind: str) -> list[Step]:
                  "Look for tracked-change suggestions",
                  "Empty here, because a suggestion can only be MADE in the editor - which is "
                  "the point worth seeing: this reads them and previews what they would do, "
-                 "and nothing can accept or reject one, because the Docs API has no endpoint "
-                 "for either.", group=kind),
+                 "and nothing here can accept or reject one yet.", group=kind),
         ]
     elif kind == "spreadsheet":
         steps += [

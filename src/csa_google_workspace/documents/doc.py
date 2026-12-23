@@ -8,7 +8,7 @@ _VIEW = {"inline": "SUGGESTIONS_INLINE", "accepted": "PREVIEW_SUGGESTIONS_ACCEPT
 
 class Doc(Document):
     """Google Docs: read (as_text/paragraphs/suggestions) + write. Accept/reject of suggestions is not
-    offered — no API endpoint exists."""
+    built yet (#364), though Google's API offers it."""
 
     def comment_contexts(self, comments: list, *, paragraphs: int = 0) -> list:
         """The passage around each comment's anchor — one `Context` per comment, aligned to input.

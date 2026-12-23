@@ -50,8 +50,8 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "list_comments": None,
     "get_comment": None,
     "comments_by_cell": None,
-    # A read, and it stays a read: accept/reject would need a capability, and the Docs API
-    # has no endpoint for either, so there is nothing to gate.
+    # A read. Accepting or rejecting is not built here yet (#364); it would be a separate tool
+    # with a capability of its own.
     "list_suggestions": None,
     "list_notes": None,                # a read; notes are read-only in this library
     # All three are reads, and read-only by CONSTRUCTION rather than by configuration: there is

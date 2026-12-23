@@ -5,7 +5,6 @@ Blockers with someone else's name on them. Work that is merely unfinished is in
 
 | Waiting on | What for | Cost of waiting |
 |---|---|---|
-| **Google** | #364 — the Docs API's comments and suggestion accept/reject are in **Developer Preview**. They obsolete two of this repo's "API-impossible" claims | Those claims are currently true and documented as permanent. When the preview ships they become wrong, and a documented impossibility is the hardest kind of staleness to notice |
 | **Google** | #399 — does a Drive-API comment notify anybody? Unknown, and **both answers are operationally serious**: silent comments mean reviewers never see them, notifying comments mean a bulk operation emails everyone | Blocks any confident advice about bulk comment creation |
 | **Google** | #413 — Drive v3 has an approvals resource nothing here mentions | A native document-approval workflow may already exist where we would otherwise build one |
 | **A decision (Kurt)** | #471 — should Dependabot watch the pip ecosystem at all? Two unsatisfiable PRs in one day | Noise that trains people to ignore Dependabot, which is the opposite of the point |
@@ -16,6 +15,8 @@ Blockers with someone else's name on them. Work that is merely unfinished is in
 
 Recorded so nobody looks for a blocker that is already resolved:
 
+- **#364 is no longer waiting on Google.** Native comments and suggestion accept/reject became generally
+  available on 2026-09-30. It is ordinary work now.
 - **#495 and #510 are closed.** A retired OAuth client now reports `client_retired` instead of
   `ready`-while-everything-fails. The deleted project cannot come back; the remedy is to replace
   the client, and the server now says so.

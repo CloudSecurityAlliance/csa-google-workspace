@@ -236,7 +236,7 @@ class TestTheCeilingResource:
     """`csa-gw://help/capabilities` — what this server cannot do.
 
     Written for the model, not for somebody evaluating the tool. The alternative to telling an
-    agent that accept-suggestion has no endpoint is letting it discover that by failing, and
+    agent that this server cannot accept a suggestion is letting it discover that by failing, and
     then inventing a workaround: retries, a plausible account of why it "should" work, or a
     detour through another integration to reach the same end. That last one is the expensive
     failure, because it succeeds.
@@ -253,14 +253,23 @@ class TestTheCeilingResource:
         assert "Google's limits" in body and "This project's limits" in body
 
     @pytest.mark.parametrize("subject", [
-        "Accept or reject a suggestion",          # no endpoint exists
-        "anchored to a specific cell",            # opaque workbook-range id
+        "Accept or reject a suggestion",          # ours: not built, #364
+        "anchored to a specific cell",            # ours: not built, #364
         "Permanently delete",                     # deliberate, and a security property
         "access settings",                        # meta-permissions, out by choice
         "live formula",                           # removed from this layer in v0.30.13
     ])
     def test_every_known_limit_is_named(self, subject):
         assert subject in self.text(), f"the ceiling does not mention {subject!r}"
+
+    @pytest.mark.parametrize("subject", ["Accept or reject a suggestion",
+                                         "anchored to a specific cell"])
+    def test_what_google_now_offers_is_listed_as_ours(self, subject):
+        """Both have been in Google's API since 2026-09-30. Under "Google's limits" a model says
+        nobody can do it; under ours it says this server cannot yet, which is the truth."""
+        googles, ours = self.text().split("## This project's limits")
+        assert subject not in googles
+        assert subject in ours
 
     def test_a_limit_that_stops_being_one_is_removed(self):
         """"Revoke or downgrade a permission" was listed as the one gap that was not
