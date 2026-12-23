@@ -16,9 +16,11 @@ updates:
   # requests that could not be installed: #225, #456, #469, #478, #542.
   # `.github/workflows/relock.yml` re-resolves weekly instead, and opens an issue when pins move.
   #
-  # DON'T REMOVE THIS ENTRY (#548). It was removed on 2026-12-23. The locks changed in that same
-  # merge, GitHub did not rebuild its dependency list, and 17 alerts stayed open for versions that
-  # were gone. A new vulnerable version would have been missed the same way.
+  # AFTER A RELOCK, CHECK THE SECURITY ALERTS (#548). They are checked against GitHub's own list of what
+  # we use, and changing only `requirements/` may not refresh that list. After the 2026-12-23 relock, 17
+  # alerts stayed open for versions that were gone. It looks like an open GitHub bug, dependabot-core
+  # #16949, where only a change to a dependency file in the parent folder refreshed the list. Here
+  # that file is `pyproject.toml`.
   - package-ecosystem: pip
     directory: /
     schedule:

@@ -71,6 +71,9 @@ jobs:
             echo "CI runs against the new pins, which is the point of"
             echo "pinning CI at all — the \"did the new version break us?\" signal arrives there."
             echo
+            echo "After merging, check that the security alerts for the old versions close. If they"
+            echo "don't, see the note in \`.github/dependabot.yml\`."
+            echo
             echo "_Opened automatically by \`.github/workflows/relock.yml\`._"
           } > body.md
 
