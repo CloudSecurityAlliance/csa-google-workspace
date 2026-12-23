@@ -682,3 +682,25 @@ def test_a_suggestion_in_a_nested_tab_is_found_beside_things_that_are_not_text()
         {"documentTab": {"body": {"content": [para(image, words)]}}}]}]}
     assert [(s.suggestion_id, s.kind, s.text) for s in _suggestions.extract_suggestions(doc)] == [
         ("s1", "insertion", "inner"), ("s2", "other", "Delete: s2")]
+
+
+@pytest.mark.parametrize("chip, shown", [
+    ({"richLink": {"richLinkProperties": {"title": "Approved budget"}}}, "Approved budget"),
+    ({"person": {"personProperties": {"name": "A Reviewer", "email": "r@example.com"}}}, "A Reviewer"),
+    ({"person": {"personProperties": {"email": "r@example.com"}}}, "r@example.com"),
+    ({"dateElement": {"dateElementProperties": {"displayText": "Jan 1, 2027"}}}, "Jan 1, 2027"),
+    ({"dropdown": {"dropdownProperties": {"displayValue": "Approved"}}}, "Approved")])
+def test_deleting_a_row_shows_the_chips_in_it(chip, shown):
+    row = {"suggestedDeletionIds": ["s1"], "tableCells": [{"content": [para(chip, run(9, "\n"))]}]}
+    doc = {"suggestions": THREADS[:1], "body": {"content": [{"table": {"tableRows": [row]}}]}}
+    assert [s.text for s in _suggestions.extract_suggestions(doc)] == [shown + "\n"]
+
+
+def test_the_same_id_in_another_tab_is_another_thing():
+    def doc(other):
+        ref = {"footnoteReference": {"footnoteId": "n", "suggestedDeletionIds": ["s1"]}}
+        return {"suggestions": THREADS[:1], "tabs": [
+            {"documentTab": {"body": {"content": [para(ref)]},
+                             "footnotes": {"n": {"content": [para(run(0, "mine"))]}}}},
+            {"documentTab": {"footnotes": {"n": {"content": [para(run(0, other))]}}}}]}
+    assert _suggestions.fingerprints(doc("a")) == _suggestions.fingerprints(doc("b"))

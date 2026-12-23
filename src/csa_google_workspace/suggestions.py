@@ -44,6 +44,21 @@ def _tabs(document: dict) -> list[dict]:
     return found
 
 
+def _shown(element: dict) -> tuple[dict, str] | None:
+    """The part of a paragraph element that carries its marks, and the words a reader sees there: text, or
+    the label of a link, person, date or dropdown chip."""
+    if "textRun" in element:
+        return element["textRun"], element["textRun"].get("content", "")
+    for kind, about, labels in (("richLink", "richLinkProperties", ("title", "uri")),
+                                ("person", "personProperties", ("name", "email")),
+                                ("dateElement", "dateElementProperties", ("displayText",)),
+                                ("dropdown", "dropdownProperties", ("displayValue",))):
+        if kind in element:
+            known = element[kind].get(about) or {}
+            return element[kind], next((known[label] for label in labels if known.get(label)), "")
+    return None
+
+
 def _collect(tab: dict, groups: OrderedDict) -> None:
     """Add each suggestion's text, wherever the mark is: on the words, or on the table, row, cell or
     footnote around them. Headers, footers and footnotes count too."""
@@ -52,12 +67,14 @@ def _collect(tab: dict, groups: OrderedDict) -> None:
     def walk(content: list, outer: list) -> None:
         for el in content:
             for pe in (el.get("paragraph") or {}).get("elements", []):
-                run, note = pe.get("textRun"), pe.get("footnoteReference")
-                if run:
+                note = pe.get("footnoteReference")
+                found = _shown(pe)
+                if found:
+                    item, text = found
                     # An insertion, a deletion or BOTH: a replacement uses one id for the two. Grouped by
                     # (id, kind), so that neither hides the other.
-                    for sid, kind in marked(run, outer):
-                        groups.setdefault((sid, kind), []).append(run.get("content", ""))
+                    for sid, kind in marked(item, outer):
+                        groups.setdefault((sid, kind), []).append(text)
                 elif note:
                     walk(notes.pop(note.get("footnoteId"), {}).get("content", []), marked(note, outer))
             table = el.get("table") or {}
@@ -90,8 +107,7 @@ def fingerprints(document: dict) -> dict[str, str]:
     it is accepted. Google's summary is cut at about 100 characters and can't show that; this can.
     """
     parts: dict[str, list] = {}
-    apart = {key: thing for tab in _tabs(document) for place in _KEPT_APART
-             for key, thing in (tab.get(place) or {}).items()}
+    apart: dict[str, Any] = {}       # of the tab being read: two tabs can use the same id
 
     def pointed_to(value) -> list:
         """What the value refers to by id: deleting a footnote's number deletes the note."""
@@ -119,7 +135,9 @@ def fingerprints(document: dict) -> dict[str, str]:
     for thread in document.get("suggestions", []):
         if thread.get("status") == "OPEN":
             parts.setdefault(thread["suggestionId"], []).append(thread.get("summaryText"))
-    walk({k: v for k, v in document.items() if k != "suggestions"})
+    for tab in _tabs(document):
+        apart = {key: thing for place in _KEPT_APART for key, thing in (tab.get(place) or {}).items()}
+        walk({k: v for k, v in tab.items() if k != "suggestions"})
     return {sid: hashlib.sha256(json.dumps(found, sort_keys=True).encode()).hexdigest()[:16]
             for sid, found in parts.items()}
 
