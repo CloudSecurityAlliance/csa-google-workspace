@@ -729,7 +729,7 @@ The first narrates each step and waits; the second runs unattended.
 It creates a dated folder in your Drive, then for **each** of a Doc, a Sheet and a deck:
 creates the file, adds text, edits it, removes it, comments, replies, edits the comment,
 resolves it, reopens it, deletes it, exports it, reads its permissions, copies it, renames it
-and, if you pass `--share EMAIL`, shares it and takes that back — then searches for what it made and clears up after itself.
+and, if you pass `--share EMAIL` (or set `CSA_GW_DEMO_SHARE` and aren't using `--auto`), shares it and takes that back — then searches for what it made and clears up after itself.
 
 Every operation against every file type, on purpose: comments are one uniform Drive API across
 the three, and content is three separate ones. That seam is where the bugs live.

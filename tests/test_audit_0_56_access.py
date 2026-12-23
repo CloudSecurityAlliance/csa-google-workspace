@@ -11,7 +11,7 @@ from csa_google_workspace import workspace as workspace_module
 from csa_google_workspace.allowlist import AllowlistError, parse_setting
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
-from csa_google_workspace.mcp._config import WorkspaceProvider
+from csa_google_workspace.mcp._config import Settings, WorkspaceProvider, startup_warnings
 from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import (
     ALL_CAPABILITIES,
@@ -80,8 +80,12 @@ def test_every_file_does_not_hide_a_mistake_beside_it():
         parse_setting("not/a link\n*", variable="CSA_GW_ALLOWLIST_READ")
 
 
-def test_read_only_mode_reports_no_changes_as_possible():
-    app = create_server(lambda: None, settings=settings_from_env({"CSA_GW_READ_ONLY": "1"}))
+@pytest.mark.parametrize("settings", [
+    settings_from_env({"CSA_GW_READ_ONLY": "1", "CSA_GW_PROFILE": "editor"}),
+    Settings(token_path="t", read_only=True)])
+def test_read_only_mode_reports_no_changes_as_possible(settings):
+    assert "file.create" not in " ".join(startup_warnings(settings))
+    app = create_server(lambda: None, settings=settings)
     out = asyncio.run(app.call_tool("describe_configuration", {})).structured_content
     assert out["capabilities_reachable"] == out["capabilities_enabled"] == []
     assert asyncio.run(app.call_tool("demonstration_plan", {})).structured_content["cleanup_possible"] is False

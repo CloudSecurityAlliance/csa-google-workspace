@@ -212,7 +212,20 @@ def test_one_call_uses_one_account_throughout(monkeypatch):
                 assert len(asks) <= 1, f"{source.name}: {f.name} asks for the workspace {len(asks)} times"
 
 
-def test_a_refresh_does_not_undo_a_new_sign_in(tmp_path, monkeypatch):
+def once(first, then):
+    """`then`, with `first` run before the first call only."""
+    waiting = [first]
+
+    def call(*a, **k):
+        if waiting:
+            waiting.pop()()
+        return then(*a, **k)
+    return call
+
+
+@pytest.mark.parametrize("server", [True, False])
+@pytest.mark.parametrize("moment", ["_refresh", "_harden"])
+def test_a_refresh_does_not_undo_a_new_sign_in(tmp_path, monkeypatch, moment, server):
     token = tmp_path / "token.json"
     auth._write_token(str(token), Token("old"))
 
@@ -224,9 +237,13 @@ def test_a_refresh_does_not_undo_a_new_sign_in(tmp_path, monkeypatch):
             return self.text == "new"
 
     monkeypatch.setattr(auth, "_read_cached", lambda path, *a, **k: Creds(token.read_text()))
-    monkeypatch.setattr(auth, "_refresh", lambda creds: auth._write_token(str(token), Token("new")))
-    assert auth.load_cached_credentials(str(token), False).text == "new"
-    assert token.read_text() == "new"
+    signed_in = lambda *a: auth._write_token(str(token), Token("new"))  # noqa: E731
+    # Before the refresh ends, and at the last moment, while ours is being made private.
+    monkeypatch.setattr(auth, moment, {"_refresh": signed_in, "_harden": once(signed_in, auth._harden)}[moment])
+    if moment != "_refresh":
+        monkeypatch.setattr(auth, "_refresh", lambda creds: None)
+    got = auth.load_cached_credentials(str(token), False) if server else auth.load_credentials("c", str(token), False)
+    assert got.text == token.read_text() == "new"
 
 
 def test_a_private_login_is_not_replaced_by_one_that_could_not_be_protected(tmp_path, monkeypatch):
@@ -280,15 +297,42 @@ def test_a_register_of_another_kind_is_refused_before_anything_is_done(tmp_path)
         call("apply_comment_actions", {}, fileId="d", path=str(source), apply=True)
 
 
-def test_work_done_on_the_register_meanwhile_is_kept(tmp_path, monkeypatch):
+@pytest.mark.parametrize("when", ["during", "at the last moment"])
+def test_work_done_on_the_register_meanwhile_is_kept(tmp_path, monkeypatch, when):
     source = tmp_path / "r.csv"
     row = dict.fromkeys(_export.COLUMNS, "") | {"thread_id": "t1"}
     source.write_text(_export.to_csv(list(_export.COLUMNS), [row]))
 
+    def edit():
+        source.write_text("edited while Google was answering")
+
     def slow(doc, rows, **k):
         rows[0]["reply_comment_completed"] = "yes"
-        source.write_text("edited while Google was answering")
+        if when == "during":
+            edit()
         return _apply.Report()
     monkeypatch.setattr(_apply, "apply_rows", slow)
+    if when == "at the last moment":
+        monkeypatch.setattr(_apply.tempfile, "mkstemp", once(edit, _apply.tempfile.mkstemp))
     out = call("apply_comment_actions", {}, fileId="d", path=str(source), apply=True)
     assert "changed while" in out["detail"] and source.read_text() == "edited while Google was answering"
+
+
+def test_a_copy_of_a_private_setup_is_private_too_or_not_made(tmp_path, monkeypatch):
+    config = tmp_path / "claude_desktop_config.json"
+    auth.write_private(str(config), b'{"mcpServers": {"other": {"env": {"KEY": "s3cret"}}}}')
+    monkeypatch.setattr(_desktop, "config_path", lambda env=None: config)
+    monkeypatch.setattr(auth, "_harden", lambda path, fd=None: False)
+    with pytest.raises(OSError, match="private"):
+        _desktop.configure(env={})
+    assert [p.name for p in tmp_path.iterdir()] == [config.name]
+
+
+def test_the_copy_it_reports_is_there(tmp_path, monkeypatch):
+    config = tmp_path / "claude_desktop_config.json"
+    config.write_text("{}")
+    monkeypatch.setattr(_desktop, "config_path", lambda env=None: config)
+    monkeypatch.setattr(_desktop.time, "strftime", lambda *a: "20261223-150000")
+    for n in range(_desktop.KEEP_BACKUPS + 3):
+        backup = _desktop.configure(env={"CSA_GW_PROFILE": ("reader", "writer")[n % 2]}).backup
+        assert backup.exists()

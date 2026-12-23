@@ -95,10 +95,11 @@ def test_the_feedback_that_is_filed_is_the_public_one(monkeypatch):
 def test_the_sharing_question_names_who_and_what():
     steps = {s.tool: s for s in build("p", "p", "jo@example.org", keep=True) if s.group == "document"}
     share, change = steps["share_file"], steps["update_file_permission"]
-    assert "jo@example.org" in share.narrate and "commenter" in share.narrate
+    assert "jo@example.org" in share.narrate and "to read" in share.narrate
     state = initial_state("p", "p", "jo@example.org") | {"document_id": "x", "perm_document": "y"}
-    # The next step is described as a downgrade, so it has to be one.
-    assert share.args(state)["role"] == "commenter" and change.args(state)["role"] == "reader"
+    # The least first, and the next step was called a downgrade while it raised the access.
+    assert share.args(state)["role"] == "reader" and change.args(state)["role"] == "commenter"
+    assert "owngrade" not in change.narrate and "commenter" in change.narrate
 
 
 # --- releases -------------------------------------------------------------------------------------

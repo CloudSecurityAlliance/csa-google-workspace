@@ -15,9 +15,10 @@
 ### Security
 Found by an audit of this version before its release. The first is the one to act on.
 
-- **Read-only mode ignored your list of readable files.** With `CSA_GW_READ_ONLY=1`, `CSA_GW_ALLOWLIST_READ` had no
-  effect: searching, opening and downloading reached everything the account can see. Nothing could be changed. Every
-  release from 0.11.0 to 0.55.1 is affected, but only if you set both. **Upgrade, or don't rely on the list until you do.**
+- **Read-only mode ignored what you said could be read.** With `CSA_GW_READ_ONLY=1`, searching, opening and downloading
+  reached everything the account can see. Nothing could be changed. **0.11.0 to 0.55.1:** `CSA_GW_ALLOWLIST_READ` had no
+  effect in this mode. **0.11.0 to 0.30.14:** without a list, reading should have been refused, and wasn't. Upgrade; until
+  then, don't rely on read-only mode to limit what is read.
 - **A comma inside a link could open every file.** A link such as `…/edit?x=1,*` in an allowlist was read as a link and
   "every file". `*` now has to be on a line of its own, and a mistake elsewhere in the list stops the server.
 - **Signing in as somebody else now takes effect everywhere at once.** Parts of a running server went on using the
@@ -25,8 +26,8 @@ Found by an audit of this version before its release. The first is the one to ac
 - **Exports never replace a file.** Two in the same second, or one meeting an older file, could.
 - **`apply_comment_actions` leaves other files alone.** It rewrote any `.csv` it was given, register or not. It also keeps
   changes you make to the register while it runs.
-- **On Windows, a register can't be sent to or read from a network path the model names.** Your own `CSA_GW_EXPORT_DIR`
-  can still be one. A private login file is no longer replaced by one that couldn't be made private.
+- **On Windows, a register can't be sent to or read from a `\\server` path the model names.** Your own `CSA_GW_EXPORT_DIR`
+  can still be one, and a network drive with a letter counts as part of your machine. A private login file is no longer replaced by one that couldn't be made private.
 - **Five more tools are marked as replacing something,** so clients that ask first will: `apply_comment_actions`,
   `edit_comment`, `replace_text`, `update_cells`, `update_file_permission`.
 - **For Python callers:** a raw batch needs `file.share` to touch protected ranges, and can't accept, reject or delete a
@@ -79,7 +80,7 @@ Found by an audit of this version before its release. The first is the one to ac
   match is certain since #290, and `export_comments` now tells the model to use it.
 
 ### Changed
-- **`CSA_GW_READ_ONLY` must be a yes or no.** Anything else stops the server; a typo used to mean read-write.
+- **`CSA_GW_READ_ONLY` must be a yes or no.** Blank means no. Anything else stops the server; a typo used to mean read-write.
 - **A comment on a cell must name its tab when the spreadsheet has more than one.** "B2" alone is refused: it could mean
   any of them. Attached comments hold at most 2,048 bytes, which is Google's limit.
 - **`google-api-python-client` 2.201.0 or later is required,** the first that knows the settings these features use.

@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from ._export import ACTIONS, COLUMNS, COMPLETED, XLSX_SUFFIX
+from .auth import cache_version
 
 DONE = "yes"
 
@@ -210,7 +211,12 @@ def completed(rows: list[dict]) -> list[tuple]:
     return [tuple(row.get(name) for name in COMPLETED) for row in rows]
 
 
-def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
+def _unchanged(path: Path, version: object) -> None:
+    if version is not None and cache_version(str(path)) != version:
+        raise ValueError("it changed while this ran, and those changes were kept")
+
+
+def write_back(path: Path, rows: list[dict], header: list[str], *, version: object = None) -> None:
     """Rewrite the register with the completed markers, atomically.
 
     Temp file plus rename, because the whole point of the markers is surviving a crash, and a
@@ -245,7 +251,7 @@ def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
             for name in COMPLETED:
                 if name in index and row.get(name):
                     row_cells[index[name]].value = row[name]
-        _atomically(path, XLSX_SUFFIX, wb.save)
+        _atomically(path, XLSX_SUFFIX, wb.save, version)
         return
 
     def write_csv(target: str) -> None:
@@ -255,10 +261,10 @@ def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
             for row in rows:
                 writer.writerow({c: row.get(c, "") for c in header})
 
-    _atomically(path, ".csv", write_csv)
+    _atomically(path, ".csv", write_csv, version)
 
 
-def _atomically(path: Path, suffix: str, write: Any) -> None:
+def _atomically(path: Path, suffix: str, write: Any, version: object = None) -> None:
     """Write through a temp file in the same directory, then rename over the target.
 
     `mkstemp` plus an explicit `close`, NOT `NamedTemporaryFile`: on Windows, reopening a
@@ -274,6 +280,7 @@ def _atomically(path: Path, suffix: str, write: Any) -> None:
     os.close(fd)              # hand the file to the writer; Windows requires it closed first
     try:
         write(tmp)
+        _unchanged(path, version)      # last, so an edit made while we wrote is kept too
         os.replace(tmp, path)          # no handle of ours is open on either side
     except BaseException:
         with contextlib.suppress(OSError):

@@ -448,9 +448,9 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
         # broken tool rather than as a missing option.
         Step("share_file", lambda s, key=key: {"fileId": s[key],
                                                "emailAddress": _require_share(s),
-                                               "role": "commenter",
+                                               "role": "reader",
                                                "sendNotification": True},
-             f"Share the {label} with {share_with or 'the --share address'}, as a commenter",
+             f"Share the {label} with {share_with or 'the --share address'}, to read",
              "The only step here that can move data OUT of the organisation, and it is ON BY "
              "DEFAULT, so this step is reachable on an unconfigured install. The recipient IS "
              "notified - a grant somebody is told about is one they can question, which is "
@@ -466,10 +466,10 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
         Step("update_file_permission",
              lambda s, key=key, k=kind: {"fileId": s[key],
                                          "permissionId": s[f"perm_{k}"],
-                                         "role": "reader"},
-             "Downgrade that share from commenter to reader",
-             "Often what is actually wanted: the person keeps seeing the document and stops "
-             "being able to comment, rather than losing access mid-task.",
+                                         "role": "commenter"},
+             "Let that person comment too (reader to commenter)",
+             "The same tool lowers access, which is often what is wanted: the person keeps "
+             "seeing the document and stops changing it, rather than losing access mid-task.",
              requires="file.share", optional=True, group=kind),
         # Not optional: access we gave and could not take back is a failure, not a skipped step.
         Step("unshare_file",

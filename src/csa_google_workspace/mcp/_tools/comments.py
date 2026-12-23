@@ -529,9 +529,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                         "CSA_GW_LOCAL_WRITE is off, so completion markers were not written "
                         "back. The document WAS updated; re-running is safe but will repeat "
                         "the rows, because nothing on disk records that they landed.")
-                if cache_version(str(source)) != version:
-                    raise ValueError("it changed while this ran, and those changes were kept")
-                _apply.write_back(source, rows, _apply.header_for(rows))
+                _apply.write_back(source, rows, _apply.header_for(rows), version=version)
             except Exception as error:            # noqa: BLE001 - reported, never fatal
                 register_error = (
                     f"The document WAS updated as listed below, but the register could not be "

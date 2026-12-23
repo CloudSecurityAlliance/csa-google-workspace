@@ -164,14 +164,11 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
 
     backup = None
     if not created and changed:
-        # Timestamped rather than a single `.bak`, and never a name already used, so a second run cannot
-        # destroy the copy of the file the user actually hand-wrote.
-        stamp = path.suffix + f".bak.{time.strftime('%Y%m%d-%H%M%S')}"
-        backup, n = path.with_suffix(stamp), 1
-        while backup.exists():
-            n += 1
-            backup = path.with_suffix(f"{stamp}-{n}")
-        write_private(str(backup), path.read_bytes())       # other servers' keys may be in it (#192)
+        # Timestamped rather than a single `.bak`, to the nanosecond, so a second run cannot destroy the
+        # copy of the file the user actually hand-wrote.
+        stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns():020d}"
+        backup = path.with_suffix(f"{path.suffix}.bak.{stamp}")
+        write_private(str(backup), path.read_bytes(), copy_of=str(path))    # other servers' keys may be in it (#192)
         _prune_backups(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Private on every run, not only at creation: CSA_GW_TOKEN points a local reader straight at the

@@ -150,6 +150,11 @@ class Settings:
     local_read: bool = True      # apply_comment_actions reading a filled-in register
     local_write: bool = True     # export_comments -> .csv/.xlsx, and write-back of markers
 
+    def __post_init__(self) -> None:
+        if self.read_only:
+            # The connection refuses every change anyway; without this the server's account of itself didn't say so.
+            object.__setattr__(self, "policy", replace(self.policy or Policy.default(), enabled=frozenset()))
+
     def current_client_secrets(self) -> str | None:
         """The OAuth client file, looked for NOW. Somebody can install it while the server is running, and
         being told it is missing after putting it where the message said is no help (#523)."""
@@ -327,13 +332,9 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
 def settings_from_env(env: Mapping[str, str]) -> Settings:
     # Resolved once, so the policy and the record of WHICH control produced it cannot disagree.
     policy, capability_source = _policy_and_source(env)
-    read_only = _switch(env, "CSA_GW_READ_ONLY", unset=False)
-    if read_only:
-        # The connection refuses every change anyway; without this the server's own account of itself didn't say so.
-        policy = replace(policy or Policy.default(), enabled=frozenset())
     return Settings(
         token_path=env.get("CSA_GW_TOKEN") or DEFAULT_TOKEN_PATH,
-        read_only=read_only,
+        read_only=_switch(env, "CSA_GW_READ_ONLY", unset=False),
         client_secrets=env.get("CSA_GW_CLIENT_SECRETS") or None,
         policy=policy,
         capability_source=capability_source,
@@ -406,7 +407,7 @@ def startup_warnings(settings: Settings) -> list[str]:
                        f"what recovers from them, not this tool.")
     if settings.profile and settings.capability_source == "profile":
         out.append(f"profile: {settings.profile} — "
-                   f"{', '.join(sorted(PROFILES[settings.profile])) or 'no mutations at all'}")
+                   f"{', '.join(sorted(PROFILES[settings.profile] & policy.enabled)) or 'no mutations at all'}")
     elif settings.profile:
         # Warning from the profile alone described a set that was not in force (RR-005).
         out.append(f"CSA_GW_PROFILE={settings.profile} is IGNORED — CSA_GW_CAPABILITIES is also "
