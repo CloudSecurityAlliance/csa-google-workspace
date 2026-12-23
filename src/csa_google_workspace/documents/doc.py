@@ -25,23 +25,24 @@ class Doc(Document):
         return self.comments._wrap(self._backend.docs_insert_comment(
             self.id, content, start=start, end=end, tab_id=tab, revision_id=doc.get("revisionId")))
 
-    def accept_suggestion(self, suggestion_id: str, *, fingerprint: str | None = None) -> None:
+    def accept_suggestion(self, suggestion_id: str, fingerprint: str) -> None:
         """Apply a suggestion. Needs `content.delete`: accepting a suggested deletion removes the text.
 
-        Pass the `fingerprint` it had when somebody approved it, and nothing happens if it has changed."""
+        `fingerprint` is the one it had in `suggestions` when somebody approved it. Nothing happens if it has
+        changed since."""
         self._backend.accept_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
 
-    def reject_suggestion(self, suggestion_id: str, *, fingerprint: str | None = None) -> None:
+    def reject_suggestion(self, suggestion_id: str, fingerprint: str) -> None:
         self._backend.reject_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
 
-    def _decidable(self, suggestion_id: str, fingerprint: str | None) -> str | None:
+    def _decidable(self, suggestion_id: str, fingerprint: str) -> str | None:
         """The revision to act on, once the suggestion is known to be there and to be the one approved."""
         self._require_writable()
         doc = self._backend.get_document_under_review(self.id)
         now = _suggestions.fingerprints(doc).get(suggestion_id)
         if now is None:
             raise exc.NotFoundError(f"suggestion '{suggestion_id}' is not open in this document")
-        if fingerprint is not None and fingerprint != now:
+        if fingerprint != now:
             raise exc.ConflictError(
                 "that suggestion has changed since it was listed, so nothing was done. Google adds an edit to "
                 "a suggestion it touches. Call list_suggestions again and show the user what it covers now.")

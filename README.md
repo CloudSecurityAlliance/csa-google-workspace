@@ -156,7 +156,7 @@ doc.create_comment("Source?", quote="grew by 40%")       # on those words (Docs 
 doc.as_text()                                       # plain text of a Doc / Sheet grid / Slides deck
 doc.replace_text("draft", "final")                  # Doc & Slides;  doc.append_text / insert_text / delete_range too
 doc.replace_text("draft", "final", suggest=True)    # Docs: propose it instead of changing the text
-doc.suggestions                                     # what is proposed; doc.accept_suggestion(id) / reject_suggestion(id)
+doc.suggestions                                     # what is proposed; doc.accept_suggestion(s.suggestion_id, s.fingerprint)
 doc.as_text(suggestions="accepted")                 # preview as if suggestions accepted / rejected
 
 sheet = ws.open(sheet_url)

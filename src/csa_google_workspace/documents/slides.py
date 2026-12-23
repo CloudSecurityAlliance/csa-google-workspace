@@ -35,9 +35,12 @@ class Slide:
     def shape_ids(self) -> list[str]:
         """objectIds of the text-capable shapes on this slide, for use with
         `Slides.insert_text(object_id, ...)`. (Slides content is shape-addressed, unlike
-        the linear index a Doc uses.)"""
-        return [el["objectId"] for el in self._raw.get("pageElements", [])
-                if "shape" in el and "objectId" in el]
+        the linear index a Doc uses.) Shapes inside a group are included."""
+        def walk(elements: list) -> list[str]:
+            return [found for el in elements for found in (
+                [el["objectId"]] if "shape" in el and "objectId" in el
+                else walk((el.get("elementGroup") or {}).get("children", [])))]
+        return walk(self._raw.get("pageElements", []))
 
 
 class Slides(Document):

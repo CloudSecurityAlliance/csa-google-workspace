@@ -498,24 +498,37 @@ _GATES: dict[str, Gate] = {
 
 
 # What a raw batch may ALSO need, by the requests inside it. Without this, `content.write` alone could post
-# a comment or accept a suggestion by wrapping it in a batch. A reply can also resolve or reopen a thread,
-# and the request is not worth picking apart here, so it needs both.
+# a comment, accept a suggestion or delete a tab by wrapping it in a batch.
 _BATCHES = ("docs_batch_update", "docs_suggest", "sheets_batch_update", "slides_batch_update")
-_ALSO_NEEDS: dict[str, tuple[str, ...]] = {
-    "insertComment": (COMMENT_CREATE,),
-    "addCommentReply": (COMMENT_REPLY, COMMENT_RESOLVE),
-    "updateCommentPost": (COMMENT_EDIT,),
-    "deleteComment": (COMMENT_DELETE,),
-    "deleteCommentReply": (COMMENT_DELETE,),
-    "acceptSuggestion": (CONTENT_DELETE,),
+_ALSO_NEEDS = {
+    "insertComment": COMMENT_CREATE,
+    "updateCommentPost": COMMENT_EDIT,
+    "deleteComment": COMMENT_DELETE,
+    "deleteCommentReply": COMMENT_DELETE,
+    "acceptSuggestion": CONTENT_DELETE,
 }
+# Every other `delete...` needs `content.delete`, one Google adds later included, except these: they remove
+# formatting, a view or a label and leave the content alone.
+_DELETES_NO_CONTENT = {"deleteParagraphBullets", "deleteNamedRange", "deleteFilterView", "deleteBanding",
+                       "deleteConditionalFormatRule", "deleteDimensionGroup", "deleteDeveloperMetadata"}
+
+
+def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
+    if kind == "addCommentReply":       # a reply can also resolve or reopen; see `_reply_gate`
+        action = ((body or {}).get("post") or {}).get("commentAction", "NO_COMMENT_ACTION_CHANGE")
+        return [COMMENT_REPLY] + [COMMENT_RESOLVE] * (action != "NO_COMMENT_ACTION_CHANGE")
+    if kind in _ALSO_NEEDS:
+        return [_ALSO_NEEDS[kind]]
+    deletes = kind.startswith("delete") and kind not in _DELETES_NO_CONTENT
+    return [CONTENT_DELETE] if deletes and not suggesting else []       # a suggested deletion deletes nothing
 
 
 def _batch_needs(name: str, args: tuple, kwargs: dict) -> list[str]:
     if name not in _BATCHES:
         return []
     requests = kwargs["requests"] if "requests" in kwargs else args[1]
-    return [need for request in requests for kind in request for need in _ALSO_NEEDS.get(kind, ())]
+    return [need for request in requests for kind, body in request.items()
+            for need in _request_needs(kind, body, name == "docs_suggest")]
 
 
 @dataclass(frozen=True)

@@ -37,6 +37,8 @@ def _runs(content: list) -> Iterator[tuple[int, str]]:
 
 
 def _matches(runs: list[tuple[int, str]], quote: str) -> list[tuple[int, int]]:
+    if _BREAK in quote:     # ours, not the document's: matching it would cover what it stands for
+        return []
     text, starts, expected = "", [], None
     for start, content in runs:
         if expected is not None and start != expected:

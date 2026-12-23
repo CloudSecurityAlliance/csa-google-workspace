@@ -171,11 +171,14 @@ class FakeBackend:
 
     def docs_suggest(self, file_id, requests):
         self._writes.append((file_id, "docs-suggest", requests))
+        reply = self._replace_all_text_reply(file_id, requests)
+        if not any(r.get("replaceAllText", {}).get("occurrencesChanged", 1) for r in reply["replies"]):
+            return reply                # nothing matched, so there is nothing to suggest
         # Listed, as Google lists it. The document itself is untouched, so its text shows no change.
         self._suggestion_threads.setdefault(file_id, []).append({
             "suggestionId": self._new_id("suggest."), "status": "OPEN", "summaryText": "a suggested edit",
             "headPost": {"author": {"displayName": "Fake User", "me": True}}})
-        return self._replace_all_text_reply(file_id, requests)
+        return reply
 
     def _attached(self, file_id, content, where, quote=None):
         raw = self.create_comment(file_id, content)
@@ -187,7 +190,7 @@ class FakeBackend:
         return copy.deepcopy(self._comments[(file_id, raw["id"])])
 
     def docs_insert_comment(self, file_id, content, *, start, end, tab_id=None, revision_id=None):
-        quote = _anchoring.text_at(self._documents.get(file_id, {}), tab_id, start, end)
+        quote = _anchoring.text_at(self.get_document(file_id, "SUGGESTIONS_INLINE"), tab_id, start, end)
         return self._attached(file_id, content, {"start": start, "end": end, "tab_id": tab_id,
                                                  "revision_id": revision_id}, quote)
 
