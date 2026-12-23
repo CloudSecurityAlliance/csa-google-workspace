@@ -49,16 +49,17 @@ class Slides(Document):
                        object_id: str | None = None) -> Comment:
         """Comment on the deck, on one slide or shape (`object_id`), or on the one place where `quote`
         appears in a shape's text. Text in tables is not searched."""
-        if quote is None and object_id is None:
+        if quote is not None and object_id is not None:
+            raise ValueError("nothing was posted: give the quoted text or the object, not both.")
+        if object_id is not None:
+            self._require_writable()
+            _anchoring.check_comment(content)
+            return self.comments._wrap(self._backend.slides_insert_comment(
+                self.id, content, object_id=object_id))
+        if quote is None:
             return super().create_comment(content)
         self._require_writable()
         _anchoring.check_comment(content, quote)
-        if object_id is not None:
-            if quote is not None:
-                raise ValueError("nothing was posted: give the quoted text or the object, not both.")
-            return self.comments._wrap(self._backend.slides_insert_comment(
-                self.id, content, object_id=object_id))
-        assert quote is not None    # one of the two is given, checked above
         deck = self._backend.get_presentation(self.id)
         shape, start, end = _anchoring.only(_anchoring.find_in_slides(deck, quote), quote, "any shape in the deck")
         return self.comments._wrap(self._backend.slides_insert_comment(
