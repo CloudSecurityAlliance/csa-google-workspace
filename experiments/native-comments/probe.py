@@ -401,7 +401,7 @@ def main():
         with open(args.out, "x") as f:
             json.dump(RECORD, f, indent=1, sort_keys=True)
     kinds = [args.only] if args.only else ["docs", "sheets", "slides"]
-    needed = [f"{k}.copy_True_carried" for k in kinds] + (["docs.suggestion_threads"] if "docs" in kinds else [])
+    needed = [f"{k}.{step}" for k in kinds for step in ("drive_reply_to_native_comment", "copy_True_carried")] + (["docs.suggestion_threads"] if "docs" in kinds else [])
     missing = [k for k in needed if k not in RECORD]
     if missing:
         print("UNFINISHED: never reached", missing)

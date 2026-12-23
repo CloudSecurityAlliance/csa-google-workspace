@@ -56,14 +56,15 @@ NOTIFIES = set("""
     approvals.cancel""".split())
 # Makes Google fetch or call a web address, query another system, or bring in data from another file.
 FETCHES = set("""
-    changes.watch files.watch updateSpreadsheetProperties updatePageProperties createSheetsChart refreshSheetsChart
+    changes.watch files.watch channels.stop createVideo updateSpreadsheetProperties updatePageProperties createSheetsChart refreshSheetsChart
     replaceAllShapesWithSheetsChart
     insertInlineImage replaceImage createImage replaceAllShapesWithImage
     addDataSource updateDataSource refreshDataSource""".split())
 # Can write a formula, and a formula can send cell contents to a web address.
 FORMULAS = set("""
     spreadsheets.create spreadsheets.values.update spreadsheets.values.append spreadsheets.values.batchUpdate
-    spreadsheets.values.batchUpdateByDataFilter updateCells appendCells repeatCell pasteData findReplace""".split())
+    spreadsheets.values.batchUpdateByDataFilter updateCells appendCells repeatCell pasteData findReplace
+    copyPaste cutPaste autoFill""".split())
 # Removes or overwrites content.
 REMOVES = set("""
     acceptSuggestion rejectSuggestion
@@ -78,7 +79,7 @@ REMOVES = set("""
     deleteDeveloperMetadata deleteObject deleteText replaceAllShapesWithImage
     replaceAllShapesWithSheetsChart""".split())
 EDITS = set("""
-    channels.stop drives.create drives.hide drives.unhide teamdrives.create
+    drives.create drives.hide drives.unhide teamdrives.create
     documents.create presentations.create
     updateDropdownProperties pinTableHeaderRows createDropdownDefinition insertPageBreak updateDocumentTabProperties
     createHeader insertTable insertTableColumn updateTableRowStyle createParagraphBullets updateSectionStyle
@@ -94,7 +95,7 @@ EDITS = set("""
     duplicateSheet updateEmbeddedObjectPosition addChart updateEmbeddedObjectBorder autoResizeDimensions sortRange
     updateNamedRange createDeveloperMetadata updateChartSpec unmergeCells addFilterView updateBanding
     updateTableRowProperties updateVideoProperties updateSlidesPosition updateLineProperties updateImageProperties
-    createVideo updateTableBorderProperties updatePageElementAltText ungroupObjects rerouteLine createShape
+    updateTableBorderProperties updatePageElementAltText ungroupObjects rerouteLine createShape
     updateLineCategory updatePageElementTransform createLine updateTableCellProperties
     updatePageElementsZOrder updateShapeProperties insertTableRows duplicateObject
     updateSlideProperties groupObjects createSlide insertTableColumns createTable""".split())
@@ -234,7 +235,9 @@ def rows():
                 decision, why = "leave out", RETIRED[bare.split(".")[0]]
             elif bare.startswith("approvals"):
                 decision, why = "restrict", "#413: speaks for a person; decide after the reads"
-            elif bare in ("files.watch", "changes.watch", "channels.stop"):
+            elif bare == "channels.stop":
+                decision, why = "leave out", "ends a notification channel, and we never start one"
+            elif bare in ("files.watch", "changes.watch"):
                 decision, why = "leave out", "needs a web address to call back; this runs on a laptop"
             elif bare == "files.generateCseToken":
                 decision, why = "leave out", "hands out a credential for writing encrypted files"

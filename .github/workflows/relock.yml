@@ -8,8 +8,8 @@ name: lockfiles are current
 # Dependabot does: it patches individual pinned lines. A fully-pinned transitive lock has to be
 # RE-RESOLVED as a graph, not edited a line at a time.
 #
-# So Dependabot's scheduled Python updates are off (#471), and this took over. Its security
-# alerts are separate and still report vulnerable versions. (Security-update pull requests are a
+# So Dependabot's scheduled Python updates are off (#471), and this took over. Its `pip` entry stays,
+# limited to 0 pull requests, because the security alerts went stale after it was removed (#548). (Security-update pull requests are a
 # repository setting, off when checked on 2026-12-23.)
 #
 # WHY IT OPENS AN ISSUE RATHER THAN A PULL REQUEST. A PR created with the repository's

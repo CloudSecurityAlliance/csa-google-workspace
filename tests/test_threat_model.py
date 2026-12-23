@@ -295,7 +295,7 @@ class TestTheCountClaimsAgreeWithTheRegister:
     first — so it is the claim most likely to be believed without checking.
     """
 
-    DOCS = ("CLAUDE.md", "SECURITY.md")
+    DOCS = ("AGENTS.md", "SECURITY.md")
     CLAIM = re.compile(r"(\d+) enumerated threats")
 
     def test_the_register_is_the_size_we_think(self, living):
