@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import warnings
 from typing import TYPE_CHECKING
+from urllib.parse import parse_qs, urlsplit
 
 from .backend import ApiBackend, Backend
 from .base import Document, subclass_for_mime
@@ -14,16 +15,25 @@ from .restrictions import SharedDrive
 if TYPE_CHECKING:
     from google.auth.credentials import Credentials
 
-_ID_IN_URL = re.compile(r"/d/([a-zA-Z0-9_-]+)")
-# Only on Google's own addresses: plenty of other sites have an `id=` or a `/folders/` in their links.
-_FOLDER_OR_OPEN = re.compile(r"(?:https?://)?(?:drive|docs)\.google\.com/"
-                             r"(?:[^?#]*/folders/|[^#]*[?&]id=)([a-zA-Z0-9_-]+)")
+_ID = r"([a-zA-Z0-9_-]+)"
+_GOOGLE_HOSTS = ("drive.google.com", "docs.google.com")
 
 
 def parse_file_id(url_or_id: str) -> str:
-    """Extract a Drive file id from a share URL, or return the input unchanged if it's already a bare id."""
-    m = _ID_IN_URL.search(url_or_id) or _FOLDER_OR_OPEN.match(url_or_id)
-    return m.group(1) if m else url_or_id
+    """The Drive file id in a share link, or the input unchanged if it's already a bare id.
+
+    Read as a link, part by part, and never as one string: what follows a `#` can't choose the file.
+    """
+    try:
+        link = urlsplit(url_or_id if "://" in url_or_id else f"https://{url_or_id}")
+    except ValueError:
+        return url_or_id
+    found = re.search(f"/d/{_ID}", link.path)
+    # Only on Google's own addresses: plenty of other sites have an `id=` or a `/folders/` in their links.
+    if not found and link.hostname in _GOOGLE_HOSTS:
+        found = (re.search(f"/folders/{_ID}", link.path)
+                 or re.fullmatch(_ID, parse_qs(link.query).get("id", [""])[0]))
+    return found.group(1) if found else url_or_id
 
 
 class Workspace:

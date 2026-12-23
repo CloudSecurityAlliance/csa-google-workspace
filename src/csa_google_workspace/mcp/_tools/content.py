@@ -423,9 +423,9 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
                 break
             except FileExistsError:
                 n += 1
+        ours = os.fstat(f.fileno())
         try:
             with f:
-                ours = os.fstat(f.fileno())
                 f.write(data)
         except OSError as e:
             # A cut-off file would look finished. Only ours, though: the name may be somebody else's by now.
