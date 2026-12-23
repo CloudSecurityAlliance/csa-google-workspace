@@ -1,5 +1,8 @@
 # Two comment APIs: Drive (GA, what we use) and the native editor APIs (Developer Preview)
 
+> **Out of date in part, 2026-12-23.** The calls are generally available, and §2.5 is answered: native and Drive comments are the same objects.
+> See [`2026-12-23-full-update.md`](2026-12-23-full-update.md).
+
 > **Update, 2026-12-22:** the native APIs described here became generally available on 2026-09-30, so
 > every statement below about preview enrolment is history. The schemas are pinned in
 > [`specs/`](../specs/). The requests recorded in §2 were refused, as expected without enrolment;

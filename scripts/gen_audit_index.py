@@ -84,7 +84,7 @@ GROUPS: list[tuple[str, list[str]]] = [
      ["pyproject.toml", ".gitignore", ".gitleaks.toml"]),
     ("`scripts/`", ["scripts/*.py", "scripts/*.sh"]),
     ("`experiments/`", ["experiments/*/*.py", "experiments/*/*.md"]),
-    ("`research/`", ["research/*.md"]),
+    ("`research/`", ["research/*.md", "research/*/*.py"]),
 ]
 
 

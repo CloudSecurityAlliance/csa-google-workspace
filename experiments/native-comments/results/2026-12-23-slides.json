@@ -1,0 +1,161 @@
+{
+ "cleanup": {
+  "fact": {
+   "made": 3,
+   "not_trashed": 0
+  }
+ },
+ "slides.addCommentReply": {
+  "ok": true
+ },
+ "slides.after_REOPEN": {
+  "fact": {
+   "drive_resolved": false,
+   "native": "OPEN"
+  }
+ },
+ "slides.after_RESOLVE": {
+  "fact": {
+   "drive_resolved": true,
+   "native": "RESOLVED"
+  }
+ },
+ "slides.copy_False_carried": {
+  "fact": {
+   "anchored": [],
+   "count": 0,
+   "open": false,
+   "resolved": false,
+   "same_ids": false
+  }
+ },
+ "slides.copy_True_carried": {
+  "fact": {
+   "anchored": [
+    true
+   ],
+   "count": 3,
+   "open": true,
+   "resolved": false,
+   "same_ids": true
+  }
+ },
+ "slides.copy_copyComments_False": {
+  "ok": true
+ },
+ "slides.copy_copyComments_True": {
+  "ok": true
+ },
+ "slides.copy_lands_in_the_same_place": {
+  "fact": true
+ },
+ "slides.deleteCommentReply": {
+  "ok": true
+ },
+ "slides.drive_comment_has_native_anchor": {
+  "fact": false
+ },
+ "slides.drive_comment_visible_natively_with_same_id": {
+  "fact": true
+ },
+ "slides.drive_create": {
+  "ok": true
+ },
+ "slides.drive_reply_to_native_comment": {
+  "ok": true
+ },
+ "slides.drive_view_of_it": {
+  "fact": {
+   "has_anchor": true,
+   "quoted_text": "Alpha beta gamma"
+  }
+ },
+ "slides.insertComment": {
+  "ok": true,
+  "saw": [
+   "anchorId",
+   "commentId",
+   "headPost",
+   "plainTextQuote",
+   "status"
+  ]
+ },
+ "slides.insertComment_on_text": {
+  "ok": true,
+  "saw": "beta"
+ },
+ "slides.native_comment_visible_in_drive_with_same_id": {
+  "fact": true
+ },
+ "slides.native_delete_of_drive_comment": {
+  "ok": true
+ },
+ "slides.native_edit_of_drive_comment": {
+  "error": "An error occurred while saving comments",
+  "ok": false,
+  "status": 400
+ },
+ "slides.native_read_returns_it": {
+  "fact": true
+ },
+ "slides.native_reply_to_drive_comment_after_0s": {
+  "error": "An error occurred while saving comments",
+  "ok": false,
+  "status": 400
+ },
+ "slides.native_reply_to_drive_comment_after_8s": {
+  "error": "An error occurred while saving comments",
+  "ok": false,
+  "status": 400
+ },
+ "slides.native_resolve_of_drive_comment": {
+  "error": "An error occurred while saving comments",
+  "ok": false,
+  "status": 400
+ },
+ "slides.native_view_of_it": {
+  "fact": {
+   "author_fields": [
+    "displayName",
+    "me",
+    "user"
+   ],
+   "has_anchorId": true,
+   "plainTextQuote": "Alpha beta gamma",
+   "post_fields": [
+    "author",
+    "commentAction",
+    "content",
+    "contentHtml",
+    "createTime",
+    "postId",
+    "updateTime"
+   ],
+   "status": "OPEN"
+  }
+ },
+ "slides.read_with_comments": {
+  "ok": true,
+  "saw": [
+   "commentsViewMode",
+   "layouts",
+   "locale",
+   "masters",
+   "notesMaster",
+   "pageSize",
+   "presentationId",
+   "revisionId",
+   "slides",
+   "title"
+  ]
+ },
+ "slides.reply_REOPEN": {
+  "ok": true
+ },
+ "slides.reply_RESOLVE": {
+  "ok": true
+ },
+ "slides.updateCommentPost_head": {
+  "ok": true
+ }
+}

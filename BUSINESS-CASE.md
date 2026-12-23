@@ -3,17 +3,18 @@
 ## Executive summary
 
 CSA's documents live in Google Drive, and the work that matters happens in the **comments** — peer
-review, editorial passes, the disposition of a reviewer's objection. Google's own Drive MCP server
-does not offer the destructive tools and does not reach comments across Docs, Sheets and Slides
-uniformly; the third-party Drive servers surveyed in `research/server-landscape.md` reach files and
-content, not the review layer.
+review, editorial passes, the disposition of a reviewer's objection.
 
-So the capability gap is narrow and deep rather than wide: **the part people actually need is the
-part nobody built**, and the people who have tried arrive having already failed to build it
-themselves.
+**The case narrowed in late 2026.** Comments across Docs, Sheets and Slides used to be the gap in Google's
+own tools. Its MCP servers became generally available on 2026-11-24 and now cover them, along with nearly
+every editing operation; other servers have closed gaps too. What remains only here is the **review workflow**: export a file's
+comments as a register, decide, apply the decisions back; and limiting the AI to **named files**.
+Google's servers are the better choice for general editing. The two can be used together, **but the limit to
+named files binds only this server**: an AI that also has Google's can reach every file its user can. Evidence:
+[`research/2026-12-23-full-update.md`](research/2026-12-23-full-update.md).
 
 The second half is that this server is pointed at a real person's Drive. Two dated security audits,
-a threat model, and a capability layer that ships destructive tools *present and off* are what make
+a threat model, and a capability layer an operator can narrow (everything is on until they do) are what make
 that defensible — and none of it comes with an API client.
 
 **Benefit categories:** Synergy (primary) · Brand (secondary) · Research / Exploration (secondary)
@@ -37,8 +38,8 @@ cannot be manufactured.
 
 | Alternative | Why not |
 |---|---|
-| **Google's own Drive MCP server** | Declines the destructive tools entirely — a defensible answer, and a different one from ours. Does not reach comments uniformly across the three file types, which is the capability CSA needs |
-| **Third-party Drive MCP servers** | Surveyed in `research/server-landscape.md`. Files and content, not the review layer. "Feature parity" with them was explicitly abandoned as a framing — the question is what a person needs done, not what a competitor's tool list contains |
+| **Google's own MCP servers** | Use them too, for general editing. They have no review register and no per-file limit, and an AI client that can't show their approval prompts gets a smaller toolset. Not yet tested signed in |
+| **Third-party Drive MCP servers** | Surveyed in `research/server-landscape.md`. Some now attach comments, edit them, and handle suggestions; none we read has a review register or this capability layer. "Feature parity" with them was explicitly abandoned as a framing — the question is what a person needs done, not what a competitor's tool list contains |
 | **The Google API client libraries** | The right foundation and not a product. This *is* a library first; the point is what sits on top — the capability gate, the comment model, and the probing that established what Drive actually does |
 | **Doing it by hand** | The current state for most of it, and the reason peer-review registers take a day |
 
@@ -52,8 +53,8 @@ What that bought, specifically:
 
 - **Prompt injection treated as a first-class surface.** Document content is attacker-controlled and
   is rendered to the model as the document's own words — a finding, not a hypothetical.
-- **Destructive tools present and off.** Having a tool and being permitted to call it are separable,
-  which is a different answer from Google's and a better fit for an operator who wants to choose.
+- **Destructive tools an operator can turn off.** Having a tool and being permitted to call it are separable
+  (all are on until someone narrows them), which is a different answer from Google's and a better fit for an operator who wants to choose.
 - **Read-only proven by refusal upstream**, not by our own gate — Google declines the call.
 - **Guards that can fail**, after three from a prior remediation were found asserting nothing.
 
