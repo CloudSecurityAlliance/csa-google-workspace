@@ -784,16 +784,16 @@ Counting rather than claiming, because the table below is long enough to be misc
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
 | Tools they do not have | — | — | **47** |
 
-**Every tool either of them shipped then is here**, under the same name and the same argument shapes.
+**Every tool either of them shipped then is here**, under the same name.
 The ones they did not have include comment tools, five content-write tools,
-`list_slides` and `list_suggestions`, four in which the server accounts for itself
+`list_slides` and `list_suggestions`, those in which the server accounts for itself
 (`describe_configuration`, `read_server_resource`, `authenticate`, `auth_status`, `whoami`,
 `report_a_problem`), and
 `demonstration_plan`.
 
 **Counting tools is the wrong way to compare these three**, though, and that row is here mainly
-to retire the question. These counts are from **2026-08**; Google's servers have grown since, and the
-next section says how. What an operator should look at is what can change, share or destroy a file:
+to retire the question. The Google and Claude counts are from **2026-08**, ours is current; Google's servers
+have grown since, and the next section says how. What an operator should look at is what can change, share or destroy a file:
 `update_file`, `share_file`, `trash_file`. They exist here and are **on by default**; each needs its
 capability and the file listed for modify, and either can be switched off
 ([#82](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/82)). *Having* a
@@ -803,9 +803,9 @@ difference a tool count cannot show.
 **Discovery landed 2026-08-25**, which was the gap that actually cost users something: a session
 no longer has to begin with a pasted URL.
 
-**What is genuinely further here** is depth on one axis rather than breadth. Neither of the
-others can create, reply to, resolve or reopen a comment — Claude's connector can *inline*
-comments into text it reads, which is a read, not a write. Ours are structured objects with
+**What is genuinely further here** is depth on one axis rather than breadth. Google's Drive
+server can now create, reply to, resolve and reopen comments too; Claude's connector, as of August, could
+only *inline* them into text it reads. Ours are structured objects with
 ids, authors, resolved state, replies, and the Sheets cell a comment is about. And of these
 three, this is the only one that can **edit an existing document's content** — through the MCP
 server as well as the library, since v0.13.0.
@@ -902,12 +902,12 @@ the date above, assume it has moved.
 ### Tool-by-tool comparison
 
 Where all three do the same thing they should use the same tool name and argument shapes, so
-prompts and habits transfer. Verified against live schemas: Google's and Claude's shared tools
-are identical in name *and* parameters; Claude's descriptions add model-facing guidance.
+prompts and habits transfer. Verified against live schemas in August 2026: Google's and Claude's shared tools
+were identical in name *and* parameters; Claude's descriptions add model-facing guidance.
 
-Every shared tool now uses the shared name and the shared parameters, so a prompt written
-against Google's server or the claude.ai connector works here unchanged — with `fileId` also
-accepting a share URL, which neither of theirs does.
+Every shared tool uses the shared name, and mostly the shared parameters, so a prompt written against
+either usually works here. Exact calls can differ: `create_file` takes `name` and `kind` here, where
+Google's takes `title`. `fileId` also accepts a share URL, which neither of theirs does.
 
 | Tool | What it does | Google | Claude | Ours |
 |---|---|---|---|---|
@@ -942,7 +942,7 @@ accepting a share URL, which neither of theirs does.
 | `export_comments` | Every comment as **flat rows for a spreadsheet or another tool** — with the passage or the cell's contents | ✗ | ✗ | ✅ |
 | `export_file_inventory` | A **dated snapshot of one person's document footprint** for a work handoff — every file they edited or commented on, with empty columns for your own summary and tags | ✗ | ✗ | ✅ |
 | `apply_comment_actions` | Fill the register in and **apply it back** — bulk replies and resolves, safe to re-run | ✗ | ✗ | ✅ |
-| `read_file_content(includeComments)` | Fold threads into the text where they were left | ✗ | ✅ | ✅ |
+| `read_file_content(includeComments)` | Fold threads into the text where they were left | ✅ ⁹ | ✅ | ✅ |
 | `replace_text` · `append_text` · `update_cells` · `append_rows` · `insert_slide_text` | **Edit an existing** Doc, Sheet or deck | ✗ | ✗ | ✅ |
 | `list_suggestions` · `read_file_content(suggestions=)` | Read suggestions, and preview a Doc as if they were accepted/rejected | ✗ | ✗ | ✅ ⁸ |
 | `describe_configuration` + resources | The server explaining its own limits | ✗ | ✗ | ✅ |
@@ -984,7 +984,7 @@ profile table above it in this same file.)*
 renders what the document would say. **Neither accepts nor rejects.** Google's Docs API has
 offered both since 2026-09-30; this server does not use them yet
 ([#364](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/364)).
-⁹ Added after the August comparison, from Google's documentation as of 2026-12-22. Not tested by us.
+⁹ Added after the August comparison, from our 2026-09-16 capture or Google's documentation as of 2026-12-22. Not tested by us.
 
 ### The same table, by underlying API
 

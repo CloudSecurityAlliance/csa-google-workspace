@@ -228,8 +228,9 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         ON A MULTI-TAB SPREADSHEET, use `tab` when it is filled in: it is known, not guessed.
         When `cell` is filled in and `tab` is empty, the cell was matched but its tab could not
         be read; `cell_text_by_tab` then shows what that cell holds on EVERY tab, and the content
-        usually makes it obvious which was meant. When `cell` is empty too, the comment could not
-        be matched to a cell. Read `caveats` and pass that on; do not present a guess as the answer.
+        usually makes it obvious which was meant; a blank there means empty OR unreadable. A reply
+        never has a location: look at the row its `reply_to` names. A top-level comment with no
+        `cell` could not be matched to one. Read `caveats` and pass that on; do not present a guess as the answer.
 
         `row_header` and `column_header` are what makes a cell comment interpretable - "B11,
         which reads 388000, in the row labelled Southwest, column Q3 actual". They are read from

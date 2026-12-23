@@ -165,6 +165,7 @@ class TestTheDescriptionsCarryTheOneFactModelsGetWrong:
     def test_list_suggestions_says_so(self, server):
         text = self._tool(server, "list_suggestions").description.lower()
         assert "cannot" in text or "no way" in text or "not possible" in text
+        assert "has to be done in the document" not in " ".join(text.split()), "it can be; it need not be"
         assert "accept" in text
 
     @pytest.mark.parametrize("name", ["list_suggestions", "read_file_content"])
@@ -190,5 +191,8 @@ class TestTheExportSaysWhenTheTabIsKnown:
     def test_it_points_at_the_tab_column(self, server):
         """The rows have carried `tab` where the match is certain since #290."""
         text = next(t for t in asyncio.run(server.list_tools()) if t.name == "export_comments").description
+        text = " ".join(text.split())
         assert "there is no tab column" not in text
-        assert "`tab`" in text and "cell_text_by_tab" in text
+        assert "use `tab` when it is filled in" in text
+        assert "When `cell` is filled in and `tab` is empty" in text and "`cell_text_by_tab`" in text
+        assert "`reply_to`" in text.split("ON A MULTI-TAB SPREADSHEET")[1], "a reply's own location is always blank"

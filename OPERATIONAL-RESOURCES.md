@@ -25,7 +25,8 @@ most in the CSA MCP fleet.
 - **Serves** — the failure mode this project has actually suffered: two stale README claims found on
   2026-08-27, one describing a capability that had shipped **fifteen releases earlier**.
 - **Known limit** — it checks our docs against *our* code. It cannot catch a claim about **Google's**
-  API going stale, which is the other half and is unwatched.
+  API going stale, which is the other half: `api-review.yml` watches four of Google's API documents,
+  and nothing watches Drive Labels.
 - **Next review** 2026-12-16
 
 ## Dependency relock — `relock.yml` · auto-merge — `dependabot-auto-merge.yml`

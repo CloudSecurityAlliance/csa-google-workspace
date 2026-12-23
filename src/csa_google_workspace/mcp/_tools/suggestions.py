@@ -34,9 +34,9 @@ def register_suggestion_tools(app: MCPServer, get_workspace: WorkspaceProviderT)
         because that is what it is; do not collapse them when reporting.
 
         YOU CANNOT ACCEPT OR REJECT THEM. This server has no tool for either yet, and no argument
-        makes this one do it. If the
-        user asks you to accept a suggestion, say plainly that it has to be done in the
-        document and offer them the link. Never report a suggestion as accepted.
+        makes this one do it. If the user asks you to accept a suggestion, say plainly that this
+        server cannot, that they can do it in the document, and offer them the link.
+        Never report a suggestion as accepted.
 
         To see what the document WOULD say, use `read_file_content` with
         `suggestions="accepted"` or `"rejected"` — Google renders the preview itself, which is

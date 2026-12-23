@@ -291,8 +291,9 @@ the eight are.
 Google's 8 are the claude.ai connector's 11 minus `update_file`, `share_file` and
 `trash_file`. Google's server has gained sharing and comment tools since; this list has not changed.
 
-Three tools survive every flavour, because they are not Drive operations: `authenticate` (without
-it an install with no token cannot get one), `describe_configuration` (where the server says what
+Five tools survive every flavour, because they are not Drive operations: `authenticate` (without
+it an install with no token cannot get one), `auth_status` and `whoami` (whether you are signed in, and
+as whom), `describe_configuration` (where the server says what
 it is hiding) and `read_server_resource` (the route to this document). A restriction should not be
 undiagnosable.
 

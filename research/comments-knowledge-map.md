@@ -47,7 +47,7 @@ This is the frame the reference needs, because most confusion is people conflati
 | **Docs / Sheets / Slides native comments** | GA since 2026-09-30 | yes | the editors' own comment model; not used here yet (#364) |
 
 **The single most common misconception, and worth the reference opening with it:** an ordinary Docs
-API read does not return comments. Until 2026-09-30 it could not return them at all. MEASURED 2026-09-03 —
+API read does not return comments. MEASURED 2026-09-03, with our own credentials —
 `documents.get(includeTabsContent=True)` on a document with a real anchored comment contains no
 `kix.`, no anchor field, no comment field, and no `namedRanges`. Six candidate read parameters
 (`commentsViewMode`, `includeCommentsMode`, `commentMode`, `includeComments`, `commentsMode`) are
@@ -198,7 +198,7 @@ Worth stating plainly so nobody plans around it:
 
 | blocked on | what it would unlock |
 |---|---|
-| **Developer Preview enrolment** | every behavioural question about native comments, and the identity/dedup question |
+| ~~**Developer Preview enrolment**~~ **— no longer a blocker since 2026-09-30** (#364) | every behavioural question about native comments, and the identity/dedup question |
 | ~~**A human in a browser**~~ **— no longer a blocker** | the unplaced editor states. *(This row said they were "not scriptable". Measured 2026-09-03 and again 2026-09-05: they are — ten placements across Docs and Slides, recipe in `experiments/zoo/AUTOMATING-THE-EDITOR.md`. The real cost is not a human, it is that **four of ten landed on the wrong element and looked fine**, so every placement needs its anchor read back.)* |
 | **A second Google account** | notification behaviour, and cross-user attribution |
 | **A Workspace admin** | audit-log attribution (Drive Activity API needs `drive.activity.readonly`; admin reports are a separate surface) |
