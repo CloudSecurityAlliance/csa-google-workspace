@@ -27,6 +27,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 REQS = ROOT / "requirements"
@@ -223,9 +224,14 @@ class TestTheLockfilesAreReproducible:
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         floor = tuple(map(int, re.search(
             r'requires-python\s*=\s*">=([0-9.]+)"', pyproject).group(1).split(".")))
+        def only_below_floor(op: str, version: str) -> bool:
+            v = tuple(map(int, version.split(".")))
+            v, low = v + (0,) * (3 - len(v)), floor + (0,) * (3 - len(floor))
+            return v <= low if op == "<" else v < low
+
         for name in ("dev.txt", "build.txt"):
-            stale = [v for v in re.findall(r"python_full_version <=? '([0-9.]+)'", lock(name))
-                     if tuple(map(int, v.split(".")))[:2] <= floor]
+            stale = [v for op, v in re.findall(r"python_full_version (<=?) '([0-9.]+)'", lock(name))
+                     if only_below_floor(op, v)]
             assert not stale, f"{name} has entries for Python below {floor}: {sorted(set(stale))}"
 
 
@@ -303,10 +309,8 @@ class TestDependabotDoesNotTouchTheLockfiles:
         """Listing only `/` did not keep it out of the locks (#456, #469, #478, #542), so there is
         no pip entry at all (#471). Vulnerable versions are still reported by Dependabot alerts,
         which come from the dependency graph and not from this file."""
-        lines = self.DEPENDABOT.read_text(encoding="utf-8").splitlines()
-        live = "\n".join(ln for ln in lines if not ln.strip().startswith("#"))
-        assert "package-ecosystem: github-actions" in live
-        assert not re.search(r"package-ecosystem:\s*[\"']?(pip|uv)\b", live)
+        updates = yaml.safe_load(self.DEPENDABOT.read_text(encoding="utf-8"))["updates"]
+        assert {u["package-ecosystem"] for u in updates} == {"github-actions"}
 
     def test_the_replacement_exists_and_is_scheduled(self):
         text = self.RELOCK.read_text(encoding="utf-8")
