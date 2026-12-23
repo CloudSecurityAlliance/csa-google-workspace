@@ -271,7 +271,7 @@ data, because by the time either runs the content is already in the model's cont
 | Variable | Governs | Unset |
 |---|---|---|
 | `CSA_GW_LOCAL_READ` | `apply_comment_actions` reading a register from this machine | on |
-| `CSA_GW_LOCAL_WRITE` | `export_comments` writing a `.csv`/`.xlsx`, and write-back of markers | on |
+| `CSA_GW_LOCAL_WRITE` | saving downloads and `export_comments` files, and write-back of markers | on |
 
 ### Flavour — which tool surface this server publishes
 

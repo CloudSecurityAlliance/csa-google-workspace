@@ -105,9 +105,11 @@ class FileMetadataOut(TypedDict):
 
 
 class DownloadOut(TypedDict):
-    content_base64: str
+    content_base64: str | None      # null when it was saved to a file instead
     mime_type: str
     size_bytes: int
+    written_path: str | None        # where it was saved, for destination="file"
+    detail: str | None
 
 
 class ActorOut(TypedDict):

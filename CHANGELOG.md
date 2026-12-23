@@ -26,6 +26,9 @@
   open while there is something to review.
 
 ### Fixed
+- **Large downloads no longer go through the conversation** (#543). `download_file_content` returns at most 1 MiB in a
+  result, down from 10. `destination="file"` saves anything up to 100 MiB on your machine, in the export folder or at
+  `path`, and never overwrites. `CSA_GW_LOCAL_WRITE=0` switches saving off.
 - **`get_file_permissions` works on folders and uploaded files,** and says in `sources` whether access was given on the
   file or inherited, and from where (#528).
 - **Sign-in problems now say what is wrong.** `whoami` gave no reason when it failed (#516). `authenticate` went on

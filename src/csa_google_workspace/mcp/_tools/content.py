@@ -15,11 +15,13 @@ the thing they adapt, and the library's own API stays Pythonic.
 from __future__ import annotations
 
 import base64
+import time
+from pathlib import PurePath
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ... import _formats
+from ... import _export, _formats
 from ... import exceptions as exc
 from .. import _inline
 from .._schemas import (
@@ -40,7 +42,21 @@ from .._schemas import (
 )
 from ._base import READ, WorkspaceProviderT, _errors, _require
 
-MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024
+# The most one RESULT may carry. It was 10 MiB, about 13 MB of text in one message, and the connection
+# dropped after large exports (#543). Anything bigger is saved to a file instead.
+MAX_DOWNLOAD_BYTES = 1024 * 1024
+# The most that is saved: the whole file is held in memory on the way.
+MAX_SAVED_BYTES = 100 * 1024 * 1024
+# What a saved file is called, by what it is. The extension its owner chose is not used: a file from
+# somebody else must not land here as something that runs.
+_SUFFIXES = {
+    "text/markdown": ".md", "text/x-markdown": ".md", "text/plain": ".txt", "text/html": ".html",
+    "application/pdf": ".pdf", "application/rtf": ".rtf", "application/epub+zip": ".epub",
+    "application/zip": ".zip", _formats.DOCX: ".docx", _formats.XLSX: ".xlsx", _formats.PPTX: ".pptx",
+    "application/vnd.oasis.opendocument.text": ".odt", "application/vnd.oasis.opendocument.spreadsheet": ".ods",
+    "application/x-vnd.oasis.opendocument.spreadsheet": ".ods",
+    "application/vnd.oasis.opendocument.presentation": ".odp", "text/csv": ".csv",
+    "text/tab-separated-values": ".tsv", "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif"}
 
 
 def _mib(n: int) -> int:
@@ -93,7 +109,8 @@ DEFAULT_EXPORT = {"document": _formats.MARKDOWN, "spreadsheet": "text/csv",
                   "presentation": _formats.PLAIN}
 
 
-def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> None:
+def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
+                           export_dir: str | None = None, local_write: bool = True) -> None:
     @app.tool(annotations=READ)
     @_errors
     def get_file_metadata(fileId: str, excludeContentSnippets: bool = False) -> FileMetadataOut:
@@ -301,8 +318,14 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) ->
 
     @app.tool(annotations=READ)
     @_errors
-    def download_file_content(fileId: str, exportMimeType: str | None = None) -> DownloadOut:
-        """Download a file's bytes, base64 encoded, converted to the format you ask for.
+    def download_file_content(fileId: str, exportMimeType: str | None = None,
+                              destination: str = "inline", path: str | None = None) -> DownloadOut:
+        """Download a file's bytes, converted to the format you ask for: base64 in the result, or saved
+        on this machine.
+
+        USE `destination="file"` for a DOCX, a PDF or anything long. A result holds at most 1 MiB; a
+        saved file, 100 MiB. It goes to the configured export folder, or to `path`, and never
+        overwrites: `written_path` says where it is. `destination="inline"` returns the bytes.
 
         `exportMimeType` takes a mime type or a short alias: "markdown", "pdf", "docx",
         "odt", "html", "epub", "csv", "tsv", "xlsx", "pptx", "odp". Formats differ by file
@@ -317,8 +340,24 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) ->
         they were uploaded. `exportMimeType` is Drive's conversion of a GOOGLE-NATIVE file, so
         it is refused for those: asking a .docx for markdown would otherwise hand back the
         .docx and look like it had converted."""
+        if destination not in ("inline", "file"):
+            raise ValueError(f'destination must be "inline" or "file", not {destination!r}')
+        saving = destination == "file"
+        if path and not saving:
+            raise ValueError('path is only used with destination="file"')
+        if saving and not local_write:
+            raise ValueError(
+                "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
+                "DATA-HANDLING setting, not a permission. Files up to 1 MiB can be returned inline.")
+        limit = MAX_SAVED_BYTES if saving else MAX_DOWNLOAD_BYTES
         workspace = get_workspace()
         ref = workspace.files.get(fileId)
+
+        def too_big(size: int) -> str:
+            return (f"{ref.name!r} is {_mib(size)} MiB, over the {_mib(limit)} MiB limit for "
+                    + ("a saved file." if saving else 'one response. Use destination="file" to save it on '
+                       "this machine, or read_file_content for the text."))
+
         if not ref.openable:
             if exportMimeType:
                 raise ValueError(
@@ -330,28 +369,28 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT) ->
             # server is a long-lived stdio child, so an OOM here takes out the session, not
             # one call. Drive reports `size` for uploaded files, which is exactly the case
             # that needs it; native files have none and their export path is bounded already.
-            if ref.size_bytes is not None and ref.size_bytes > MAX_DOWNLOAD_BYTES:
-                raise ToolError(
-                    f"{ref.name!r} is {_mib(ref.size_bytes)} MiB, over the "
-                    f"{_mib(MAX_DOWNLOAD_BYTES)} MiB limit for one response. Not downloaded - "
-                    f"refused before reading it, so nothing was transferred.")
-            data = workspace.files.download(fileId)
-            # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
-            # metadata trusts the thing it is guarding against.
-            if len(data) > MAX_DOWNLOAD_BYTES:
-                raise ToolError(
-                    f"{ref.name!r} is {_mib(len(data))} MiB, over the "
-                    f"{_mib(MAX_DOWNLOAD_BYTES)} MiB limit for one response.")
-            return {"content_base64": base64.b64encode(data).decode("ascii"),
-                    "mime_type": ref.mime_type, "size_bytes": len(data)}
-        doc = workspace.open(fileId)
-        wanted = exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN)
-        mime = _formats.resolve(wanted, doc.type)      # raises, naming the legal formats
-        data = doc.export(mime)
-        if len(data) > MAX_DOWNLOAD_BYTES:
-            raise ToolError(
-                f"that export is {len(data) // (1024 * 1024)} MiB, over the "
-                f"{MAX_DOWNLOAD_BYTES // (1024 * 1024)} MiB limit for one response. Use "
-                f"read_file_content for the text, or export a narrower range.")
-        return {"content_base64": base64.b64encode(data).decode("ascii"),
-                "mime_type": mime, "size_bytes": len(data)}
+            if ref.size_bytes is not None and ref.size_bytes > limit:
+                raise ToolError(f"{too_big(ref.size_bytes)} Not downloaded - refused before reading it, "
+                                f"so nothing was transferred.")
+            mime, data = ref.mime_type, workspace.files.download(fileId)
+        else:
+            doc = workspace.open(fileId)
+            mime = _formats.resolve(exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN),
+                                    doc.type)      # raises, naming the legal formats
+            data = doc.export(mime)
+        # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
+        # metadata trusts the thing it is guarding against.
+        if len(data) > limit:
+            raise ToolError(too_big(len(data)))
+        out: DownloadOut = {"content_base64": None, "mime_type": mime, "size_bytes": len(data),
+                            "written_path": None, "detail": None}
+        if not saving:
+            out["content_base64"] = base64.b64encode(data).decode("ascii")
+            return out
+        suffix = _SUFFIXES.get(mime, ".bin")
+        target, note = _export.resolve_export_path(
+            path or _export._slug(PurePath(ref.name).stem if not ref.openable else ref.name) + suffix,
+            default_dir=export_dir, doc_name=ref.name, stamp=time.strftime("%Y%m%d-%H%M%S"), suffix=suffix)
+        target.write_bytes(data)
+        out["written_path"], out["detail"] = str(target), note.strip() or f"Written to {target}."
+        return out
