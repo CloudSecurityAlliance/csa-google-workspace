@@ -307,9 +307,10 @@ class TestDependabotDoesNotTouchTheLockfiles:
 
     def test_dependabot_scans_pip_but_opens_no_updates(self):
         """Both halves matter. Without the limit it opens pull requests that cannot be installed,
-        even listing only `/` (#456, #469, #478, #542). Without the entry, GitHub stopped
-        rebuilding its dependency list, so alerts went stale (#548)."""
+        even listing only `/` (#456, #469, #478, #542). After the entry was
+        removed, GitHub did not rebuild its dependency list and alerts went stale (#548)."""
         updates = yaml.safe_load(self.DEPENDABOT.read_text(encoding="utf-8"))["updates"]
+        assert {u["package-ecosystem"] for u in updates} == {"github-actions", "pip"}
         pip = [u for u in updates if u["package-ecosystem"] == "pip"]
         assert len(pip) == 1, "the pip entry is what keeps the dependency scan running"
         assert pip[0]["open-pull-requests-limit"] == 0
