@@ -88,4 +88,4 @@ class TestTheRequestMatchesTheWarning:
 
         ApiBackend(Services()).copy_file("F", name="v2")
         assert sent["fileId"] == "F" and sent["body"] == {"name": "v2"}
-        assert sent["copyComments"] is False
+        assert "copyComments" not in sent

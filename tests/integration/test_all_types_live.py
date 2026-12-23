@@ -423,12 +423,29 @@ def test_google_merges_suggestions_that_touch_live():
         d = ws.open(fid)
         d.insert_text("Keep this. Drop that. Swap one, swap two.\n", at=1)
         d.delete_range(12, 23, suggest=True)
+        shown = d.suggestions[0]
         d.replace_text("Swap", "Change", suggest=True)
-        assert len({s.suggestion_id for s in d.suggestions}) == 1
-        d.accept_suggestion(d.suggestions[0].suggestion_id)
+        now = d.suggestions[0]
+        assert {s.suggestion_id for s in d.suggestions} == {shown.suggestion_id}
+        with pytest.raises(exceptions.ConflictError):       # it grew after it was shown
+            d.accept_suggestion(shown.suggestion_id, fingerprint=shown.fingerprint)
+        d.insert_text("Typed above. ", at=1)                # which changes nothing about the suggestion
+        d.accept_suggestion(now.suggestion_id, fingerprint=now.fingerprint)
         assert "Change" not in d.as_text(suggestions="rejected")
         d.replace_text("w", "W", suggest=True)
         assert len({s.suggestion_id for s in d.suggestions}) == 1
+
+
+def test_a_decision_is_refused_if_the_document_moved_on_live():
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-SuggestRevision-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("Keep this. Drop that.\n", at=1)
+        d.delete_range(12, 21, suggest=True)
+        read = ws._backend.get_document_under_review(fid)
+        d.append_text("Somebody else.")
+        with pytest.raises(exceptions.ApiError, match="revision"):
+            ws._backend.accept_suggestion(fid, d.suggestions[0].suggestion_id, read["revisionId"])
 
 
 def test_a_formatting_suggestion_is_listed_not_hidden_live():

@@ -172,7 +172,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         doc = get_workspace().open(fileId)
         slides = _require(doc, "slides", "slide listing")
         return {"slides": [
-            {"index": i, "shape_ids": slide.shape_ids, "text": slide.as_text(),
+            {"index": i, "slide_id": slide.object_id, "shape_ids": slide.shape_ids, "text": slide.as_text(),
              "notes": slide.notes}
             for i, slide in enumerate(slides, start=1)]}
 

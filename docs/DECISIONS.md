@@ -26,6 +26,7 @@ able to see that we believed something wrong is more useful than a clean record.
 | 2026-12-23 | **Create attached comments through each editor's API; do everything else to comments through Drive.** The ids are the same, and the native reply, edit and resolve refuse an unattached comment | [`experiments/native-comments/RESULTS.md`](../experiments/native-comments/RESULTS.md) | "you cannot anchor a comment to a cell", true of Drive only |
 | 2026-12-23 | **A quote must occur exactly once, or nothing is posted.** A comment on the wrong passage is worse than an error | `tests/test_native_comments.py` | falling back to a comment on the whole file |
 | 2026-12-23 | **Accepting a suggestion costs `content.delete`; rejecting and suggesting cost `content.write`.** Accepting a suggested deletion removes text, and the id does not say which kind it is | the same experiment | "suggestions are read-only", 2026-07-20 |
+| 2026-12-23 | **Accept or reject only what was shown.** The tools need the suggestion's fingerprint, and Google is told the revision it was read at | Google merges edits that touch, and cuts its summary at about 100 characters | asking for the id alone |
 
 ## 2026-08-28 — the capability model mirrors Drive
 

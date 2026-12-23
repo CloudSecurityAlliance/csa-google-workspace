@@ -276,13 +276,11 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         Ask before including them if the copy is for somebody outside the review: whoever can open the
         copy can read them.
 
-        The copy is a **new file with a new id**, so it is not covered by the modify allowlist
-        even if the original was — writing to it will be refused unless an operator lists it.
+        The copy is a **new file with a new id**. Where the modify allowlist names files, the copy is not
+        on it, even if the original was, and writing to it will be refused.
         Defaults to Drive's own "Copy of …" name.
 
-        Requires `file.create`, and the SOURCE in the read allowlist. The copy gets a new id,
-        which the modify allowlist does not list either, so copying cannot produce a writable
-        duplicate of something unwritable."""
+        Requires `file.create`, and the SOURCE in the read allowlist."""
         return file_ref_out(get_workspace().files.copy(
             fileId, name=name, parent_id=parentId, include_comments=includeComments))
 

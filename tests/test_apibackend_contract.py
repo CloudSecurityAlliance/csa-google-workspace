@@ -790,7 +790,7 @@ def test_a_response_without_a_user_node_is_an_empty_dict_not_none():
 # that does not go through it produces none of them.
 
 READ_CALLS = {
-    "get_suggestion_threads":  lambda b: b.get_suggestion_threads("f"),
+    "get_document_under_review": lambda b: b.get_document_under_review("f"),
     "get_about_user":          lambda b: b.get_about_user(),
     "get_file_metadata":       lambda b: b.get_file_metadata("f"),
     "get_drive":               lambda b: b.get_drive("d"),

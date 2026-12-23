@@ -16,9 +16,9 @@ class Backend(Protocol):
     def get_about_user(self) -> JsonDict: ...
     def get_file_metadata(self, file_id: str) -> JsonDict: ...
     def list_permissions(self, file_id: str) -> list[JsonDict]: ...
-    def accept_suggestion(self, file_id: str, suggestion_id: str) -> None: ...
-    def reject_suggestion(self, file_id: str, suggestion_id: str) -> None: ...
-    def get_suggestion_threads(self, file_id: str) -> list[JsonDict]: ...
+    def accept_suggestion(self, file_id: str, suggestion_id: str, revision_id: str | None = None) -> None: ...
+    def reject_suggestion(self, file_id: str, suggestion_id: str, revision_id: str | None = None) -> None: ...
+    def get_document_under_review(self, file_id: str) -> JsonDict: ...
     def docs_suggest(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
     # Attached comments, one method per editor because each names a place its own way. All return
     # the comment in the shape `create_comment` returns it.
@@ -150,21 +150,24 @@ class FakeBackend:
         # matching what an ordinary (non-admin) user sees for a drive they are not a member of.
         return self._fixture(self._drives, drive_id, "shared drive")
 
-    def accept_suggestion(self, file_id, suggestion_id):
+    def accept_suggestion(self, file_id, suggestion_id, revision_id=None):
         self._decide(file_id, suggestion_id, "ACCEPTED")
         self._writes.append((file_id, "accept-suggestion", suggestion_id))
 
-    def reject_suggestion(self, file_id, suggestion_id):
+    def reject_suggestion(self, file_id, suggestion_id, revision_id=None):
         self._decide(file_id, suggestion_id, "REJECTED")
         self._writes.append((file_id, "reject-suggestion", suggestion_id))
 
     def _decide(self, file_id, suggestion_id, status):
         for thread in self._suggestion_threads.get(file_id, []):
-            if thread["suggestionId"] == suggestion_id:
+            if thread["suggestionId"] == suggestion_id and thread["status"] == "OPEN":
                 thread["status"] = status
+                return
+        raise exc.NotFoundError(f"suggestion '{suggestion_id}' not found")
 
-    def get_suggestion_threads(self, file_id):
-        return copy.deepcopy(self._suggestion_threads.get(file_id, []))
+    def get_document_under_review(self, file_id):
+        return {"revisionId": "rev-1", **self.get_document(file_id, "SUGGESTIONS_INLINE"),
+                "suggestions": copy.deepcopy(self._suggestion_threads.get(file_id, []))}
 
     def docs_suggest(self, file_id, requests):
         self._writes.append((file_id, "docs-suggest", requests))
@@ -688,23 +691,31 @@ class ApiBackend:
         return _errors.call(self._services.docs.documents().batchUpdate(
             documentId=file_id, body=body).execute, idempotent=False)
 
-    def accept_suggestion(self, file_id, suggestion_id):
-        self._docs_request(file_id, [{"acceptSuggestion": {"suggestionId": suggestion_id}}])
+    def accept_suggestion(self, file_id, suggestion_id, revision_id=None):
+        self._docs_request(file_id, [{"acceptSuggestion": {"suggestionId": suggestion_id}}],
+                           **self._if_unchanged(revision_id))
 
-    def reject_suggestion(self, file_id, suggestion_id):
-        self._docs_request(file_id, [{"rejectSuggestion": {"suggestionId": suggestion_id}}])
+    def reject_suggestion(self, file_id, suggestion_id, revision_id=None):
+        self._docs_request(file_id, [{"rejectSuggestion": {"suggestionId": suggestion_id}}],
+                           **self._if_unchanged(revision_id))
+
+    @staticmethod
+    def _if_unchanged(revision_id):
+        """Google refuses the write if the document has changed since that revision. It gives a revision only
+        to people who can edit."""
+        return {"requiredRevisionId": revision_id} if revision_id else {}
 
     def docs_suggest(self, file_id, requests):
         """The requests, written as suggestions. The mode is fixed here so no caller can forget it: without
         it, the same call edits the document."""
         return self._docs_request(file_id, requests, writeMode="SUGGEST")
 
-    def get_suggestion_threads(self, file_id):
-        # Google answers 400 unless all three are sent (measured 2026-12-23).
-        doc = _errors.call(self._services.docs.documents().get(
+    def get_document_under_review(self, file_id):
+        """The document, its suggestions and its revision in ONE read, so they describe the same moment."""
+        # Google answers 400 unless all three settings are sent (measured 2026-12-23).
+        return _errors.call(self._services.docs.documents().get(
             documentId=file_id, includeTabsContent=True, commentsViewMode="COMMENTS_VIEW_MODE_INCLUDED",
-            suggestionsViewMode="SUGGESTIONS_INLINE", fields="suggestions").execute)
-        return doc.get("suggestions", [])
+            suggestionsViewMode="SUGGESTIONS_INLINE").execute)
 
     @staticmethod
     def _inserted(response):
@@ -712,10 +723,9 @@ class ApiBackend:
 
     def docs_insert_comment(self, file_id, content, *, start, end, tab_id=None, revision_id=None):
         place = {"startIndex": start, "endIndex": end, **({"tabId": tab_id} if tab_id else {})}
-        # Refused if the document changed since the text was found, rather than landing somewhere else.
-        control = {"requiredRevisionId": revision_id} if revision_id else {}
         return self._inserted(self._docs_request(
-            file_id, [{"insertComment": {"content": content, "range": place}}], **control))
+            file_id, [{"insertComment": {"content": content, "range": place}}],
+            **self._if_unchanged(revision_id)))
 
     def sheets_insert_comment(self, file_id, content, *, sheet_id, row, column):
         place = {"sheetId": sheet_id, "rowIndex": row, "columnIndex": column}
@@ -951,7 +961,7 @@ class ApiBackend:
         return _errors.call(
             self._services.drive.files().copy(
                 fileId=file_id, body=body, fields=self._NEW_FILE_FIELDS,
-                copyComments=include_comments, supportsAllDrives=True).execute,
+                supportsAllDrives=True, **({"copyComments": True} if include_comments else {})).execute,
             idempotent=False)
 
     def update_file_metadata(self, file_id, *, name=None, add_parent=None,

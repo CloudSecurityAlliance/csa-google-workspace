@@ -195,10 +195,12 @@ def per_type(kind: str) -> list[Step]:
                  "List the suggestions",
                  "Each has an id, its text and who made it.",
                  captures=lambda s, out: s.update(
-                     suggestion_id=next((x["suggestion_id"] for x in out["suggestions"]), None)),
+                     {k: next((x[k] for x in out["suggestions"]), None)
+                      for k in ("suggestion_id", "fingerprint")}),
                  group=kind),
             Step("accept_suggestion", lambda s: {"fileId": s["document_id"],
-                                                 "suggestionId": s.get("suggestion_id")},
+                                                 "suggestionId": s.get("suggestion_id"),
+                                                 "fingerprint": s.get("fingerprint")},
                  "Accept it",
                  "One at a time, by id. It needs `content.delete`, because accepting somebody's "
                  "suggested deletion removes the text.", group=kind),
@@ -208,10 +210,12 @@ def per_type(kind: str) -> list[Step]:
             Step("list_suggestions", lambda s: {"fileId": s["document_id"]},
                  "Find its id", "The accepted one is gone from the list.",
                  captures=lambda s, out: s.update(
-                     suggestion_id=next((x["suggestion_id"] for x in out["suggestions"]), None)),
+                     {k: next((x[k] for x in out["suggestions"]), None)
+                      for k in ("suggestion_id", "fingerprint")}),
                  group=kind),
             Step("reject_suggestion", lambda s: {"fileId": s["document_id"],
-                                                 "suggestionId": s.get("suggestion_id")},
+                                                 "suggestionId": s.get("suggestion_id"),
+                                                 "fingerprint": s.get("fingerprint")},
                  "Reject that one", "The document's text stays as it was.", group=kind),
         ]
     elif kind == "spreadsheet":

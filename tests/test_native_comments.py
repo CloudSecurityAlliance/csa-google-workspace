@@ -10,6 +10,7 @@ import pytest
 
 from csa_google_workspace import Workspace, _anchoring
 from csa_google_workspace import exceptions as exc
+from csa_google_workspace import suggestions as _suggestions
 from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
@@ -178,7 +179,7 @@ def test_a_suggestion_says_who_made_it_and_formatting_changes_are_not_hidden():
 
 
 def test_accept_and_reject_reach_the_backend():
-    b = fake()
+    b = suggesting()
     doc = Workspace(b).open("d")
     doc.accept_suggestion("s1")
     doc.reject_suggestion("s2")
@@ -252,9 +253,9 @@ def test_accept_and_reject_name_one_suggestion():
         [{"acceptSuggestion": {"suggestionId": "s1"}}], [{"rejectSuggestion": {"suggestionId": "s2"}}]]
 
 
-def test_suggestion_threads_need_everything_google_insists_on():
-    services = Services({"suggestions": [{"suggestionId": "s1"}]})
-    assert ApiBackend(services).get_suggestion_threads("f") == [{"suggestionId": "s1"}]
+def test_reading_suggestions_sends_everything_google_insists_on():
+    services = Services({"tabs": [], "suggestions": [{"suggestionId": "s1"}], "revisionId": "r"})
+    assert ApiBackend(services).get_document_under_review("f")["revisionId"] == "r"
     sent = services.docs.sent[-1][1]
     assert sent["commentsViewMode"] == "COMMENTS_VIEW_MODE_INCLUDED"
     assert sent["suggestionsViewMode"] == "SUGGESTIONS_INLINE"
@@ -265,7 +266,8 @@ def test_suggestion_threads_need_everything_google_insists_on():
 def test_copying_asks_for_comments_only_when_told_to(include):
     services = Services({"id": "n"})
     ApiBackend(services).copy_file("f", include_comments=include)
-    assert services.drive.sent[-1][1]["copyComments"] is include
+    # Absent, not False: a Google client too old to know the setting refuses even False.
+    assert ("copyComments" in services.drive.sent[-1][1]) is include
 
 
 # --- the tools -------------------------------------------------------------------------------
@@ -319,11 +321,135 @@ def test_suggesting_in_a_deck_is_refused_not_applied():
     assert b._writes == []
 
 
-def test_accept_and_reject_tools():
+THREADS = [{"suggestionId": i, "status": "OPEN", "summaryText": f"Delete: {i}"} for i in ("s1", "s2")]
+
+
+def suggesting():
     b = fake()
-    assert "accepted" in call(b, "accept_suggestion", fileId="d", suggestionId="s1")["detail"]
-    assert "rejected" in call(b, "reject_suggestion", fileId="d", suggestionId="s2")["detail"]
-    assert "Google Docs" in refused(b, "accept_suggestion", fileId="s", suggestionId="s1")
+    b._suggestion_threads["d"] = [dict(t) for t in THREADS]
+    return b
+
+
+def listed(b):
+    return {s["suggestion_id"]: s["fingerprint"] for s in call(b, "list_suggestions", fileId="d")["suggestions"]}
+
+
+def test_accept_and_reject_tools():
+    b = suggesting()
+    seen = listed(b)
+    assert "accepted" in call(b, "accept_suggestion", fileId="d", suggestionId="s1", fingerprint=seen["s1"])["detail"]
+    assert "rejected" in call(b, "reject_suggestion", fileId="d", suggestionId="s2", fingerprint=seen["s2"])["detail"]
+    assert [t["status"] for t in b._suggestion_threads["d"]] == ["ACCEPTED", "REJECTED"]
+    assert "Google Docs" in refused(b, "accept_suggestion", fileId="s", suggestionId="s1", fingerprint="x")
+
+
+@pytest.mark.parametrize("tool", ["accept_suggestion", "reject_suggestion"])
+def test_a_suggestion_that_grew_since_it_was_shown_is_not_decided(tool):
+    """Google merges edits that touch, so an approved suggestion can come to cover more text."""
+    b = suggesting()
+    seen = listed(b)["s1"]
+    b._suggestion_threads["d"][0]["summaryText"] = "Delete: s1 and the paragraph after it"
+    message = refused(b, tool, fileId="d", suggestionId="s1", fingerprint=seen)
+    assert "nothing was done" in message and "list_suggestions" in message
+    assert b._suggestion_threads["d"][0]["status"] == "OPEN"
+
+
+@pytest.mark.parametrize("tool", ["accept_suggestion", "reject_suggestion"])
+def test_a_suggestion_that_is_not_there_is_not_found(tool):
+    assert "not found" in refused(suggesting(), tool, fileId="d", suggestionId="gone", fingerprint="x")
+    with pytest.raises(exc.NotFoundError):
+        getattr(fake(), tool)("d", "gone")
+
+
+def test_the_fingerprint_covers_everything_the_suggestion_touches():
+    """The summary is cut at about 100 characters, so it can't be the check."""
+    def doc(**run):
+        return {"revisionId": "r", "suggestions": THREADS[:1], "tabs": [{"documentTab": {"body": {"content": [
+            {"startIndex": 1, "paragraph": {"elements": [{"startIndex": 1, "textRun": run}]}}]}}}]}
+    base = {"content": "abc", "suggestedDeletionIds": ["s1"]}
+    first = _suggestions.fingerprints(doc(**base))
+    assert _suggestions.fingerprints(doc(**base, extra=1)) != first
+    assert _suggestions.fingerprints(doc(**{**base, "content": "abcd"})) != first
+    styled = {"content": "abc", "suggestedTextStyleChanges": {"s1": {"textStyle": {"bold": True}}}}
+    assert _suggestions.fingerprints(doc(**styled)) != first
+    moved = doc(**base)
+    moved["tabs"][0]["documentTab"]["body"]["content"][0]["startIndex"] = 50    # somebody typed above it
+    assert _suggestions.fingerprints(moved) == first
+
+
+def test_deciding_is_tied_to_the_version_that_was_read():
+    services = Services({"tabs": [], "suggestions": THREADS, "revisionId": "r9"})
+    from csa_google_workspace.documents.doc import Doc
+    Doc(ApiBackend(services), FILES["d"], False).accept_suggestion("s1")
+    assert services.docs.sent[-1][1]["body"] == {
+        "requests": [{"acceptSuggestion": {"suggestionId": "s1"}}], "writeControl": {"requiredRevisionId": "r9"}}
+
+
+@pytest.mark.parametrize("request_, needs", [
+    ({"insertComment": {}}, "comment.create"), ({"addCommentReply": {}}, "comment.reply"),
+    ({"updateCommentPost": {}}, "comment.edit"), ({"deleteComment": {}}, "comment.delete"),
+    ({"deleteCommentReply": {}}, "comment.delete"), ({"acceptSuggestion": {}}, "content.delete")])
+@pytest.mark.parametrize("batch", ["docs_batch_update", "sheets_batch_update", "slides_batch_update", "docs_suggest"])
+def test_a_raw_batch_cannot_carry_what_its_own_gate_refuses(batch, request_, needs):
+    from csa_google_workspace.policy import CONTENT_WRITE, Policy, PolicyBackend
+    b = PolicyBackend(fake(), Policy.of(CONTENT_WRITE))
+    with pytest.raises(exc.ReadOnlyError, match=needs.replace(".", r"\.")):
+        getattr(b, batch)("d", [{"insertText": {}}, request_])
+    with pytest.raises(exc.ReadOnlyError, match=needs.replace(".", r"\.")):
+        getattr(b, batch)(file_id="d", requests=[request_])
+
+
+def test_resolving_through_a_raw_batch_needs_the_resolve_capability():
+    from csa_google_workspace.policy import COMMENT_REPLY, CONTENT_WRITE, Policy, PolicyBackend
+    b = PolicyBackend(fake(), Policy.of(CONTENT_WRITE, COMMENT_REPLY))
+    with pytest.raises(exc.ReadOnlyError, match=r"comment\.resolve"):
+        b.docs_batch_update("d", [{"addCommentReply": {}}])
+
+
+@pytest.mark.parametrize("act", [
+    lambda f: f.copy("d", include_comments=True), lambda f: f.create("n", "document"),
+    lambda f: f.update("d", name="n"),
+    lambda f: f.trash("d"), lambda f: f.share("d", "a@example.com"), lambda f: f.set_role("d", "p", "reader"),
+    lambda f: f.unshare("d", "p")])
+def test_a_read_only_workspace_changes_no_files_whatever_its_backend_allows(act):
+    b = fake()
+    with pytest.raises(exc.ReadOnlyError):
+        act(Workspace(b, read_only=True).files)
+    assert b._writes == []
+
+
+def test_a_server_error_on_a_change_says_it_may_have_happened():
+    b = fake()
+    def broken(*a, **k):
+        raise exc.ApiError(status=502, reason="", message="bad gateway")
+    b.docs_insert_comment = broken
+    message = refused(b, "create_comment", fileId="d", content="x", quote="beta")
+    assert "may have happened" in message and "rejected" not in message
+
+
+def test_a_contents_entry_counts_as_a_second_place():
+    toc = {"tableOfContents": {"content": [para(run(1, "Findings\n"))]}}
+    doc = {"tabs": [{"tabProperties": {"tabId": "t.0"}, "documentTab": {"body": {"content": [
+        toc, para(run(10, "Findings\n"))]}}}]}
+    assert len(_anchoring.find_in_doc(doc, "Findings")) == 2
+
+
+def test_text_in_a_tab_that_is_not_there_has_no_quote():
+    assert _anchoring.text_at(DOC, "t.9", 1, 2) is None
+
+
+def test_the_fake_reports_the_whole_quote_wherever_it_is():
+    doc = {"tabs": [{"tabProperties": {"tabId": "t.0"}, "documentTab": {}, "childTabs": [
+        {"tabProperties": {"tabId": "t.1"}, "documentTab": {"body": {"content": [
+            para(run(1, "Alpha "), run(7, "beta\n"))]}}}]}]}
+    b = FakeBackend(dict(FILES), documents={"d": doc})
+    assert Workspace(b).open("d").create_comment("x", quote="Alpha beta").quoted_text == "Alpha beta"
+
+
+def test_list_slides_gives_the_id_a_whole_slide_comment_needs():
+    deck = {**DECK, "slides": [{**DECK["slides"][0], "objectId": "page1"}]}
+    b = FakeBackend(dict(FILES), presentations={"p": deck})
+    assert call(b, "list_slides", fileId="p")["slides"][0]["slide_id"] == "page1"
 
 
 def test_accepting_needs_delete_permission_and_suggesting_does_not():
@@ -331,9 +457,10 @@ def test_accepting_needs_delete_permission_and_suggesting_does_not():
     from csa_google_workspace.policy import CONTENT_WRITE, Policy, PolicyBackend, Scope
     everything = Scope(all_files=True)
     b = PolicyBackend(fake(), Policy(enabled=frozenset({CONTENT_WRITE}), read=everything, modify=everything))
+    b._inner._suggestion_threads["d"] = [dict(t) for t in THREADS]
     doc = Workspace(b).open("d")
     doc.delete_range(1, 2, suggest=True)
-    doc.reject_suggestion("s1")
+    doc.reject_suggestion("s2")
     for blocked in (lambda: doc.accept_suggestion("s1"), lambda: doc.delete_range(1, 2)):
         with pytest.raises(exc.ReadOnlyError, match=r"content\.delete"):
             blocked()

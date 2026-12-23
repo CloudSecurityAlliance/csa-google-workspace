@@ -32,6 +32,8 @@ def _runs(content: list) -> Iterator[tuple[int, str]]:
         for row in (el.get("table") or {}).get("tableRows", []):
             for cell in row.get("tableCells", []):
                 yield from _runs(cell.get("content", []))
+        # A contents entry repeats its heading, so the same words are then in two places.
+        yield from _runs((el.get("tableOfContents") or {}).get("content", []))
 
 
 def _matches(runs: list[tuple[int, str]], quote: str) -> list[tuple[int, int]]:
@@ -76,13 +78,15 @@ def find_in_doc(document: dict, quote: str) -> list[tuple[str | None, int, int]]
 def text_at(document: dict, tab_id: str | None, start: int, end: int) -> str | None:
     """The text between two positions of one tab. The in-memory backend uses it to report a quote, as
     Google does."""
-    for tab in document.get("tabs") or [{"documentTab": document}]:
-        if (tab.get("tabProperties") or {}).get("tabId") != tab_id:
-            continue
-        for at, content in _runs((tab["documentTab"].get("body") or {}).get("content", [])):
-            if at <= start < at + _units(content):
-                raw = content.encode("utf-16-le")[(start - at) * 2:(end - at) * 2]
-                return raw.decode("utf-16-le")
+    pending = list(document.get("tabs") or [{"documentTab": document}])
+    while pending:
+        tab = pending.pop()
+        pending.extend(tab.get("childTabs") or [])
+        if (tab.get("tabProperties") or {}).get("tabId") == tab_id:
+            body = (tab.get("documentTab") or {}).get("body") or {}
+            return "".join(
+                content.encode("utf-16-le")[max(start - at, 0) * 2:(end - at) * 2].decode("utf-16-le")
+                for at, content in _runs(body.get("content", [])) if at < end) or None
     return None
 
 

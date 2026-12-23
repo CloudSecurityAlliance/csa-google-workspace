@@ -2,6 +2,8 @@
 who suggested it comes from Google's separate list of suggestion threads."""
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Literal
@@ -16,6 +18,7 @@ class Suggestion:
     text: str
     author: str | None = None
     summary: str | None = None      # Google's own words for all of it, e.g. 'Replace: "a" with "b" (5 times)'
+    fingerprint: str | None = None  # changes when anything this suggestion covers does; see `fingerprints`
 
     def __repr__(self) -> str:
         # Redacted: omit text (document content) — see #49.
@@ -36,8 +39,7 @@ def _collect(el: dict, groups) -> None:
             for kind, key in (("insertion", "suggestedInsertionIds"),
                               ("deletion", "suggestedDeletionIds")):
                 ids = tr.get(key)
-                if ids:
-                    sid = ids[0]
+                for sid in ids or []:       # more than one when suggestions overlap
                     g = groups.setdefault((sid, kind),
                                           {"suggestion_id": sid, "kind": kind, "text": []})
                     g["text"].append(content)
@@ -50,7 +52,44 @@ def _collect(el: dict, groups) -> None:
                     _collect(c, groups)
 
 
-def extract_suggestions(document: dict, threads: list[dict] | None = None) -> list[Suggestion]:
+def _still(value):
+    """The value without its positions, which move whenever somebody types above it."""
+    if isinstance(value, dict):
+        return {k: _still(v) for k, v in value.items() if k not in ("startIndex", "endIndex")}
+    return [_still(v) for v in value] if isinstance(value, list) else value
+
+
+def fingerprints(document: dict) -> dict[str, str]:
+    """For each suggestion id, a short code for everything the suggestion covers.
+
+    Google merges a new edit into a suggestion it touches, so one that somebody approved can grow before
+    it is accepted. Google's summary is cut at about 100 characters and can't show that; this can.
+    """
+    parts: dict[str, list] = {}
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key.startswith("suggested") and isinstance(value, list):         # [suggestion id, ...]
+                    for sid in value:
+                        parts.setdefault(sid, []).append(_still(node))
+                elif key.startswith("suggested") and isinstance(value, dict):       # {suggestion id: change}
+                    for sid, change in value.items():
+                        parts.setdefault(sid, []).append([key, _still(change), node.get("content")])
+                walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    for thread in document.get("suggestions", []):
+        if thread.get("status") == "OPEN":
+            parts.setdefault(thread["suggestionId"], []).append(thread.get("summaryText"))
+    walk({k: v for k, v in document.items() if k != "suggestions"})
+    return {sid: hashlib.sha256(json.dumps(found, sort_keys=True).encode()).hexdigest()[:16]
+            for sid, found in parts.items()}
+
+
+def extract_suggestions(document: dict) -> list[Suggestion]:
     """Suggestions across **every tab**, grouped by suggestion id.
 
     Uses `_content.doc_tab_bodies` rather than reading `body` directly: a Doc's tabs each carry
@@ -58,14 +97,16 @@ def extract_suggestions(document: dict, threads: list[dict] | None = None) -> li
     dropped the rest. Sharing the walker is what stops that being fixed in one consumer and not
     the others - it was the third of three here, and the easiest to forget.
 
-    `threads` adds who made each one. An open thread with no text of its own (a formatting change, an
-    image) is listed as `other` with Google's summary, rather than left out.
+    The document's own `suggestions` list, when it was asked for, says who made each one. An open thread
+    with no text of its own (a formatting change, an image) is listed as `other` with Google's summary,
+    rather than left out.
     """
     groups: OrderedDict[tuple[str, str], dict] = OrderedDict()
     for _title, content in _content.doc_tab_bodies(document):
         for el in content:
             _collect(el, groups)
-    by_id = {t["suggestionId"]: t for t in threads or []}
+    by_id = {t["suggestionId"]: t for t in document.get("suggestions", [])}
+    codes = fingerprints(document)
 
     def author(sid: str) -> str | None:
         post = by_id.get(sid, {}).get("headPost") or {}
@@ -73,7 +114,9 @@ def extract_suggestions(document: dict, threads: list[dict] | None = None) -> li
 
     found = [Suggestion(suggestion_id=g["suggestion_id"], kind=g["kind"], text="".join(g["text"]),
                         author=author(g["suggestion_id"]),
-                        summary=by_id.get(g["suggestion_id"], {}).get("summaryText")) for g in groups.values()]
+                        summary=by_id.get(g["suggestion_id"], {}).get("summaryText"),
+                        fingerprint=codes.get(g["suggestion_id"])) for g in groups.values()]
     listed = {s.suggestion_id for s in found}
-    return found + [Suggestion(sid, "other", t.get("summaryText", ""), author(sid), t.get("summaryText"))
+    return found + [Suggestion(sid, "other", t.get("summaryText", ""), author(sid), t.get("summaryText"),
+                               codes[sid])
                     for sid, t in by_id.items() if t.get("status") == "OPEN" and sid not in listed]

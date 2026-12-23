@@ -80,7 +80,6 @@ class TestListSuggestions:
         """In the RESULT, not only the description: by the time a model is composing "shall I accept
         these?", the description is thousands of tokens behind it and the result is in front of it."""
         out = call(server, "list_suggestions", {"fileId": DOC}).structured_content
-        assert out["can_accept_or_reject"] is True
         assert "ask the user first" in out["detail"]
 
     def test_a_document_with_no_suggestions_is_an_empty_list_not_an_error(self, server):

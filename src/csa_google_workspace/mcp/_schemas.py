@@ -445,6 +445,7 @@ class ConfigOut(TypedDict):
 
 class SlideOut(TypedDict):
     index: int                        # 1-based, as a person counts slides
+    slide_id: str                     # the slide itself, for a comment on the whole slide
     shape_ids: list[str]              # text-capable shapes, for insert_slide_text
     text: str
     notes: str
@@ -560,6 +561,7 @@ class SuggestionOut(TypedDict):
     text: str
     author: str | None                # a display name; null when Google did not say
     summary: str | None               # Google's words for the WHOLE suggestion; show the user this
+    fingerprint: str | None           # pass back to accept or reject; changes if the suggestion does
 
 
 class SuggestionsOut(TypedDict):
@@ -568,7 +570,6 @@ class SuggestionsOut(TypedDict):
     # when choosing the tool, and then reads the result - so by the time it is composing
     # "shall I accept these?" the description is thousands of tokens behind it and this is
     # what is in front of it.
-    can_accept_or_reject: bool
     detail: str
 
 
@@ -681,7 +682,8 @@ def comment_out(comment: Any) -> CommentOut:
 
 
 _DECIDE = (
-    "accept_suggestion and reject_suggestion act on one id each; ask the user first. Use "
+    "accept_suggestion and reject_suggestion act on one id each, where this server is allowed to; ask the "
+    "user first. Use "
     "read_file_content(suggestions=\"accepted\"|\"rejected\") to see what the document would "
     "say either way.")
 
@@ -689,9 +691,8 @@ _DECIDE = (
 def suggestions_out(found: list) -> SuggestionsOut:
     return {
         "suggestions": [{"suggestion_id": s.suggestion_id, "kind": s.kind, "text": s.text,
-                         "author": s.author, "summary": s.summary}
+                         "author": s.author, "summary": s.summary, "fingerprint": s.fingerprint}
                         for s in found],
-        "can_accept_or_reject": True,
         # Said even when the list is empty, because "nothing suggested" and "I could not
         # tell" are different answers and a bare `[]` does not distinguish them.
         "detail": (f"{len(found)} suggestion(s). " if found else "No suggestions. ") + _DECIDE,

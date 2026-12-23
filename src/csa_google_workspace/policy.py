@@ -419,7 +419,7 @@ _GATES: dict[str, Gate] = {
     # file is the same disclosure as handing over the text of a Google one.
     "download_file": READS_FILE,
     "get_document": READS_FILE,
-    "get_suggestion_threads": READS_FILE,
+    "get_document_under_review": READS_FILE,
     "get_spreadsheet": READS_FILE,
     "get_sheet_notes": READS_FILE,
     "get_values": READS_FILE,
@@ -495,6 +495,27 @@ _GATES: dict[str, Gate] = {
     "sheets_insert_comment": Gate(COMMENT_CREATE, MODIFY),
     "slides_insert_comment": Gate(COMMENT_CREATE, MODIFY),
 }
+
+
+# What a raw batch may ALSO need, by the requests inside it. Without this, `content.write` alone could post
+# a comment or accept a suggestion by wrapping it in a batch. A reply can also resolve or reopen a thread,
+# and the request is not worth picking apart here, so it needs both.
+_BATCHES = ("docs_batch_update", "docs_suggest", "sheets_batch_update", "slides_batch_update")
+_ALSO_NEEDS: dict[str, tuple[str, ...]] = {
+    "insertComment": (COMMENT_CREATE,),
+    "addCommentReply": (COMMENT_REPLY, COMMENT_RESOLVE),
+    "updateCommentPost": (COMMENT_EDIT,),
+    "deleteComment": (COMMENT_DELETE,),
+    "deleteCommentReply": (COMMENT_DELETE,),
+    "acceptSuggestion": (CONTENT_DELETE,),
+}
+
+
+def _batch_needs(name: str, args: tuple, kwargs: dict) -> list[str]:
+    if name not in _BATCHES:
+        return []
+    requests = kwargs["requests"] if "requests" in kwargs else args[1]
+    return [need for request in requests for kind in request for need in _ALSO_NEEDS.get(kind, ())]
 
 
 @dataclass(frozen=True)
@@ -586,13 +607,14 @@ class PolicyBackend:
 
         def guarded(*args: Any, **kwargs: Any) -> Any:
             rule = gate.capability
-            capability = rule(*args, **kwargs) if callable(rule) else rule
-            if not self._policy.allows(capability):
-                log.warning("policy denied %s: capability %r is disabled", name, capability)
-                raise exc.ReadOnlyError(
-                    f"the {capability!r} capability is disabled for this server, so {name} "
-                    f"is refused. An operator enables it in configuration; it cannot be "
-                    f"turned on from here.")
+            first = rule(*args, **kwargs) if callable(rule) else rule
+            for capability in (first, *_batch_needs(name, args, kwargs)):
+                if not self._policy.allows(capability):
+                    log.warning("policy denied %s: capability %r is disabled", name, capability)
+                    raise exc.ReadOnlyError(
+                        f"the {capability!r} capability is disabled for this server, so {name} "
+                        f"is refused. An operator enables it in configuration; it cannot be "
+                        f"turned on from here.")
 
             scope = self._policy.scope_for(gate.access)
             if gate.file_scoped:

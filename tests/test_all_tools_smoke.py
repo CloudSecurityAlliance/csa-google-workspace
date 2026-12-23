@@ -26,12 +26,16 @@ from csa_google_workspace import Workspace, _export
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
+from csa_google_workspace.suggestions import fingerprints
 
 DOC, SHEET, DECK = "doc1", "sheet1", "deck1"
 DRIVE = "0ABCDEfakeSharedDrive"
 
 # `authenticate` opens a browser or elicits a URL from the client. Excluded deliberately, and
 # named here rather than skipped silently, so "not smoke-tested" stays a visible decision.
+THREADS = [{"suggestionId": i, "status": "OPEN", "summaryText": "Add: x"} for i in ("s1", "s2")]
+SEEN = fingerprints({"suggestions": THREADS})
+
 INTERACTIVE = {"authenticate"}
 
 # `apply_comment_actions` reads a register off disk, so smoke-testing it needs one to exist.
@@ -113,8 +117,8 @@ ARGS: dict[str, dict] = {
     "add_document_tab":      {"fileId": DOC, "title": "Smoke"},
     "delete_document_tab":   {"fileId": DOC, "tabId": "t.fake1"},
     "insert_text":           {"fileId": DOC, "text": "x", "index": 1},
-    "accept_suggestion":     {"fileId": DOC, "suggestionId": "s1"},
-    "reject_suggestion":     {"fileId": DOC, "suggestionId": "s2"},
+    "accept_suggestion":     {"fileId": DOC, "suggestionId": "s1", "fingerprint": SEEN["s1"]},
+    "reject_suggestion":     {"fileId": DOC, "suggestionId": "s2", "fingerprint": SEEN["s2"]},
     "delete_range":          {"fileId": DOC, "startIndex": 1, "endIndex": 2},
     "read_server_resource":  {},
     "report_a_problem":      {},
@@ -145,6 +149,7 @@ def server():
                 "mimeType": "application/vnd.google-apps.presentation"}},
         documents={DOC: {"body": {"content": [
             {"paragraph": {"elements": [{"textRun": {"content": "hello world\n"}}]}}]}}},
+        suggestion_threads={DOC: [dict(t) for t in THREADS]},
         spreadsheets={SHEET: {"sheets": [
             {"properties": {"title": "Tab1", "sheetId": 0},
              # One protected range, so the tool is exercised against a POPULATED answer. A

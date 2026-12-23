@@ -93,8 +93,12 @@ def _errors(fn):
             # became an UnexpectedToolError with the message suppressed, so the model saw
             # "Error executing tool search_files" and had nothing to correct. Found by the
             # demonstration, which passed free text where Drive syntax was required.
-            raise _refused(fn, started, e,
-                           ToolError(f"Google rejected the request: {e}")) from e
+            # A 5xx is NOT a rejection: Google may have done the work and lost the answer. Calling it
+            # one invites a second try, and a second comment or copy.
+            said = (f"Google rejected the request: {e}" if 400 <= e.status < 500 else
+                    f"Google failed without saying whether it finished, so if this was a change it may have "
+                    f"happened. Look before trying again: {e}")
+            raise _refused(fn, started, e, ToolError(said)) from e
         except ValueError as e:
             # The library raises plain ValueError for a bad argument value (an unknown
             # `order_by`, an empty query, `as_text(suggestions="maybe")`). Without this

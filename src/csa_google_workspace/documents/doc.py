@@ -1,4 +1,5 @@
 from .. import _anchoring, _content, _context, _formats
+from .. import exceptions as exc
 from .. import suggestions as _suggestions
 from ..base import Document, occurrences_changed
 from ..comments import Comment
@@ -24,14 +25,27 @@ class Doc(Document):
         return self.comments._wrap(self._backend.docs_insert_comment(
             self.id, content, start=start, end=end, tab_id=tab, revision_id=doc.get("revisionId")))
 
-    def accept_suggestion(self, suggestion_id: str) -> None:
-        """Apply a suggestion. Needs `content.delete`: accepting a suggested deletion removes the text."""
-        self._require_writable()
-        self._backend.accept_suggestion(self.id, suggestion_id)
+    def accept_suggestion(self, suggestion_id: str, *, fingerprint: str | None = None) -> None:
+        """Apply a suggestion. Needs `content.delete`: accepting a suggested deletion removes the text.
 
-    def reject_suggestion(self, suggestion_id: str) -> None:
+        Pass the `fingerprint` it had when somebody approved it, and nothing happens if it has changed."""
+        self._backend.accept_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
+
+    def reject_suggestion(self, suggestion_id: str, *, fingerprint: str | None = None) -> None:
+        self._backend.reject_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
+
+    def _decidable(self, suggestion_id: str, fingerprint: str | None) -> str | None:
+        """The revision to act on, once the suggestion is known to be there and to be the one approved."""
         self._require_writable()
-        self._backend.reject_suggestion(self.id, suggestion_id)
+        doc = self._backend.get_document_under_review(self.id)
+        now = _suggestions.fingerprints(doc).get(suggestion_id)
+        if now is None:
+            raise exc.NotFoundError(f"suggestion '{suggestion_id}' is not open in this document")
+        if fingerprint is not None and fingerprint != now:
+            raise exc.ConflictError(
+                "that suggestion has changed since it was listed, so nothing was done. Google adds an edit to "
+                "a suggestion it touches. Call list_suggestions again and show the user what it covers now.")
+        return doc.get("revisionId")
 
     def _write(self, requests: list, suggest: bool) -> dict:
         write = self._backend.docs_suggest if suggest else self._backend.docs_batch_update
@@ -75,8 +89,7 @@ class Doc(Document):
 
     @property
     def suggestions(self) -> list[_suggestions.Suggestion]:
-        doc = self._backend.get_document(self.id, "SUGGESTIONS_INLINE")
-        return _suggestions.extract_suggestions(doc, self._backend.get_suggestion_threads(self.id))
+        return _suggestions.extract_suggestions(self._backend.get_document_under_review(self.id))
 
     @property
     def paragraphs(self) -> list[str]:
@@ -142,18 +155,17 @@ class Doc(Document):
                     f"this document has {len(ends)} tabs, so 'the end' is ambiguous. Pass "
                     f"tab_id to say which one; `document_tabs` lists them. Refusing rather "
                     f"than appending to the first tab, which is a silent wrong answer.")
-            target, end = ends[0]
+            target = ends[0][0]
         else:
             match = [(t, e) for t, e in ends if t == tab_id]
             if not match:
                 known = [t for t, _ in ends if t]
                 raise ValueError(f"no tab {tab_id!r} in this document. Present: "
                                  f"{known or '(the response carries no tab ids)'}")
-            target, end = match[0]
-        location: dict = {"index": max(1, end - 1)}
-        if target:
-            location["tabId"] = target
-        self._write([{"insertText": {"location": location, "text": text}}], suggest)
+            target = match[0][0]
+        # Google finds the end itself: an index read a moment ago is wrong if somebody else just typed.
+        where = {"tabId": target} if target else {}
+        self._write([{"insertText": {"endOfSegmentLocation": where, "text": text}}], suggest)
 
     def delete_range(self, start: int, end: int, tab_id: str | None = None, *,
                      suggest: bool = False) -> None:

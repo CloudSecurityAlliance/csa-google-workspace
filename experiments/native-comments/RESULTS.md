@@ -61,3 +61,7 @@ later. That unattached comments are the cause is our reading: attached ones acce
   rejected together.
 - **A comment attached to a cell through the Sheets API is found at the same cell and tab** in the XLSX export this library
   reads.
+- **A decision can be tied to a revision.** `writeControl.requiredRevisionId` made Google refuse to accept a suggestion
+  after another edit (400), and accept it with the current revision.
+- **The summary is cut short:** 111 characters for a suggested deletion of 2,899.
+- **`endOfSegmentLocation` works for a suggestion** as it does for an edit.

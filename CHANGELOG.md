@@ -18,13 +18,17 @@
   once; otherwise nothing is posted and the error says why.
 - **Suggestions in Google Docs** (#364). `suggest=true` on `replace_text`, `insert_text`, `append_text` and
   `delete_range` proposes the change and leaves the text alone. `accept_suggestion` and `reject_suggestion` settle one.
-  `list_suggestions` now gives the author, and Google's `summary` of everything one suggestion covers.
+  `list_suggestions` now gives the author, Google's `summary`, and a `fingerprint`. Accepting or rejecting needs the
+  fingerprint, and does nothing if the suggestion has changed since the user saw it: Google merges edits that touch.
 - **`copy_file(includeComments=true)`** keeps open comments, in the same places (#339). Copies still have none by default.
 - **A weekly check of Google's published API documents** (#541). `scripts/api_review.py` and
   `.github/workflows/api-review.yml` compare `specs/` with the live documents and release notes, and keep one issue
   open while there is something to review.
 
 ### Fixed
+- **For Python callers: a raw batch can no longer post a comment or accept a suggestion with only `content.write`,** and a
+  read-only `Workspace` built on your own backend refuses to create, copy, change, bin or share files. The MCP server
+  was not affected by either.
 - **The server no longer says Google can't do things it now can** (#541). Accepting or rejecting a suggestion and
   anchoring a comment to a cell have been in Google's API for everyone since 2026-09-30, and `files.copy` can copy
   open comments since 2026-09-02. All three are above.
@@ -34,6 +38,12 @@
 ### Changed
 - **A comment on a cell must name its tab when the spreadsheet has more than one.** "B2" alone is refused: it could mean
   any of them. Attached comments hold at most 2,048 bytes, which is Google's limit.
+- **`google-api-python-client` 2.201.0 or later is required,** the first that knows the settings these features use.
+- **`list_suggestions` no longer returns `can_accept_or_reject`,** which could not know what this server is allowed to do.
+  `list_slides` gives each slide's `slide_id`.
+- **Text is appended where the document ends at that moment,** not where it ended when we last read it.
+- **A Google server error on a change is no longer called a rejection.** It says the change may have happened, and to look
+  before trying again.
 - **`accept_suggestion` needs `content.delete`,** which the `writer` profile leaves out: accepting a suggested deletion
   removes the text.
 - **Refreshed every pinned version our automation uses** (#471), past the versions in 17 open security alerts. This
