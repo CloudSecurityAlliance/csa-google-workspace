@@ -19,7 +19,8 @@ updates:
   # AFTER A RELOCK, CHECK THE SECURITY ALERTS (#548). They are checked against GitHub's own list of what
   # we use, and changing only `requirements/` may not refresh that list. After the 2026-12-23 relock, 17
   # alerts stayed open for versions that were gone. It looks like an open GitHub bug, dependabot-core
-  # #16949. The workaround reported there is to change a dependency file in `/`, which here is `pyproject.toml`.
+  # #16949, where only a change to a dependency file in the parent folder refreshed the list. Here
+  # that file is `pyproject.toml`.
   - package-ecosystem: pip
     directory: /
     schedule:
