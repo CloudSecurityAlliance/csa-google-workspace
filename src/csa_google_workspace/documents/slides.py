@@ -1,5 +1,6 @@
-from .. import _content
+from .. import _anchoring, _content
 from ..base import Document, occurrences_changed
+from ..comments import Comment
 
 
 class Slide:
@@ -34,15 +35,38 @@ class Slide:
     def shape_ids(self) -> list[str]:
         """objectIds of the text-capable shapes on this slide, for use with
         `Slides.insert_text(object_id, ...)`. (Slides content is shape-addressed, unlike
-        the linear index a Doc uses.)"""
-        return [el["objectId"] for el in self._raw.get("pageElements", [])
-                if "shape" in el and "objectId" in el]
+        the linear index a Doc uses.) Shapes inside a group are included."""
+        def walk(elements: list) -> list[str]:
+            return [found for el in elements for found in (
+                [el["objectId"]] if "shape" in el and "objectId" in el
+                else walk((el.get("elementGroup") or {}).get("children", [])))]
+        return walk(self._raw.get("pageElements", []))
 
 
 class Slides(Document):
     """Google Slides: read (slides/as_text) + writes (deck-wide replace_text, per-shape
     insert_text). Content is shape-addressed, so text writes target a shape objectId
     (from `Slide.shape_ids`) rather than a linear index like Docs."""
+
+    def create_comment(self, content: str, *, quote: str | None = None,
+                       object_id: str | None = None) -> Comment:
+        """Comment on the deck, on one slide or shape (`object_id`), or on the one place where `quote`
+        appears in a shape's text. Text in tables is not searched."""
+        if quote is not None and object_id is not None:
+            raise ValueError("nothing was posted: give the quoted text or the object, not both.")
+        if object_id is not None:
+            self._require_writable()
+            _anchoring.check_comment(content)
+            return self.comments._wrap(self._backend.slides_insert_comment(
+                self.id, content, object_id=object_id))
+        if quote is None:
+            return super().create_comment(content)
+        self._require_writable()
+        _anchoring.check_comment(content, quote)
+        deck = self._backend.get_presentation(self.id)
+        shape, start, end = _anchoring.only(_anchoring.find_in_slides(deck, quote), quote, "any shape in the deck")
+        return self.comments._wrap(self._backend.slides_insert_comment(
+            self.id, content, object_id=shape, start=start, end=end, revision_id=deck.get("revisionId")))
 
     @property
     def slides(self) -> list[Slide]:

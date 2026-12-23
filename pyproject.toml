@@ -50,7 +50,9 @@ classifiers = [
 #
 # So a floor is raised here only when a specific version fixes something:
 dependencies = [
-    "google-api-python-client>=2.0",
+    # 2.201.0 is the first whose bundled API description knows `commentsViewMode` and `copyComments`.
+    # An older one refuses them itself, before Google sees the call, so suggestions could not be listed.
+    "google-api-python-client>=2.201.0",
     "google-auth>=2.0",
     "google-auth-oauthlib>=1.0",
     "defusedxml>=0.7",

@@ -2,7 +2,6 @@
 comment-list pagination, and the non-idempotent wiring on every write method.
 Both are only otherwise covered by the never-in-CI live suite.
 """
-import pytest
 
 from csa_google_workspace.backend import ApiBackend
 
@@ -83,20 +82,17 @@ class _Chain:
 # A write added to `ApiBackend` without the `idempotent=False` flag gains a retry that can
 # double-apply, and nothing would have said so.
 #
-# Two are excluded because they never reach `_errors.call` at all: `ApiBackend` raises
-# `UnsupportedOperation` for both, so there is no request to flag. Declared rather than filtered
-# by behaviour, so that if either ever becomes real the assertion below fails and somebody adds
-# the call deliberately - which matters, because Google's API has offered both since 2026-09-30
-# and building them is #364.
-NOT_IMPLEMENTED_SO_NO_REQUEST = {
-    "accept_suggestion": "ApiBackend raises UnsupportedOperation; no HTTP call is made",
-    "create_cell_anchored_comment": "same - Sheets insertComment is not used here yet",
-}
-
+#
 # How to call each write with arguments that reach `_errors.call`. Hand-written, because a
 # derived call cannot know what a valid argument looks like - but WHICH writes must appear is
 # derived, which is the half that used to fall behind.
 WRITE_CALLS = {
+    "accept_suggestion":            lambda b: b.accept_suggestion("f", "s"),
+    "reject_suggestion":            lambda b: b.reject_suggestion("f", "s"),
+    "docs_suggest":                 lambda b: b.docs_suggest("f", []),
+    "docs_insert_comment":          lambda b: b.docs_insert_comment("f", "x", start=1, end=2),
+    "sheets_insert_comment":        lambda b: b.sheets_insert_comment("f", "x", sheet_id=0, row=0, column=0),
+    "slides_insert_comment":        lambda b: b.slides_insert_comment("f", "x", object_id="o"),
     "create_comment":               lambda b: b.create_comment("f", "hi"),
     "create_reply":                 lambda b: b.create_reply("f", "c", content="x"),
     "update_comment":               lambda b: b.update_comment("f", "c", "x"),
@@ -142,25 +138,13 @@ def _modify_gated() -> set[str]:
 def test_every_write_is_exercised_by_this_file():
     """The guard on the guard. Without it, a new write simply is not tested and nothing says so
     - which is how this file came to cover 15 of 26."""
-    expected = _modify_gated() - set(NOT_IMPLEMENTED_SO_NO_REQUEST)
+    expected = _modify_gated()
     missing = sorted(expected - set(WRITE_CALLS))
     assert missing == [], (
         f"these writes are MODIFY-gated and never called here: {missing}. Add a lambda to "
         f"WRITE_CALLS - a write with no test can silently gain a retry that double-applies.")
     extra = sorted(set(WRITE_CALLS) - _modify_gated())
     assert extra == [], f"WRITE_CALLS names non-write methods: {extra}"
-
-
-def test_the_exclusions_are_still_unimplemented():
-    """Google's API now offers both. If either becomes reachable here, the
-    exclusion is wrong and this says so rather than leaving a write untested."""
-    from csa_google_workspace import exceptions as exc
-    from csa_google_workspace.backend import ApiBackend
-    b = ApiBackend(_Chain())
-    for name in NOT_IMPLEMENTED_SO_NO_REQUEST:
-        with pytest.raises(exc.UnsupportedOperation):
-            getattr(b, name)("f", "x") if name == "accept_suggestion" else \
-                getattr(b, name)("f", "A1", "x")
 
 
 def test_all_writes_are_non_idempotent(monkeypatch):
@@ -171,7 +155,8 @@ def test_all_writes_are_non_idempotent(monkeypatch):
 
     def fake_call(fn, *args, idempotent=True, _sleep=None, **kwargs):
         captured[_current[0]] = idempotent
-        return {}
+        # What a native comment insertion answers with; every other write ignores it.
+        return {"replies": [{"insertComment": {"commentThread": {"commentId": "c"}}}]}
 
     monkeypatch.setattr("csa_google_workspace.backend._errors.call", fake_call)
     b = ApiBackend(_Chain())
@@ -805,6 +790,7 @@ def test_a_response_without_a_user_node_is_an_empty_dict_not_none():
 # that does not go through it produces none of them.
 
 READ_CALLS = {
+    "get_document_under_review": lambda b: b.get_document_under_review("f"),
     "get_about_user":          lambda b: b.get_about_user(),
     "get_file_metadata":       lambda b: b.get_file_metadata("f"),
     "get_drive":               lambda b: b.get_drive("d"),
@@ -852,14 +838,13 @@ def test_every_public_backend_method_is_accounted_for():
     """Derived, like the write census, and for the same reason: a method added to `ApiBackend`
     and to no list here is a method nobody tests, and nothing says so. Adding one must be a
     deliberate act of putting it in a list."""
-    known = (set(WRITE_CALLS) | set(READ_CALLS) | set(CREATES_WITHOUT_A_MODIFY_GATE)
-             | set(NOT_IMPLEMENTED_SO_NO_REQUEST))
+    known = set(WRITE_CALLS) | set(READ_CALLS) | set(CREATES_WITHOUT_A_MODIFY_GATE)
     unaccounted = sorted(_public_methods() - known)
     assert unaccounted == [], (
         f"these ApiBackend methods appear in no census: {unaccounted}. Add each to "
         f"WRITE_CALLS or READ_CALLS - an untested backend method reaches Google untranslated.")
 
-    stale = sorted(known - _public_methods() - set(NOT_IMPLEMENTED_SO_NO_REQUEST))
+    stale = sorted(known - _public_methods())
     assert stale == [], f"these census entries name methods that no longer exist: {stale}"
 
 

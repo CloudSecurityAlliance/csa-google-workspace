@@ -26,12 +26,16 @@ from csa_google_workspace import Workspace, _export
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
+from csa_google_workspace.suggestions import fingerprints
 
 DOC, SHEET, DECK = "doc1", "sheet1", "deck1"
 DRIVE = "0ABCDEfakeSharedDrive"
 
 # `authenticate` opens a browser or elicits a URL from the client. Excluded deliberately, and
 # named here rather than skipped silently, so "not smoke-tested" stays a visible decision.
+THREADS = [{"suggestionId": i, "status": "OPEN", "summaryText": "Add: x"} for i in ("s1", "s2")]
+SEEN = fingerprints({"suggestions": THREADS})
+
 INTERACTIVE = {"authenticate"}
 
 # `apply_comment_actions` reads a register off disk, so smoke-testing it needs one to exist.
@@ -113,6 +117,8 @@ ARGS: dict[str, dict] = {
     "add_document_tab":      {"fileId": DOC, "title": "Smoke"},
     "delete_document_tab":   {"fileId": DOC, "tabId": "t.fake1"},
     "insert_text":           {"fileId": DOC, "text": "x", "index": 1},
+    "accept_suggestion":     {"fileId": DOC, "suggestionId": "s1", "fingerprint": SEEN["s1"]},
+    "reject_suggestion":     {"fileId": DOC, "suggestionId": "s2", "fingerprint": SEEN["s2"]},
     "delete_range":          {"fileId": DOC, "startIndex": 1, "endIndex": 2},
     "read_server_resource":  {},
     "report_a_problem":      {},
@@ -143,6 +149,7 @@ def server():
                 "mimeType": "application/vnd.google-apps.presentation"}},
         documents={DOC: {"body": {"content": [
             {"paragraph": {"elements": [{"textRun": {"content": "hello world\n"}}]}}]}}},
+        suggestion_threads={DOC: [dict(t) for t in THREADS]},
         spreadsheets={SHEET: {"sheets": [
             {"properties": {"title": "Tab1", "sheetId": 0},
              # One protected range, so the tool is exercised against a POPULATED answer. A
@@ -249,17 +256,16 @@ def test_comment_descriptions_carry_the_behaviour_that_surprises(server):
     assert re.search(r"opaque|export", tools["comments_by_cell"], re.I)
 
 
-def test_a_sheets_comment_can_carry_a_cell_deep_link(server):
-    """`cell` was reachable in the library and not through MCP - a differentiator that existed
-    and could not be used. It is a LINK, not an anchor: the API cannot anchor a comment to a
-    cell at all, which the description says rather than implying otherwise."""
+def test_a_sheets_comment_attaches_to_its_cell(server):
+    """A real attachment since v0.56. Before that it was a link in the text, on a comment Drive filed at A1."""
     result = asyncio.run(server.call_tool(
         "create_comment", {"fileId": SHEET, "content": "about B11", "cell": "B11"}))
-    assert "range=B11" in result.structured_content["content"]
+    out = result.structured_content
+    assert (out["content"], out["cell"], out["linked_cell"]) == ("about B11", "B11", None)
 
 
-def test_the_cell_argument_is_ignored_for_documents(server):
-    """Docs and Slides have no cells. Passing one is a model's mistake, not a reason to fail."""
-    result = asyncio.run(server.call_tool(
-        "create_comment", {"fileId": DOC, "content": "plain", "cell": "B11"}))
-    assert result.structured_content["content"] == "plain"
+def test_a_cell_is_refused_for_documents(server):
+    """It used to be ignored. Now that `cell` really attaches, ignoring it would post an unattached
+    comment on somebody's document while the caller believes otherwise."""
+    with pytest.raises(Exception, match="nothing was posted"):
+        asyncio.run(server.call_tool("create_comment", {"fileId": DOC, "content": "plain", "cell": "B11"}))

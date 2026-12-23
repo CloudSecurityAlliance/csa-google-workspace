@@ -37,7 +37,7 @@ def test_insert_text_builds_insertText_at_index():
 def test_append_text_inserts_before_final_newline():
     d, b = doc(document={"body": {"content": [{"endIndex": 42}]}})
     d.append_text("tail")
-    assert b._writes == [("d", "docs", [{"insertText": {"location": {"index": 41}, "text": "tail"}}])]
+    assert b._writes == [("d", "docs", [{"insertText": {"endOfSegmentLocation": {}, "text": "tail"}}])]
 
 
 def test_delete_range_goes_through_its_own_backend_method_not_the_batch():

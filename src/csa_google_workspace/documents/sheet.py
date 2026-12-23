@@ -2,10 +2,10 @@ import logging
 import re
 from dataclasses import dataclass
 
-from .. import _cellmap
+from .. import _anchoring, _cellmap
 from .. import exceptions as exc
 from ..base import Document
-from ..comments import Comment
+from ..comments import Comment, CommentCollection, Location
 
 # A RUNTIME import, and it has to stay one: `protected_ranges` calls `ProtectedRange.from_api`.
 # `ruff --fix` will move an annotation-only import into the `TYPE_CHECKING` block, which is
@@ -192,14 +192,6 @@ class Sheet(Document):
             return title
         return "'" + title.replace("'", "''") + "'"
 
-    def _gid(self, title=None):
-        sheets = self._backend.get_spreadsheet(self.id).get("sheets", [])
-        for s in sheets:
-            props = s.get("properties", {})
-            if title is None or props.get("title") == title:
-                return props.get("sheetId", 0)
-        return 0
-
     @staticmethod
     def _render(rows: list) -> str:
         return "\n".join("\t".join(str(c) for c in row) for row in rows)
@@ -226,9 +218,21 @@ class Sheet(Document):
         self._cell_map_cache = None
         if cell is None:
             return super().create_comment(content)
-        gid = self._gid()
-        link = f"{self.url.split('/edit')[0]}/edit#gid={gid}&range={cell}"
-        return super().create_comment(f"{content}\n\n{link}")
+        _anchoring.check_comment(content)
+        name, bare = _anchoring.split_tab(cell)
+        row, column = _anchoring.cell_position(bare)
+        tabs = self.tab_details
+        if name is None and len(tabs) > 1:
+            raise ValueError(f"nothing was posted: this spreadsheet has {len(tabs)} tabs, so {bare!r} is ambiguous. "
+                             f"Name the tab, as in 'Tab name'!{bare}. Tabs: {[t['title'] for t in tabs]}")
+        found = tabs[0] if name is None else self._tab_named(name, tabs)
+        title = found["title"]
+        raw = self._backend.sheets_insert_comment(self.id, content, sheet_id=found["sheet_id"], row=row, column=column)
+        # Built without `comments._wrap`, whose locate hook would download the workbook to find the cell
+        # that was just named.
+        made = CommentCollection(self._backend, self.id, self.read_only)._wrap(raw)
+        made.location = Location(cell=f"{_col(column)}{row + 1}", row=row + 1, col=column + 1, tab=title)
+        return made
 
     def _cell_map(self) -> dict:
         if self._cell_map_cache is not None:
@@ -306,13 +310,16 @@ class Sheet(Document):
         Public because the MCP layer needs the same resolution to report honestly, and because
         duplicating this comparison is how the two layers would drift apart.
         """
+        return str(self._tab_named(tab, self.tab_details)["title"])
+
+    @staticmethod
+    def _tab_named(tab: str, details: list) -> dict:
         wanted = tab.strip().casefold()
-        for detail in self.tab_details:
+        for detail in details:
             if detail["title"].casefold() == wanted:
-                return str(detail["title"])
+                return dict(detail)
         raise exc.NotFoundError(
-            f"no tab named {tab!r} in this spreadsheet; present: "
-            f"{[d['title'] for d in self.tab_details]}")
+            f"no tab named {tab!r} in this spreadsheet; present: {[d['title'] for d in details]}")
 
     def reload(self) -> None:
         self._cell_map_cache = None

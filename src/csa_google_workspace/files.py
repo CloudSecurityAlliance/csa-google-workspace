@@ -202,6 +202,10 @@ class FileCollection:
         self._backend = backend
         self._read_only = read_only
 
+    def _require_writable(self) -> None:
+        if self._read_only:
+            raise exc.ReadOnlyError("workspace is read_only; files cannot be created or changed")
+
     def _wrap(self, raw: dict[str, Any]) -> FileRef:
         # `parents` only when the response carried the key at all - absent means the call did
         # not request it, which is not the same as a file with no parents.
@@ -358,6 +362,7 @@ class FileCollection:
         existing spreadsheet silently resets every comment's cell anchor to A1 (measured
         2026-08-31); there is deliberately no method on this library that does that.
         """
+        self._require_writable()
         mime = KINDS.get(kind)
         if mime is None:
             raise ValueError(f"kind must be one of {sorted(KINDS)}, not {kind!r}")
@@ -379,22 +384,20 @@ class FileCollection:
             name, mime, parent_id=parent_id, content=payload, content_mime_type=source_mime)
         return self._wrap(raw)
 
-    def copy(self, file_id_or_url: str, *, name: str | None = None,
-             parent_id: str | None = None) -> FileRef:
-        """Duplicate a file. The copy is a new file with a new id — **and no comments.**
+    def copy(self, file_id_or_url: str, *, name: str | None = None, parent_id: str | None = None,
+             include_comments: bool = False) -> FileRef:
+        """Duplicate a file. The copy is a new file with a new id — **and no comments** unless asked.
 
-        This method does not ask Drive for them. Since 2026-09-02 `files.copy` has a
-        `copyComments` option that copies the open threads; passing it is #339. Without it, a
-        copy of a document carrying one anchored comment came back with none (measured
-        2026-08-31).
-
-        That matters more here than in a general Drive library: duplicating a reviewed document
-        leaves the whole review behind, and the copy looks complete. Export first if the comments
-        are the point.
+        `include_comments` copies the OPEN threads, attached to the same places (Drive's
+        `copyComments`). Resolved threads are left behind either way (measured 2026-12-23), so export
+        first if the whole review matters. It is off by default because whoever can open the copy can
+        read them.
         """
+        self._require_writable()
         from .workspace import parse_file_id
         return self._wrap(self._backend.copy_file(
-            parse_file_id(file_id_or_url), name=name, parent_id=parent_id))
+            parse_file_id(file_id_or_url), name=name, parent_id=parent_id,
+            include_comments=include_comments))
 
 
     # -- lifecycle: any file, including folders -----------------------------
@@ -416,6 +419,7 @@ class FileCollection:
         `parent_id` alone ADDS a parent and the file then lives in both places. Pass
         `remove_parent_id` to move rather than to add.
         """
+        self._require_writable()
         from .workspace import parse_file_id
         if name is not None and not name.strip():
             raise ValueError("a file name cannot be empty")
@@ -430,12 +434,14 @@ class FileCollection:
         what is inside it - the children are left loose in My Drive - so anything that tidies
         up after itself has to remove the children first.
         """
+        self._require_writable()
         from .workspace import parse_file_id
         return self._backend.trash_file(parse_file_id(file_id_or_url), trashed=not untrash)
 
     def share(self, file_id_or_url: str, email: str, role: str = "reader", *,
               notify: bool = True) -> Permission:
         """Grant access to any file, including a folder. See `PermissionsMixin.share`."""
+        self._require_writable()
         from .permissions import ROLES, Permission
         from .workspace import parse_file_id
         if role == "owner":
@@ -451,6 +457,7 @@ class FileCollection:
 
     def set_role(self, file_id_or_url: str, permission_id: str, role: str) -> Permission:
         """Change an existing grant's role on any file. See `PermissionsMixin.set_role`."""
+        self._require_writable()
         from .permissions import ROLES, Permission
         from .workspace import parse_file_id
         if role == "owner":
@@ -464,6 +471,7 @@ class FileCollection:
     def unshare(self, file_id_or_url: str, permission_id: str) -> None:
         """Revoke a grant on any file. See `PermissionsMixin.unshare` for what it does and does
         not undo."""
+        self._require_writable()
         from .workspace import parse_file_id
         self._backend.delete_permission(parse_file_id(file_id_or_url), permission_id)
 

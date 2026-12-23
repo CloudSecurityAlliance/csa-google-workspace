@@ -419,6 +419,7 @@ _GATES: dict[str, Gate] = {
     # file is the same disclosure as handing over the text of a Google one.
     "download_file": READS_FILE,
     "get_document": READS_FILE,
+    "get_document_under_review": READS_FILE,
     "get_spreadsheet": READS_FILE,
     "get_sheet_notes": READS_FILE,
     "get_values": READS_FILE,
@@ -484,11 +485,59 @@ _GATES: dict[str, Gate] = {
     "sheets_values_clear": Gate(CONTENT_WRITE, MODIFY),
     "sheets_batch_update": Gate(CONTENT_WRITE, MODIFY),
     "slides_batch_update": Gate(CONTENT_WRITE, MODIFY),
-    # Not built yet (#364); ApiBackend raises UnsupportedOperation. Gated already so that building
-    # them cannot add an ungated write.
-    "accept_suggestion": Gate(CONTENT_WRITE, MODIFY),
-    "create_cell_anchored_comment": Gate(COMMENT_CREATE, MODIFY),
+    # Accepting somebody's suggested deletion removes the text, exactly as deleting it would, and an id
+    # does not say which kind it is. So accepting costs what deleting costs. Rejecting changes nothing
+    # in the document, and neither does writing a suggestion, a suggested deletion included.
+    "accept_suggestion": Gate(CONTENT_DELETE, MODIFY),
+    "reject_suggestion": Gate(CONTENT_WRITE, MODIFY),
+    "docs_suggest": Gate(CONTENT_WRITE, MODIFY),
+    "docs_insert_comment": Gate(COMMENT_CREATE, MODIFY),
+    "sheets_insert_comment": Gate(COMMENT_CREATE, MODIFY),
+    "slides_insert_comment": Gate(COMMENT_CREATE, MODIFY),
 }
+
+
+# What a raw batch may ALSO need, by the requests inside it. Without this, `content.write` alone could post
+# a comment, accept a suggestion or delete a tab by wrapping it in a batch. It keeps the named operations
+# apart; it is not a wall against losing content, which `content.write` can always blank or shrink away.
+_BATCHES = ("docs_batch_update", "docs_suggest", "sheets_batch_update", "slides_batch_update")
+_ALSO_NEEDS = {
+    "insertComment": COMMENT_CREATE,
+    "updateCommentPost": COMMENT_EDIT,
+    "deleteComment": COMMENT_DELETE,
+    "deleteCommentReply": COMMENT_DELETE,
+    "acceptSuggestion": CONTENT_DELETE,
+}
+# Every other `delete...` needs `content.delete`, one Google adds later included, except these: they remove
+# formatting, a view or a label and leave the content alone.
+_DELETES_NO_CONTENT = {"deleteParagraphBullets", "deleteNamedRange", "deleteFilterView", "deleteBanding",
+                       "deleteConditionalFormatRule", "deleteDimensionGroup", "deleteDeveloperMetadata"}
+
+
+def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
+    # Google also accepts `delete_content_range` for `deleteContentRange` (measured 2026-12-23).
+    first, *rest = kind.split("_")
+    kind = first + "".join(word[:1].upper() + word[1:] for word in rest)
+    if kind == "addCommentReply":
+        # Resolving and reopening are replies too; see `_reply_gate`. Anything unrecognised needs both.
+        post = (body or {}).get("post") or {}
+        action = post.get("commentAction", "NO_COMMENT_ACTION_CHANGE")
+        if set(post) <= {"content", "commentAction"} and action in ("RESOLVE", "REOPEN"):
+            return [COMMENT_RESOLVE]
+        plain = set(post) <= {"content", "commentAction"} and action == "NO_COMMENT_ACTION_CHANGE"
+        return [COMMENT_REPLY] if plain else [COMMENT_REPLY, COMMENT_RESOLVE]
+    if kind in _ALSO_NEEDS:
+        return [_ALSO_NEEDS[kind]]
+    deletes = kind.startswith("delete") and kind not in _DELETES_NO_CONTENT
+    return [CONTENT_DELETE] if deletes and not suggesting else []       # a suggested deletion deletes nothing
+
+
+def _batch_needs(name: str, args: tuple, kwargs: dict) -> list[str]:
+    if name not in _BATCHES:
+        return []
+    requests = kwargs["requests"] if "requests" in kwargs else args[1]
+    return [need for request in requests for kind, body in request.items()
+            for need in _request_needs(kind, body, name == "docs_suggest")]
 
 
 @dataclass(frozen=True)
@@ -580,13 +629,14 @@ class PolicyBackend:
 
         def guarded(*args: Any, **kwargs: Any) -> Any:
             rule = gate.capability
-            capability = rule(*args, **kwargs) if callable(rule) else rule
-            if not self._policy.allows(capability):
-                log.warning("policy denied %s: capability %r is disabled", name, capability)
-                raise exc.ReadOnlyError(
-                    f"the {capability!r} capability is disabled for this server, so {name} "
-                    f"is refused. An operator enables it in configuration; it cannot be "
-                    f"turned on from here.")
+            first = rule(*args, **kwargs) if callable(rule) else rule
+            for capability in (first, *_batch_needs(name, args, kwargs)):
+                if not self._policy.allows(capability):
+                    log.warning("policy denied %s: capability %r is disabled", name, capability)
+                    raise exc.ReadOnlyError(
+                        f"the {capability!r} capability is disabled for this server, so {name} "
+                        f"is refused. An operator enables it in configuration; it cannot be "
+                        f"turned on from here.")
 
             scope = self._policy.scope_for(gate.access)
             if gate.file_scoped:

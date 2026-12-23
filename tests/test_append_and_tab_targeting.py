@@ -90,7 +90,7 @@ class TestAppendGoesToTheEnd:
         d, b = doc(tabs_shape(tab("t.0", 500)))
         d.append_text("tail")
         (_, _, requests), = b._writes
-        assert requests == [{"insertText": {"location": {"index": 499, "tabId": "t.0"},
+        assert requests == [{"insertText": {"endOfSegmentLocation": {"tabId": "t.0"},
                                             "text": "tail"}}]
 
     def test_it_does_not_write_to_index_1(self):
@@ -98,16 +98,15 @@ class TestAppendGoesToTheEnd:
         reintroduces a fallback would satisfy a looser test."""
         d, b = doc(tabs_shape(tab("t.0", 500)))
         d.append_text("tail")
-        index = b._writes[0][2][0]["insertText"]["location"]["index"]
-        assert index != 1, "appending to index 1 is writing to the START of the document"
-        assert index == 499
+        request = b._writes[0][2][0]["insertText"]
+        assert "location" not in request, "Google finds the end; an index we read may already be wrong"
 
     def test_the_legacy_shape_is_unchanged(self):
         d, b = doc({"body": {"content": [{"endIndex": 42}]}})
         d.append_text("tail")
         (_, _, requests), = b._writes
-        assert requests == [{"insertText": {"location": {"index": 41}, "text": "tail"}}]
-        assert "tabId" not in requests[0]["insertText"]["location"], (
+        assert requests == [{"insertText": {"endOfSegmentLocation": {}, "text": "tail"}}]
+        assert "tabId" not in requests[0]["insertText"]["endOfSegmentLocation"], (
             "the legacy shape carries no tab id, and inventing 't.0' would be sent as fact")
 
     def test_a_multi_tab_document_is_REFUSED_rather_than_resolved_to_tab_one(self):
@@ -119,7 +118,7 @@ class TestAppendGoesToTheEnd:
     def test_a_named_tab_on_a_multi_tab_document_works(self):
         d, b = doc(tabs_shape(tab("t.0", 10), tab("t.1", 777)))
         d.append_text("tail", tab_id="t.1")
-        assert b._writes[0][2][0]["insertText"]["location"] == {"index": 776, "tabId": "t.1"}
+        assert b._writes[0][2][0]["insertText"]["endOfSegmentLocation"] == {"tabId": "t.1"}
 
     def test_an_unknown_tab_names_the_ones_that_exist(self):
         d, _ = doc(tabs_shape(tab("t.0", 10), tab("t.1", 20)))

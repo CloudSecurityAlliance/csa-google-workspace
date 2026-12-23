@@ -61,13 +61,14 @@ None of which is to undersell what works: the library is **feature-complete for 
 roadmap** and **live-verified end-to-end against real Google**, behind **over 2,300 offline
 tests at 100% coverage of most modules**, with
 `ruff` and `mypy` clean in CI across Python 3.10–3.14. Shipped across Docs/Sheets/Slides: comment
-management, content read/write, Sheets comment→cell mapping, and Docs suggestions read. See
+management, content read/write, comments attached to exact text, cells and shapes, Sheets comment→cell mapping, and Docs
+suggestions (make, read, accept, reject). See
 [`CHANGELOG.md`](./CHANGELOG.md); design and phased plans under
 [`docs/superpowers/`](./docs/superpowers/).
 
-**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **58
+**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **60
 tools**, so an AI client can read documents, triage and write comments, and edit content through
-the library. Content writes landed in 0.13.0 and Docs suggestions in 0.20.0, so the server now
+the library. Content writes landed in 0.13.0 and reading Docs suggestions in 0.20.0, so the server now
 reaches everything the library does. Install with the `[mcp]` extra; see below.
 
 ## Setting up the Google side
@@ -148,12 +149,14 @@ doc = ws.open("https://docs.google.com/document/d/…/edit")   # -> Doc | Sheet 
 for c in doc.comments.filter(resolved=False):      # triage open comments
     print(c.author.display_name, c.content)
     c.reply("looking into it"); c.resolve()
-doc.create_comment("Please review section 3")
+doc.create_comment("Please review section 3")            # on the file as a whole
+doc.create_comment("Source?", quote="grew by 40%")       # on those words (Docs and Slides)
 
 # Content read + write (type-specific)
 doc.as_text()                                       # plain text of a Doc / Sheet grid / Slides deck
 doc.replace_text("draft", "final")                  # Doc & Slides;  doc.append_text / insert_text / delete_range too
-doc.suggestions                                     # Docs suggesting-mode edits (read-only)
+doc.replace_text("draft", "final", suggest=True)    # Docs: propose it instead of changing the text
+doc.suggestions                                     # what is proposed; doc.accept_suggestion(s.suggestion_id, s.fingerprint)
 doc.as_text(suggestions="accepted")                 # preview as if suggestions accepted / rejected
 
 sheet = ws.open(sheet_url)
@@ -607,7 +610,7 @@ guess — and so the model can explain a refusal instead of retrying it:
 Allowlist *reasons* are deliberately absent from all three: they are written for whoever
 reviews the configuration and may name people or unannounced work.
 
-**Tools** — 58, each with structured output and read-only/destructive annotations
+**Tools** — 60, each with structured output and read-only/destructive annotations
 (`tests/test_readme_tools.py` keeps this list equal to what the server actually registers):
 
 | | |
@@ -619,6 +622,7 @@ reviews the configuration and may name people or unannounced work.
 | **Comment** | `list_comments` · `get_comment` · `create_comment` · `reply_comment` · `resolve_comment` · `reopen_comment` · `edit_comment` · `delete_comment` · `export_comments` · `apply_comment_actions` |
 | **Write content** | `replace_text` · `append_text` · `insert_text` · `insert_slide_text` · `update_cells` · `append_rows` · `clear_cells` — all `content.write`, and **all destructive to what was there**; see above |
 | **Tabs** | `list_tabs` · `add_tab` (Sheets) · `list_document_tabs` · `add_document_tab` (Docs) — different resources, deliberately different names |
+| **Suggestions** (Docs) | `accept_suggestion` 🔒 · `reject_suggestion` — make one with `suggest=true` on `replace_text`, `insert_text`, `append_text` or `delete_range`. Accepting costs `content.delete`, because accepting a suggested deletion removes the text |
 | **Destroy structure** 🔒 | `delete_range` · `delete_tab` · `delete_document_tab` — `content.delete`. Separate from `content.write` because these reach what editing cannot: removing a tab or a Docs range. **Not a general "destruction" bound** — see the note below |
 | **Create** | `create_file` · `copy_file` |
 | **File lifecycle** 🔒 | `update_file` · `trash_file` · `share_file` · `update_file_permission` · `unshare_file` — each **on by default**, each still needing its capability *and* the file in the modify allowlist |
@@ -780,9 +784,9 @@ Counting rather than claiming, because the table below is long enough to be misc
 
 | | Google's server | Claude's connector | **csa-google-workspace** |
 |---|---|---|---|
-| MCP tools | 8 | 11 | **58** |
+| MCP tools | 8 | 11 | **60** |
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
-| Tools they do not have | — | — | **47** |
+| Tools they do not have | — | — | **49** |
 
 **Every tool either of them shipped then is here**, under the same name.
 The ones they did not have include comment tools, five content-write tools,
@@ -839,14 +843,14 @@ Hosted platforms — **Composio, Klavis AI, Pipedream, Zapier** — wrap the sam
 
 **Two of these are bigger than this project, and it is worth saying which.**
 `taylorwilsdon` covers 12+ Google services with 3095★ and enterprise auth (service accounts,
-Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 58 — Shared Drives,
+Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 60 — Shared Drives,
 revisions, Sheets formatting, Slides authoring, PDF ingestion, Calendar. If you want breadth,
 those are the answer and this is not.
 
 **What is actually only here**, checked against each of the above rather than assumed:
 
-- **A Sheets comment mapped to the cell it is about.** No MCP server can *create* a cell-anchored
-  comment through Google's Drive API, and `experiments/anchor-probe/`
+- **A Sheets comment mapped to the cell it is about,** whoever wrote it. A comment read through Google's Drive
+  API doesn't say which cell it is on, and `experiments/anchor-probe/`
   proved the anchor is an opaque `workbook-range` id. This project maps it anyway on the read
   side, by exporting XLSX and parsing `threadedComments`. `a-bonus` is the only other project
   that seriously engineers around the gap (deep-links plus native cell *notes*), and its
@@ -945,6 +949,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `read_file_content(includeComments)` | Fold threads into the text where they were left | ✅ ⁹ | ✅ | ✅ |
 | `replace_text` · `append_text` · `update_cells` · `append_rows` · `insert_slide_text` | **Edit an existing** Doc, Sheet or deck | ✗ | ✗ | ✅ |
 | `list_suggestions` · `read_file_content(suggestions=)` | Read suggestions, and preview a Doc as if they were accepted/rejected | ✗ | ✗ | ✅ ⁸ |
+| `accept_suggestion` · `reject_suggestion` · `suggest=true` on edits | Make, accept or reject a suggestion | ✗ | ✗ | ✅ |
 | `describe_configuration` + resources | The server explaining its own limits | ✗ | ✗ | ✅ |
 | `report_a_problem` | A bug report that assembles itself, safe to publish | ✗ | ✗ | ✅ |
 | `authenticate` | Browser consent from inside the MCP client | n/a *hosted* | n/a *built in* | ✅ |
@@ -981,9 +986,8 @@ cannot rename, share or trash anything". All three parts were wrong by v0.31.0: 
 default, there is no default profile, and `writer` may rename and trash. It also contradicted the
 profile table above it in this same file.)*
 ⁸ `list_suggestions` returns them as objects; `read_file_content(suggestions="accepted")`
-renders what the document would say. **Neither accepts nor rejects.** Google's Docs API has
-offered both since 2026-09-30; this server does not use them yet
-([#364](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/364)).
+renders what the document would say. Neither changes the document: `accept_suggestion` and
+`reject_suggestion` do (v0.56).
 ⁹ Added after the August comparison, from our 2026-09-16 capture or Google's documentation as of 2026-12-22. Not tested by us.
 
 ### The same table, by underlying API
@@ -1246,9 +1250,9 @@ not working, not broken, *unknown* — and never reported as the first.
 
 | | |
 |---|---|
-| **Accepting or rejecting a suggestion** | **Ours: not built yet** ([#364](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/364)). Google's Docs API has offered `acceptSuggestion` and `rejectSuggestion` to everyone since 2026-09-30. `Doc.suggestions` and `as_text(suggestions=…)` read and preview. |
-| **Cell-anchored comment creation** | **Ours: not built yet** ([#364](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/364)). The Sheets API has offered it since 2026-09-30, through `insertComment` with a `coordinate`. The Drive API this library uses cannot: an anchor sent that way is stored and then ignored by the editors (measured 2026-07-09). `create_comment(cell=…)` posts a file-level comment with a `#gid=…&range=…` link. A Docs comment *reusing* a real `kix.*` anchor from an existing comment **is** honoured (measured 2026-09-03). |
-| **Copying a file with its comments** | **Ours: not built yet** ([#339](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/339)). Drive has had `copyComments` since 2026-09-02, for open threads. `copy_file` does not pass it, so copies arrive with no comments. |
+| **Attaching a comment to text inside a Slides table, or in a Doc's headers, footers or footnotes** | **Ours: not searched.** `quote=` looks in the body of a Doc's tabs and in a deck's shapes, and says nothing was posted when the words are not there. |
+| **Copying resolved comments** | **Google's.** `copy_file(includeComments=true)` carries open threads to the same place in the copy. Drive leaves resolved ones behind (measured 2026-12-23). |
+| **Suggesting an edit in a Sheet or a deck** | **Google's.** Suggestions are a Docs feature. |
 | **Changing a file's or drive's access settings** | **Ours, and being reconsidered.** `writersCanShare`, `copyRequiresWriterPermission` and shared-drive restrictions are now **readable** (`get_file_restrictions`, `get_shared_drive`) and not writable. These are *meta-permissions* — policy about who may set policy — and the write side is **proposed** to arrive behind a `drive.admin` capability that would ship switched off, because a mistake there is not recoverable by Drive's trash or its revision history. Not built yet. |
 | **Making something public** | **Ours, deliberately, today.** `type="anyone"` is unreachable — `permissions.py` requires an email address — as a control against inducing a permission grant to an attacker-chosen address. **Proposed** to become a `share.public` capability that would ship switched off, because *re-restricting is not un-publishing*. Not built yet. |
 | **Writing Drive labels** | **Ours, and structural.** The `drive.labels` write scope is never requested, so no configuration permits relabelling. Unlike the rows above, a capability gate would **not** be equivalent: a gate binds this library's calls and does nothing for a stolen token, so the narrow scope is the control. |
@@ -1272,7 +1276,7 @@ This library is a building block for MCP servers / agents / automations acting *
 | [`docs/superpowers/specs/2026-07-20-csa-google-workspace-design.md`](./docs/superpowers/specs/2026-07-20-csa-google-workspace-design.md) | **The design spec.** Scope, two-axis architecture, API surface, error model, phasing. |
 | [`docs/superpowers/plans/`](./docs/superpowers/plans/) | The six phased, TDD implementation plans (foundations · comments · content read · cell-mapping · content write · suggestions read). |
 | [`research/google-drive-comments-reference.md`](./research/google-drive-comments-reference.md) | Canonical reference on how Drive/Sheets comments actually work: the 10 API methods, fields, resolution/deletion models, OAuth scopes, and the hard truth about the `anchor` field. |
-| [`research/docs-suggestions-reference.md`](./research/docs-suggestions-reference.md) | How Docs **suggestions** behave: readable here, with accepted/rejected previews. Google added accepting, rejecting and authors on 2026-09-30; not used here yet. |
+| [`research/docs-suggestions-reference.md`](./research/docs-suggestions-reference.md) | How Docs **suggestions** behave: readable since v0.20, and made, accepted and rejected here since v0.56. |
 | [`research/server-landscape.md`](./research/server-landscape.md) | Source-verified survey of prior-art servers that handle Google comments. |
 | [`docs/superpowers/specs/2026-07-23-mcp-server-design.md`](./docs/superpowers/specs/2026-07-23-mcp-server-design.md) | **The MCP server spec** (phase 2). Transport, tool surface, config, error mapping, security posture. |
 | [`research/mcp-server-design.md`](./research/mcp-server-design.md) · [`research/mcp-protocol-notes.md`](./research/mcp-protocol-notes.md) | **Superseded** by the spec above — earlier MCP design + protocol notes, kept for history only. |
@@ -1436,8 +1440,8 @@ the same thing.
 
 ## Three things worth knowing
 
-1. **This library reaches comments through the Google Drive API v3 — not the Sheets/Docs/Slides APIs** (it uses those for content). One comment API serves all three file types. (Sheets *notes* are separate and out of scope.) *(The editor APIs have had native comments of their own since 2026-09-30 — see [`research/comments-apis-2026-09.md`](./research/comments-apis-2026-09.md). Using them here is #364.)*
-2. **You cannot anchor a comment to a specific Sheets cell through the Drive API.** (The Sheets API now can: #364.) Google treats API-created anchors as unanchored; the real anchor is a `workbook-range` with an opaque id. Mapping a comment back to a cell requires exporting the sheet as XLSX and parsing the comment XML — the central hard problem, which the library solves (best-effort) via `comment.location` / `sheet.comments_by_cell()`.
+1. **This library reaches comments through the Google Drive API v3 — not the Sheets/Docs/Slides APIs** (it uses those for content). One comment API serves all three file types. (Sheets *notes* are separate and out of scope.) *(One exception since v0.56: a comment attached to exact text, a cell or a shape is created through that editor's own API, which is the only place Google offers it. It is the same comment, with the same id, in both.)*
+2. **You cannot anchor a comment to a specific Sheets cell through the Drive API.** `create_comment(cell=…)` uses the Sheets API, which can. Through Drive, Google treats API-created anchors as unanchored; the real anchor is a `workbook-range` with an opaque id. Mapping a comment back to a cell requires exporting the sheet as XLSX and parsing the comment XML — the central hard problem, which the library solves (best-effort) via `comment.location` / `sheet.comments_by_cell()`.
 3. **The space isn't greenfield, so the value is in the hard parts** — reliable read-side cell mapping and clean Docs/Sheets/Slides coverage — not merely "supporting comments." See [`server-landscape.md`](./research/server-landscape.md).
 
 ## Development
@@ -1452,9 +1456,9 @@ Everything above runs offline and gates CI. Two **opt-in** suites exercise real 
 are skipped unless their env vars are set:
 
 ```bash
-# Live API suite — real Docs/Sheets/Slides/Drive. Needs OAuth client secrets; a cached token
-# avoids re-consent, otherwise the first run opens a browser to log in:
-CSA_GW_INTEGRATION=1 CSA_GW_CLIENT_SECRETS=path/to/client_secret.json pytest tests/integration/
+# Live API suite — real Docs/Sheets/Slides/Drive. Needs the token `csa-google-workspace-mcp login`
+# saved; it never opens a browser itself. Every file it makes goes in the bin (`-n 4` needs pytest-xdist):
+CSA_GW_INTEGRATION=1 CSA_GW_TOKEN=~/.csa_google_workspace/token.json pytest -n 4 tests/integration/
 
 # Interactive OAuth suite — the login flow itself (token caching, file permissions, read-only
 # contract). Separate because it needs a human at a browser + touches the sensitive token:

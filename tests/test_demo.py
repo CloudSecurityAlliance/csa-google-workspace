@@ -377,7 +377,9 @@ class TestDiscoverableFromMcp:
             # destruction (`update_cells` overwrites just as thoroughly) and would make somebody
             # write a placeholder that looks like data. See
             # tests/test_cell_destruction_is_content_write.py.
-            "delete_range", "delete_tab", "delete_document_tab"}
+            "delete_range", "delete_tab", "delete_document_tab",
+            # Accepting a suggested deletion removes the text, so it costs what deleting costs.
+            "accept_suggestion"}
 
     @pytest.mark.parametrize("profile,expected", [
         # `content.delete` joins each set in v0.36.0. The `editor` (=writer) row is refused the

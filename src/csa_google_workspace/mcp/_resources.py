@@ -473,19 +473,17 @@ you, or a download the owner blocked. The refusal comes from Google and names it
 
 ## This project's limits — some deliberate, some not built yet
 
-**Accept or reject a suggestion.** Not built here yet. Google's API can do it, so do not say it is
-impossible: say this server cannot, and that a person can do it in the document. You *can* read
-suggestions (`list_suggestions`) and preview the outcome (`read_file_content(suggestions=...)`).
+**Attach a comment to text in a table on a slide, or in a header, footer or footnote.** Not built here
+yet. Everything else can be attached: `create_comment` takes the exact text, a cell, or a shape.
 
-**Create a comment anchored to a specific cell.** Not built here yet. `create_comment(cell=...)`
-posts a file-level comment carrying a link to the cell instead.
+**Assign a comment to somebody.** Not built here. Google emails them, so a person should do it.
 
 **Always say which cell or tab a spreadsheet comment is on.** A comment is matched by author, text and
 time; when two match equally, it gets no location at all. A location with an empty `tab` means the cell
 was found but its tab could not be read. Empty means unknown.
 
-**Copy a file with its comments.** Not built here yet. `copy_file` always produces a copy with
-none, so export them first with `export_comments` if they matter.
+**Copy a file with its resolved comments.** Google copies only the open ones, with
+`copy_file(includeComments=true)`. Export first with `export_comments` to keep the rest.
 
 **Permanently delete anything, or empty the trash.** There is no permanent delete here and no
 capability that empties the bin. The worst any configuration can do to a file is trash it, where

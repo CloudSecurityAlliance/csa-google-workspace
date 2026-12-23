@@ -253,8 +253,8 @@ class TestTheCeilingResource:
         assert "Google's limits" in body and "This project's limits" in body
 
     @pytest.mark.parametrize("subject", [
-        "Accept or reject a suggestion",          # ours: not built, #364
-        "anchored to a specific cell",            # ours: not built, #364
+        "Assign a comment",                       # ours: it emails somebody
+        "resolved comments",                      # Google's copy leaves them behind
         "Permanently delete",                     # deliberate, and a security property
         "access settings",                        # meta-permissions, out by choice
         "live formula",                           # removed from this layer in v0.30.13
@@ -262,14 +262,15 @@ class TestTheCeilingResource:
     def test_every_known_limit_is_named(self, subject):
         assert subject in self.text(), f"the ceiling does not mention {subject!r}"
 
-    @pytest.mark.parametrize("subject", ["Accept or reject a suggestion",
-                                         "anchored to a specific cell"])
-    def test_what_google_now_offers_is_listed_as_ours(self, subject):
-        """Both have been in Google's API since 2026-09-30. Under "Google's limits" a model says
-        nobody can do it; under ours it says this server cannot yet, which is the truth."""
+    def test_what_this_server_can_now_do_is_no_longer_listed_as_a_limit(self):
+        """Built in v0.56. A ceiling that still named them would stop a model from trying."""
+        assert "Accept or reject a suggestion" not in self.text()
+        assert "anchored to a specific cell" not in self.text()
+
+    def test_assigning_is_listed_as_ours_not_googles(self):
+        """Google's API can assign a comment, so "Google cannot" would be false."""
         googles, ours = self.text().split("## This project's limits")
-        assert subject not in googles
-        assert subject in ours
+        assert "Assign a comment" not in googles and "Assign a comment" in ours
 
     def test_a_limit_that_stops_being_one_is_removed(self):
         """"Revoke or downgrade a permission" was listed as the one gap that was not

@@ -31,6 +31,7 @@ Then it happened again. Google made both generally available on 2026-09-30, and 
 on saying they needed Developer Preview enrolment until 2026-12-22 (#541). NOT BUILT exists
 because neither of the other two kinds was true any more. The weekly API review now reports
 when Google's documents change, and tests three similar claims (`claims` in `specs/sources.json`).
+Both were built in v0.56 (#364), so those two messages are gone.
 """
 from __future__ import annotations
 
@@ -69,11 +70,13 @@ def _raises_unsupported(cls) -> dict[str, str]:
 
 
 class TestEveryRefusalIsClassified:
-    @pytest.mark.parametrize("cls", [ApiBackend, FakeBackend])
-    def test_there_are_refusals_to_check(self, cls):
-        """Vacuity guard. If a refactor moved these, every assertion below would pass while
-        checking nothing — which is the failure mode this repository keeps finding."""
-        assert _raises_unsupported(cls), f"no UnsupportedOperation found in {cls.__name__}"
+    def test_a_refusal_would_be_noticed(self):
+        """Vacuity guard. Neither backend refuses anything outright since v0.56, so the checks below pass
+        over nothing today. This proves they would see the next one."""
+        class Unlabelled:
+            def later(self):
+                raise exc.UnsupportedOperation("no")
+        assert list(_raises_unsupported(Unlabelled)) == ["later"]
 
     @pytest.mark.parametrize("cls", [ApiBackend, FakeBackend])
     def test_each_refusal_names_its_kind(self, cls):
@@ -109,21 +112,6 @@ class TestEveryRefusalIsClassified:
                 assert "PlaywrightBackend is required" not in src, (
                     f"{cls.__name__}.{name} still says a PlaywrightBackend is required. It is "
                     f"not: Google's own API has offered both operations since 2026-09-30.")
-
-
-class TestWhatGoogleNowOffersIsOurs:
-    """Generally available since 2026-09-30, so 'Google cannot' and 'enrol first' are both false."""
-
-    NOW_OURS = ("accept_suggestion", "create_cell_anchored_comment")
-
-    @pytest.mark.parametrize("name", NOW_OURS)
-    def test_it_is_described_as_not_built_with_an_issue(self, name):
-        with pytest.raises(exc.UnsupportedOperation) as raised:
-            getattr(ApiBackend(None), name)(*(["f"] + ["x"] * (1 if name == "accept_suggestion" else 2)))
-        message = str(raised.value)
-        assert message.startswith(NOT_BUILT)
-        assert re.search(r"#\d+", message), "name the issue, or nobody can ask for it"
-        assert "Developer Preview" not in message and "enrol" not in message
 
 
 class TestTheUpstreamMessagesSayWhatWouldUNLOCKThem:

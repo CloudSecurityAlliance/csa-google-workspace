@@ -56,18 +56,19 @@ SHEET_MIME = "application/vnd.google-apps.spreadsheet"
 
 # What each capability should permit — written independently of `_GATES`, on purpose.
 EXPECTED: dict[str, set[str]] = {
-    "comment.create": {"create_comment", "create_cell_anchored_comment"},
+    "comment.create": {"create_comment", "docs_insert_comment", "sheets_insert_comment",
+                       "slides_insert_comment"},
     "comment.reply": {"create_reply"},
     "comment.resolve": set(),          # reached through create_reply's dynamic gate; see below
     "comment.edit": {"update_comment", "update_reply"},
     "comment.delete": {"delete_comment", "delete_reply"},
     "content.write": {"docs_batch_update", "sheets_values_update", "sheets_values_append",
                       "sheets_values_clear", "sheets_batch_update", "slides_batch_update",
-                      "accept_suggestion", "docs_add_tab", "sheets_add_tab"},
+                      "reject_suggestion", "docs_suggest", "docs_add_tab", "sheets_add_tab"},
     # Structural destruction, as against editing. `sheets_values_clear` is deliberately NOT
     # here - blanking a range is content.write, decided 2026-09-01 and pinned by
     # tests/test_cell_destruction_is_content_write.py, which carries the reasoning.
-    "content.delete": {"docs_delete_range", "docs_delete_tab", "sheets_delete_tab"},
+    "content.delete": {"accept_suggestion", "docs_delete_range", "docs_delete_tab", "sheets_delete_tab"},
     "file.create": {"create_file", "copy_file"},
     "file.update": {"update_file_metadata"},
     "file.trash": {"trash_file"},
@@ -88,7 +89,11 @@ DELIBERATELY_EMPTY = frozenset({
 # How to call each gated method with arguments that would succeed if the policy allowed it.
 CALLS = {
     "create_comment": lambda b, f: b.create_comment(f, "x"),
-    "create_cell_anchored_comment": lambda b, f: b.create_cell_anchored_comment(f, "A1", "x"),
+    "docs_insert_comment": lambda b, f: b.docs_insert_comment(f, "x", start=1, end=2),
+    "sheets_insert_comment": lambda b, f: b.sheets_insert_comment(f, "x", sheet_id=0, row=0, column=0),
+    "slides_insert_comment": lambda b, f: b.slides_insert_comment(f, "x", object_id="o"),
+    "docs_suggest": lambda b, f: b.docs_suggest(f, []),
+    "reject_suggestion": lambda b, f: b.reject_suggestion(f, "s1"),
     "create_reply": lambda b, f: b.create_reply(f, "c1", "x"),
     "update_comment": lambda b, f: b.update_comment(f, "c1", "x"),
     "update_reply": lambda b, f: b.update_reply(f, "c1", "r1", "x"),
