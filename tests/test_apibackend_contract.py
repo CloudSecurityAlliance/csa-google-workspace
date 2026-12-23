@@ -86,11 +86,11 @@ class _Chain:
 # Two are excluded because they never reach `_errors.call` at all: `ApiBackend` raises
 # `UnsupportedOperation` for both, so there is no request to flag. Declared rather than filtered
 # by behaviour, so that if either ever becomes real the assertion below fails and somebody adds
-# the call deliberately - which matters, because both now EXIST in Google's Developer Preview
-# (see research/comments-apis-2026-09.md).
+# the call deliberately - which matters, because Google's API has offered both since 2026-09-30
+# and building them is #364.
 NOT_IMPLEMENTED_SO_NO_REQUEST = {
     "accept_suggestion": "ApiBackend raises UnsupportedOperation; no HTTP call is made",
-    "create_cell_anchored_comment": "same - the GA API cannot anchor a comment to a cell",
+    "create_cell_anchored_comment": "same - Sheets insertComment is not used here yet",
 }
 
 # How to call each write with arguments that reach `_errors.call`. Hand-written, because a
@@ -152,7 +152,7 @@ def test_every_write_is_exercised_by_this_file():
 
 
 def test_the_exclusions_are_still_unimplemented():
-    """Both now exist in Google's Developer Preview. If either becomes reachable here, the
+    """Google's API now offers both. If either becomes reachable here, the
     exclusion is wrong and this says so rather than leaving a write untested."""
     from csa_google_workspace import exceptions as exc
     from csa_google_workspace.backend import ApiBackend

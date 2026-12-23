@@ -4,6 +4,11 @@
 > "Suggesting mode" edits are a *different* system from comments; this documents what
 > the Docs API can and cannot do with them. See `../CHANGELOG.md` for history.
 
+> **Out of date in part (noted 2026-12-22).** Points 3, 4 and 5 below were true when measured. Since
+> 2026-09-30 the Docs API accepts, rejects and deletes suggestions (`acceptSuggestion`,
+> `rejectSuggestion`, `deleteSuggestion`), creates them (`writeControl.writeMode`), and gives each
+> suggestion's author where there is one. None of it is used here yet: #364.
+
 ---
 
 ## TL;DR

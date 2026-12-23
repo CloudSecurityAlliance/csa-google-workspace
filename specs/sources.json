@@ -1,0 +1,140 @@
+{
+  "code": [
+    "src"
+  ],
+  "claims": [
+    {
+      "claim": "Sheets has no suggestions, so there is nothing to list or accept there",
+      "where": "src/csa_google_workspace/mcp/_tools/suggestions.py",
+      "source": "sheets-v4-discovery.json",
+      "false_if": "[sS]uggestion"
+    },
+    {
+      "claim": "Slides has no suggestions, so there is nothing to list or accept there",
+      "where": "src/csa_google_workspace/mcp/_tools/suggestions.py",
+      "source": "slides-v1-discovery.json",
+      "false_if": "[sS]uggestion"
+    },
+    {
+      "claim": "Drive v3 has no patch method on comments or replies",
+      "where": "research/google-drive-comments-reference.md",
+      "source": "drive-v3-discovery.json",
+      "false_if": "^drive\\.(comments|replies)\\.patch$"
+    }
+  ],
+  "sources": [
+    {
+      "file": "drive-v3-discovery.json",
+      "kind": "discovery",
+      "url": "https://www.googleapis.com/discovery/v1/apis/drive/v3/rest",
+      "notes_url": "https://developers.google.com/feeds/drive-release-notes.xml",
+      "checked": "2026-12-23",
+      "sha256": "1496dd4e7fe4caa20cff5dd4a25aebfc5b068bc1d189d95aef92da42413e3026",
+      "canonical_sha256": "df68dccac3961a46b9a114921b17ac6b8f95f3d4717f2f5003a80c4b98442333",
+      "bytes": 269827,
+      "operations": 64,
+      "schemas": 54,
+      "version": "20261215",
+      "notes_seen": [
+        "a24ad5d41609",
+        "66312fa4168b",
+        "d0b51d4865d8",
+        "13718e67b56a",
+        "f6114d5a3be6",
+        "2ac7a19341c0",
+        "1c7730beea42",
+        "273cd10ed2bd",
+        "c6ef2b40bf8c",
+        "3ac382264056",
+        "51c8d49412d0",
+        "9f88ab2200eb",
+        "499f2b6b921c",
+        "afad29183c91",
+        "64452621eb35",
+        "388de41981f8",
+        "15f87da21b4d",
+        "bdab533fde98",
+        "e058b556528d",
+        "e7e8beedada0",
+        "562f9afba81d",
+        "7c11ec21a00e",
+        "68b1d6df4fcf",
+        "fea846cb46ed",
+        "c35b1b59fb74"
+      ]
+    },
+    {
+      "file": "docs-v1-discovery.json",
+      "kind": "discovery",
+      "url": "https://docs.googleapis.com/$discovery/rest?version=v1",
+      "notes_url": "https://developers.google.com/feeds/docs-release-notes.xml",
+      "checked": "2026-12-23",
+      "sha256": "9c5095b809ba9a7041000326d4f4c595eaded45a418afd1c5f0d4bed0483afd8",
+      "canonical_sha256": "23fc41eb8682e8697a6551190d4e93bbb85aa413bbf35377be26ce9ff41a94a9",
+      "bytes": 276657,
+      "operations": 3,
+      "schemas": 202,
+      "version": "20261217",
+      "notes_seen": [
+        "8ef17d719e7e",
+        "27e330aa8f1e",
+        "2abfdcefa1b8",
+        "e9c8e0a9c972",
+        "cf095614e258",
+        "9d99ff0678b9",
+        "6dbca8ff34b4",
+        "0e8b7e7dbaef",
+        "09a3b282526f",
+        "bf15891e5e68"
+      ]
+    },
+    {
+      "file": "sheets-v4-discovery.json",
+      "kind": "discovery",
+      "url": "https://sheets.googleapis.com/$discovery/rest?version=v4",
+      "notes_url": "https://developers.google.com/feeds/sheets-release-notes.xml",
+      "checked": "2026-12-23",
+      "sha256": "74d1041c3ec2c4217db42be8a38629e74c706fb932d86e6274d64d30c18d4ca2",
+      "canonical_sha256": "8ba457f7a7881d99b2175bc661e69e7e73efffa748f3fbf28cff84f5d02fafbf",
+      "bytes": 397897,
+      "operations": 17,
+      "schemas": 276,
+      "version": "20261216",
+      "notes_seen": [
+        "4e877a68dcd1",
+        "951655f02a91",
+        "1c3eb9f3f5dc",
+        "22fc822764ae",
+        "633df13aeeb4",
+        "e4cde252a437",
+        "aed3a713bae9",
+        "8f276118b208",
+        "4690269e12b4",
+        "e237a36ed102",
+        "3ffe03f1c367"
+      ]
+    },
+    {
+      "file": "slides-v1-discovery.json",
+      "kind": "discovery",
+      "url": "https://slides.googleapis.com/$discovery/rest?version=v1",
+      "notes_url": "https://developers.google.com/feeds/slides-release-notes.xml",
+      "checked": "2026-12-23",
+      "sha256": "3557183047cae49a1e3f04e9581b51524ec47b2fa7dd71e7e51a894b5502b90d",
+      "canonical_sha256": "e97ab6bfa1a40724e6747907645a43350ee6ed8e0e00926c9182cfafc3627c65",
+      "bytes": 250487,
+      "operations": 5,
+      "schemas": 155,
+      "version": "20261217",
+      "notes_seen": [
+        "907c3852da55",
+        "895f3717978a",
+        "b75b4c6ca37d",
+        "6e9411cdcb9d",
+        "e6d3ead1b382",
+        "aa55d3758376",
+        "3cf984003b6e"
+      ]
+    }
+  ]
+}

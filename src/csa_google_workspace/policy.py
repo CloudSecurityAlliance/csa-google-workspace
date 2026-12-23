@@ -484,8 +484,8 @@ _GATES: dict[str, Gate] = {
     "sheets_values_clear": Gate(CONTENT_WRITE, MODIFY),
     "sheets_batch_update": Gate(CONTENT_WRITE, MODIFY),
     "slides_batch_update": Gate(CONTENT_WRITE, MODIFY),
-    # API-impossible today; ApiBackend raises UnsupportedOperation. Gated anyway so a future
-    # PlaywrightBackend does not arrive ungated.
+    # Not built yet (#364); ApiBackend raises UnsupportedOperation. Gated already so that building
+    # them cannot add an ungated write.
     "accept_suggestion": Gate(CONTENT_WRITE, MODIFY),
     "create_cell_anchored_comment": Gate(COMMENT_CREATE, MODIFY),
 }

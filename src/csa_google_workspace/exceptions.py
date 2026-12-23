@@ -80,7 +80,7 @@ class UnsupportedOperation(CsaWorkspaceError):
     you want it on, it can be on."* Whether to let an AI do something is a **business and risk
     decision**, and a missing implementation quietly makes that decision on somebody's behalf.
 
-    Which means there are exactly **two** legitimate reasons to raise this, and a message that
+    Which means there are **three** legitimate reasons to raise this, and a message that
     does not say which one it is has answered the wrong question:
 
     * **UPSTREAM** — Google will not do it, or not yet. Legitimate, and it must cite the
@@ -92,7 +92,11 @@ class UnsupportedOperation(CsaWorkspaceError):
       message must say which setting, so the reply can be *"we gated that"* rather than
       *"that is unsupported"*.
 
-    A third use is a **bug** rather than a refusal — an undeclared gate, a file-scoped method
+    * **NOT BUILT** — Google offers it and this library does not yet. It must name the open issue.
+      Accepting a suggestion and anchoring a comment to a cell moved here from UPSTREAM when
+      Google made both generally available on 2026-09-30.
+
+    A further use is a **bug** rather than a refusal — an undeclared gate, a file-scoped method
     called without a file id — and those say "This is a bug" in the message on purpose.
 
     `tests/test_refusals_name_their_kind.py` asserts the property, because a message is the

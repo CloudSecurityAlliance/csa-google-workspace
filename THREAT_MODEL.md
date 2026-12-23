@@ -280,7 +280,7 @@ that the tree has since answered are omitted.
 
 - mode: bootstrap (re-audit shape; every load-bearing claim re-verified manually)
 - date: 2026-09-01
-- target: /Users/kurt/GitHub/CloudSecurityAlliance/csa-google-workspace @ d33034b (v0.38.0)
+- target: this repository @ d33034b (v0.38.0)
 - last_reviewed: d33034b / v0.38.0 — `origin/main` did not move during the audit
 - inputs: SECURITY.md, THREAT_MODEL.md (living, v0.28.0 → v0.37.0 delta), docs/security-audits/2026-08-27-defending-code-reference-harness-claude/, docs/superpowers/specs/2026-08-28-capability-model-mirrors-drive.md
 - owner: unset

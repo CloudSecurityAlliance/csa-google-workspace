@@ -25,7 +25,8 @@ most in the CSA MCP fleet.
 - **Serves** — the failure mode this project has actually suffered: two stale README claims found on
   2026-08-27, one describing a capability that had shipped **fifteen releases earlier**.
 - **Known limit** — it checks our docs against *our* code. It cannot catch a claim about **Google's**
-  API going stale, which is the other half and is unwatched.
+  API going stale, which is the other half: `api-review.yml` watches four of Google's API documents,
+  and nothing watches Drive Labels.
 - **Next review** 2026-12-16
 
 ## Dependency relock — `relock.yml` · auto-merge — `dependabot-auto-merge.yml`
@@ -57,8 +58,7 @@ most in the CSA MCP fleet.
 
 ## Gaps
 
-- **Nothing watches Google's API surface for drift** —
-  [CINO-PE #49](https://github.com/CloudSecurityAlliance-Internal/CINO-Engineering/issues/49).
-  The Docs API gained comments and suggestion accept/reject in Developer Preview, obsoleting two of
-  this project's own "API-impossible" claims, and **a human noticed**. GA is expected 2027-01.
+- **Google's API surface is checked weekly, not continuously.** `.github/workflows/api-review.yml`
+  compares `specs/` (Drive, Docs, Sheets, Slides) with Google's live documents and release notes, and
+  keeps one issue open while there is something to review. **Drive Labels is not covered.** It sees what Google publishes, so a change nobody documents still needs a probe.
 - **No Windows or macOS CI**, per the limit above.

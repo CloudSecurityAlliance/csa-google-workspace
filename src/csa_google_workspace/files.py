@@ -383,9 +383,10 @@ class FileCollection:
              parent_id: str | None = None) -> FileRef:
         """Duplicate a file. The copy is a new file with a new id — **and no comments.**
 
-        Drive does not copy comments and offers no way to ask it to: `files.copy` has no
-        comments parameter (Drive v2 had one; v3 does not). Measured 2026-08-31 — a copy of a
-        document carrying one anchored comment came back with none.
+        This method does not ask Drive for them. Since 2026-09-02 `files.copy` has a
+        `copyComments` option that copies the open threads; passing it is #339. Without it, a
+        copy of a document carrying one anchored comment came back with none (measured
+        2026-08-31).
 
         That matters more here than in a general Drive library: duplicating a reviewed document
         leaves the whole review behind, and the copy looks complete. Export first if the comments

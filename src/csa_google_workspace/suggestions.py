@@ -1,5 +1,5 @@
-"""Read Google Docs suggestions. Read-only: the Docs API has no accept/reject endpoint
-(verified by probe), and exposes no suggestion author."""
+"""Read Google Docs suggestions. Read-only: accept and reject are not built here yet (#364). The
+text runs read here carry no author; Google's newer `suggestions` list does."""
 from __future__ import annotations
 
 from collections import OrderedDict
