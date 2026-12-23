@@ -159,13 +159,6 @@ exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if TYPE_CHECK
 # from csa-google-gmail-calendar, which hit this when it set its gate to 100.
 exclude_also = [
     ":\\s*\\.\\.\\.\\s*$",
-    # A version-gated import can never be fully covered, because the gate runs PER VERSION:
-    # on 3.12+ the `typing` arm executes and the `typing_extensions` one does not, and on
-    # 3.10/3.11 the reverse. Excluding the statement is honest where a pragma on either arm
-    # would be a lie on half the matrix. `_schemas.py` has the only one, and what it guards
-    # is real - pydantic cannot introspect `typing.TypedDict` below 3.12 and fails SILENTLY,
-    # returning null structuredContent, which is why the CI matrix exists at all.
-    "if sys\\.version_info",
 ]
 # 100. `TESTING.md` says the standard is 100 and that a gate below the measured number cannot
 # fail - this repo spent a long time at 85 against a real 91, which left six points of silent
