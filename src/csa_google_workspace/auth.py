@@ -4,6 +4,8 @@ import json
 import os
 import subprocess  # nosec B404 - icacls only, fixed argv, no shell; see `_harden`
 import sys
+import tempfile
+import threading
 
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request
@@ -206,8 +208,11 @@ def _current_windows_principal() -> str:  # pragma: no cover - Windows-only; see
 
 def _icacls(*args: str) -> subprocess.CompletedProcess:  # pragma: no cover - Windows-only
     # Fixed argv, no shell, and every path is one this process constructed.
-    return subprocess.run(["icacls", *args], capture_output=True, text=True,  # nosec B603 B607
-                          check=False)
+    try:
+        return subprocess.run(["icacls", *args], capture_output=True, text=True,  # nosec B603 B607
+                              check=False)
+    except OSError as e:
+        return subprocess.CompletedProcess(args, 1, "", f"it could not be run ({e.strerror or e})")
 
 
 def file_is_owner_only(path: str) -> bool | None:
@@ -266,7 +271,7 @@ def _read_acl(path: str) -> tuple[list[str], bool] | None:  # pragma: no cover -
     inherited = False
     for raw in result.stdout.splitlines():
         line = raw.removeprefix(path).strip()
-        if not line or line.startswith("Successfully processed"):
+        if ":(" not in line:            # the closing summary, which Windows writes in its own language
             continue
         if "(I)" in line:
             inherited = True
@@ -313,8 +318,8 @@ def _unexpected_principals(path: str) -> list[str]:  # pragma: no cover - Window
     return _strays(acl[0]) if acl else []
 
 
-def _harden(path: str, fd: int | None = None) -> None:
-    """Restrict `path` to its owner, by whatever mechanism the platform actually has.
+def _harden(path: str, fd: int | None = None) -> bool:
+    """Restrict `path` to its owner, by whatever mechanism the platform actually has. False if it couldn't.
 
     On Windows `chmod`/`fchmod` are no-ops for the owner/group/other bits, so the POSIX calls
     below "succeeded" while changing nothing - `THREAT_MODEL.md` T5 cited them as its mitigation
@@ -337,14 +342,16 @@ def _harden(path: str, fd: int | None = None) -> None:
         if result.returncode == 0:
             for principal in _unexpected_principals(path):
                 _icacls(path, "/remove:g", principal)
-        if result.returncode != 0:
+        restricted = result.returncode == 0 and file_is_owner_only(path) is True
+        if not restricted:
             # Warn rather than refuse: failing the write would leave a user unable to log in at
             # all because an ACL tool was unavailable, and they would still have no token. The
             # warning goes to stderr, which is safe under stdio (only stdout carries JSON-RPC).
-            print(f"Warning: could not restrict {path} to your account; it inherits the "
-                  f"directory's permissions. icacls said: {result.stderr.strip() or 'nothing'}",
+            print(f"Warning: could not restrict {path} to your account; other "
+                  f"people on this machine may be able to read it. icacls said: {result.stderr.strip() or 'nothing'}",
                   file=sys.stderr)
-    elif fd is not None and hasattr(os, "fchmod"):
+        return restricted
+    if fd is not None and hasattr(os, "fchmod"):
         os.fchmod(fd, 0o600)
     else:
         # A DIRECTORY NEEDS THE EXECUTE BIT. 0o600 on a directory is not "tighter", it is
@@ -352,35 +359,75 @@ def _harden(path: str, fd: int | None = None) -> None:
         # branch above has no such distinction, which is exactly why it is easy to lose here:
         # a Windows-only test run cannot reach this line at all.
         os.chmod(path, 0o700 if os.path.isdir(path) else 0o600)
+    return True
 
 
 def _refuse_symlink(path: str) -> None:
-    """Explicit symlink check, because `O_NOFOLLOW` does not exist on Windows.
+    """Refuse to put a login where a link is.
 
-    The old guard was `getattr(os, "O_NOFOLLOW", 0)` - which on Windows is `| 0`, so the flag
-    read as present and the defence was absent. This check is NOT a replacement: on POSIX
-    `O_NOFOLLOW` is still passed and is the atomic one. This is racy by construction (the link
-    can appear between the check and the open) and only narrows the window on the platform that
-    has no atomic option at all. Windows symlinks and junctions are both reparse points and
-    `os.path.islink` reports both.
+    The write replaces the name, so a link would not be followed. But one there means somebody set this up on
+    purpose, or against us, and replacing it silently is wrong for both. Windows junctions are reported too.
     """
     if os.path.islink(path):
         raise OSError(errno.ELOOP, "refusing to write the token through a symlink", path)
 
 
-def _write_token(token_path: str, creds: Credentials) -> None:
+_ANY = object()
+_saving = threading.Lock()
+
+
+def _write_token(token_path: str, creds: Credentials, *, only_if: object = _ANY) -> bool:
+    """Save the login as a new private file, then put it in place in one step, so that nobody reads
+    half of one and a failure keeps the login that worked.
+
+    A refresh passes the version it began with as `only_if`. If somebody signed in since, nothing is saved
+    and this is False, because saving would undo it. The check is made at the last moment; between two
+    programs, one of them a terminal, a gap of microseconds is left."""
+    token_path = os.path.expanduser(token_path)
     token_dir = os.path.dirname(token_path)
     if token_dir and not os.path.isdir(token_dir):
         os.makedirs(token_dir, exist_ok=True)
         _harden(token_dir)              # only harden a dir we created; don't mutate a caller's (#4)
     _refuse_symlink(token_path)
-    # O_NOFOLLOW refuses a symlink at token_path (symlink/TOCTOU attack); the post-open harden
-    # enforces owner-only even when the file already existed, since O_TRUNC keeps a file's prior
-    # permissions (#17). Both are POSIX-only mechanisms; see `_harden` and `_refuse_symlink`.
-    fd = os.open(token_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(fd, "w") as f:
-        _harden(token_path, fd)
-        f.write(creds.to_json())
+    return write_private(token_path, creds.to_json().encode("utf-8"), only_if=only_if)
+
+
+def write_private(path: str, data: bytes, *, only_if: object = _ANY, copy_of: str | None = None) -> bool:
+    """Replace `path` in one step with a file only its owner can read, private before anything is in it.
+
+    What was private stays so: if that can't be done for a replacement, or a copy, nothing is written."""
+    was_private = file_is_owner_only(copy_of or path) is True
+    # `mkstemp` makes a file nobody else has open, owner-only on POSIX; `_harden` does the same on
+    # Windows. Replacing swaps the name itself, so a link put there meanwhile is not written through.
+    fd, fresh = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".csa-gw-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            try:
+                hardened = _harden(fresh, fd)
+            except OSError:                 # a disk without permissions
+                hardened = False
+            if was_private and not hardened:
+                raise OSError(f"{path} is private and its replacement could not be made so. It was left as it was.")
+            f.write(data)
+        with _saving:
+            current = only_if is _ANY or cache_version(path) == only_if
+            if current:
+                os.replace(fresh, path)
+        if not current:
+            os.unlink(fresh)
+        return current
+    except BaseException:
+        os.unlink(fresh)
+        raise
+
+
+def cache_version(path: str) -> tuple[int, int, int] | None:
+    """Which login file is in place now. Changes when it is replaced; None when there is none."""
+    try:
+        s = os.stat(path)
+    except OSError:
+        return None
+    return s.st_ino, s.st_mtime_ns, s.st_size
 
 
 # Where a client-secrets file comes from, said once. Every failure below ends with this,
@@ -523,16 +570,19 @@ def load_credentials(client_secrets: str, token_path: str, read_only: bool,
     `load_cached_credentials` instead, which has no such branch.
     """
     required = scopes_for(read_only)
-    token_path = os.path.expanduser(token_path_for(token_path, read_only))
+    given_path, token_path = token_path, os.path.expanduser(token_path_for(token_path, read_only))
+    version = cache_version(token_path)
     creds = None if force else _read_cached(token_path, required, read_only=read_only)
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
         _refresh(creds)
+        if not _write_token(token_path, creds, only_if=version):
+            return load_credentials(client_secrets, given_path, read_only)
     else:
         config = read_client_secrets(client_secrets)    # we open it; see read_client_secrets (#449)
         creds = InstalledAppFlow.from_client_config(config, required).run_local_server(port=0)
-    _write_token(token_path, creds)
+        _write_token(token_path, creds)
     return creds
 
 
@@ -547,7 +597,7 @@ def load_cached_credentials(token_path: str, read_only: bool) -> Credentials:
     No `client_secrets` argument is needed: `to_json()` persists client_id/client_secret/
     token_uri into the cache, so a cached token is self-sufficient for refresh.
     """
-    token_path = os.path.expanduser(token_path_for(token_path, read_only))
+    given_path, token_path = token_path, os.path.expanduser(token_path_for(token_path, read_only))
     if not os.path.exists(token_path):
         raise AuthError(
             "no cached credentials" + (
@@ -556,6 +606,7 @@ def load_cached_credentials(token_path: str, read_only: bool) -> Credentials:
                 "CSA_GW_READ_ONLY=1 set." if read_only else ""))
     # `_read_cached` now raises `ScopesMissingError` (naming the scopes) rather than returning
     # None for a scope-short token, so a None here means only "nothing loadable".
+    version = cache_version(token_path)
     creds = _read_cached(token_path, scopes_for(read_only), read_only=read_only,
                          explain_missing_scopes=True)
     if creds is None:
@@ -564,6 +615,8 @@ def load_cached_credentials(token_path: str, read_only: bool) -> Credentials:
         return creds
     if creds.expired and creds.refresh_token:
         _refresh(creds)
-        _write_token(token_path, creds)     # persist the refreshed token
+        if not _write_token(token_path, creds, only_if=version):
+            # Somebody signed in, or another worker refreshed, meanwhile. Use theirs.
+            return load_cached_credentials(given_path, read_only)
         return creds
     raise AuthError("cached credentials are invalid and cannot be refreshed")

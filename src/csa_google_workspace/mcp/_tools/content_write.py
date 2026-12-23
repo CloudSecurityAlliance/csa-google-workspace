@@ -65,7 +65,7 @@ def _suggesting(doc: Any, suggest: bool) -> dict[str, bool]:
 
 
 def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> None:
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def replace_text(fileId: str, find: str, replace: str, matchCase: bool = True,
                      suggest: bool = False) -> EditOut:
@@ -115,7 +115,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         return {"file_id": doc.id, "type": doc.type, "occurrences_changed": None,
                 "detail": f"{'suggested adding' if suggest else 'appended'} {len(text)} character(s){where}"}
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def update_cells(fileId: str, a1Range: str, values: list[list[Any]]) -> EditOut:
         """Write a rectangle of values into a spreadsheet.

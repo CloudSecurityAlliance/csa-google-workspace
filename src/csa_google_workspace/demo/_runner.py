@@ -99,7 +99,8 @@ class Runner:
         except Exception as error:                       # noqa: BLE001 - reported, not raised
             elapsed = time.monotonic() - started
             status = "skipped" if step.optional else "failed"
-            return Outcome(step, status, f"{type(error).__name__}: {error}", seconds=elapsed)
+            return Outcome(step, status, f"{type(error).__name__}: {error}", seconds=elapsed,
+                           error=type(error).__name__)
 
         elapsed = time.monotonic() - started
         content = result.structured_content
@@ -108,7 +109,7 @@ class Runner:
                 step.captures(state, content)
             except Exception as error:                   # noqa: BLE001
                 return Outcome(step, "failed", f"could not read the result: {error}",
-                               result=content, seconds=elapsed)
+                               result=content, seconds=elapsed, error=type(error).__name__)
         return Outcome(step, "ok", result=content, seconds=elapsed)
 
 
@@ -121,8 +122,9 @@ def coverage(server: Any, report: Report) -> tuple[set[str], set[str], dict[str,
     return exercised, untouched, excused
 
 
-def render(server: Any, report: Report) -> str:
-    """The summary a person reads, and the body of a feedback issue."""
+def render(server: Any, report: Report, *, public: bool = False) -> str:
+    """The summary a person reads. `public` is the one for a feedback issue: it leaves out what errors
+    said, since they quote file names and ids, and who the files were shared with."""
     exercised, untouched, excused = coverage(server, report)
     registered = len(asyncio.run(server.list_tools()))
     counted = len(exercised) + len(excused)
@@ -145,7 +147,8 @@ def render(server: Any, report: Report) -> str:
         lines.append("")
         lines.append("```")
         for outcome in outcomes:
-            detail = f"  - {outcome.detail}" if outcome.detail else ""
+            said = outcome.error if public and outcome.error else outcome.detail
+            detail = f"  - {said}" if said else ""
             lines.append(f"{mark[outcome.status]}  {outcome.step.tool:24}"
                          f"{outcome.step.narrate}{detail}")
         lines.append("```")
@@ -159,7 +162,9 @@ def render(server: Any, report: Report) -> str:
     if excused:
         lines += ["### Cannot be automated", "",
                   *(f"- `{name}` — {why}" for name, why in sorted(excused.items())), ""]
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    shared_with = report.state.get("share_with")
+    return text.replace(shared_with, "(the --share address)") if public and shared_with else text
 
 
 def narrator(echo: Callable[[str], None], *, teach: bool) -> Callable[[str, Any], None]:

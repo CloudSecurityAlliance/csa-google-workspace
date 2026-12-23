@@ -110,7 +110,7 @@ class TestBackupsAreCappedNotUnbounded:
             configure(path)
         kept = self._bak(tmp_path)
         assert kept == sorted(kept)[-len(kept):]
-        assert kept[-1].endswith("20260108-000000"), f"newest not kept: {kept}"
+        assert ".bak.20260108-000000" in kept[-1], f"newest not kept: {kept}"
 
     def test_one_backup_is_still_taken(self, tmp_path):
         """The reason backups exist survives the cap: a second run must not destroy the copy of

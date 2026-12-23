@@ -175,7 +175,8 @@ CLI or a server:
 - **Local, single-user** (a CLI, or the bundled MCP server over stdio) — `from_oauth` +
   `token.json` at mode `0o600` is appropriate. The token belongs to the person at the keyboard
   and never leaves their machine; this is the same trust domain as any other credential in their
-  home directory. Written with `O_NOFOLLOW` and `fchmod` against symlink/TOCTOU.
+  home directory. Written to a new private file that then replaces the old one in one step; a link in its
+  place is refused.
 - **Hosted, multi-user** — `from_oauth` is **not** appropriate, and neither is a token file.
   `run_local_server()` cannot run on a headless host, and one file cannot isolate many users.
   The embedder owns OAuth acquisition, refresh, and storage via

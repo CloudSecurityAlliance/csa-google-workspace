@@ -34,6 +34,7 @@ from ..policy import (
     FILE_TRASH,
     FILE_UPDATE,
 )
+from . import _flavours
 
 # Tool name -> the capability a call to it can require, or None for a read.
 #
@@ -150,6 +151,8 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
 }
 
 
-def reachable_capabilities() -> frozenset[str]:
-    """Capabilities some tool in this server can actually require."""
-    return frozenset(c for c in TOOL_CAPABILITIES.values() if c is not None)
+def reachable_capabilities(flavour: str = _flavours.DEFAULT_FLAVOUR) -> frozenset[str]:
+    """Capabilities some tool in this server can actually require, given which tools it offers."""
+    offered = _flavours.permitted(flavour)
+    return frozenset(c for tool, c in TOOL_CAPABILITIES.items()
+                     if c is not None and (offered is None or tool in offered))

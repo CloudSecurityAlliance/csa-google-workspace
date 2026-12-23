@@ -71,8 +71,10 @@ from typing import Any
 # silently rewrites what somebody said is wrong about the record. A visible `␛` also says
 # something true and useful on its own - that this text arrived carrying a terminal escape,
 # which is not something a person writing "can I have access please" does by accident.
-_CONTROLS = {code: chr(0x2400 + code) for code in range(0x20) if code not in (0x09, 0x0A, 0x0D)}
+_CONTROLS: dict[int, str] = {code: chr(0x2400 + code) for code in range(0x20) if code not in (0x09, 0x0A, 0x0D)}
 _CONTROLS[0x7F] = "\N{SYMBOL FOR DELETE}"
+# Each of these is ESC and a letter in one character, so show it as that. Not 0x85: it is a line break.
+_CONTROLS |= {code: "\N{SYMBOL FOR ESCAPE}" + chr(code - 0x40) for code in range(0x80, 0xA0) if code != 0x85}
 
 # `request_message` is the only field here written by somebody with NO access to the file, and
 # the only one that is short by nature - it is a note on a "Request access" click, not a

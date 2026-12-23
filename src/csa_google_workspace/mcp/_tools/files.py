@@ -167,7 +167,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination not in ("rows", "csv", "sheet", "file"):
             raise ValueError(f"destination must be one of rows, csv, sheet, file - "
                              f"not {destination!r}")
-        inv = get_workspace().files.inventory(
+        workspace = get_workspace()
+        inv = workspace.files.inventory(
             query=query, file_ids=fileIds, subject=subject, limit=limit,
             include_comments=includeComments, order_by=orderBy)
         out = inventory_out(inv, destination=destination)
@@ -183,7 +184,6 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, inv.rows)
         elif destination == "sheet":
-            workspace = get_workspace()
             name = sheetName or f"Work inventory - {subject or 'files'} - {inv.generated_at[:10]}"
             if _export.xlsx_supported():
                 # Same reasoning as the comment register: upload a formatted workbook and let
@@ -214,7 +214,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                 path, default_dir=export_dir,
                 doc_name=f"inventory-{subject or 'files'}",
                 stamp=_time.strftime("%Y%m%d-%H%M%S"), suffix=_export.CSV_SUFFIX)
-            target.write_text(_export.to_csv(columns, inv.rows), encoding="utf-8")
+            written = _export.write_new(target, _export.to_csv(columns, inv.rows).encode("utf-8"))
+            target, note = written, note.replace(target.name, written.name)
             out["written_path"] = str(target)
             out["detail"] += " " + (note or f"Written to {target}.")
         out["columns"] = columns
@@ -379,7 +380,7 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         return permission_out(get_workspace().files.share(
             fileId, emailAddress, role, notify=sendNotification))
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def update_file_permission(fileId: str, permissionId: str, role: str) -> PermissionOut:
         """Change what an existing share allows — usually a DOWNGRADE, e.g. writer to reader.

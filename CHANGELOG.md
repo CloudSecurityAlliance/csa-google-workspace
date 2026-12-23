@@ -6,11 +6,35 @@
 > are not a record of what was released.
 >
 > **On PyPI:** 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4, 0.2.5, 0.3.1, 0.11.0,
-> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
+> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
-## Unreleased
+## 2026-12-23 — v0.56.0 (attached comments, suggestions, and a security audit)
+
+### Security
+Found by an audit of this version before its release. The first is the one to act on.
+
+- **Read-only mode ignored what you said could be read.** With `CSA_GW_READ_ONLY=1`, searching, opening and downloading
+  reached everything the account can see. Nothing could be changed. **0.11.0 to 0.55.1:** `CSA_GW_ALLOWLIST_READ` had no
+  effect in this mode. **0.11.0 to 0.30.14:** without a list, reading should have been refused, and wasn't. Upgrade; until
+  then, don't rely on read-only mode to limit what is read.
+- **A comma inside a link could open every file.** A link such as `…/edit?x=1,*` in an allowlist was read as a link and
+  "every file". `*` now has to be on a line of its own, and a mistake elsewhere in the list stops the server.
+- **Signing in as somebody else now takes effect everywhere at once.** Parts of a running server went on using the
+  previous account, while `auth_status` named the new one.
+- **Exports never replace a file.** Two in the same second, or one meeting an older file, could.
+- **`apply_comment_actions` leaves other files alone.** It rewrote any `.csv` it was given, register or not. If you save
+  the register while it runs, yours is kept.
+- **On Windows, a register can't be sent to or read from a `\\server` path the model names.** Your own `CSA_GW_EXPORT_DIR`
+  can still be one, and a network drive with a letter counts as part of your machine. A private login file is no longer replaced by one that couldn't be made private.
+- **Five more tools are marked as replacing something,** so clients that ask first will: `apply_comment_actions`,
+  `edit_comment`, `replace_text`, `update_cells`, `update_file_permission`.
+- **For Python callers:** a raw batch needs `file.share` to touch protected ranges, and can't accept, reject or delete a
+  suggestion. Use the methods that check the fingerprint.
+- **Smaller:** errors are cleaned of terminal codes, like results. The log holds a file's id, never the link you gave.
+  `configure --print` shows only this server's settings. A web page somebody uploaded is saved as `.html.txt`. The
+  demonstration's public feedback leaves out what errors said.
 
 ### Added
 - **Comments attached to what they are about** (#364). `create_comment` takes `quote` (the exact words, in a Doc or a
@@ -24,10 +48,14 @@
 - **A weekly check of Google's published API documents** (#541). `scripts/api_review.py` and
   `.github/workflows/api-review.yml` compare `specs/` with the live documents and release notes, and keep one issue
   open while there is something to review.
-- **`modified_by_me_time` from `search_files` and `list_recent_files`** (#538): when you last edited it, beside `modified_time`, which is the
-  latest edit by anybody. Null if you never did.
+- **`modified_by_me_time` from `search_files` and `list_recent_files`** (#538): when you last edited it, beside
+  `modified_time`, which is the latest edit by anybody. Null if you never did.
 
 ### Fixed
+- **`authenticate` works.** Signing in from the chat always failed at the last step. `login` in a terminal was fine.
+- **A server narrowed with `CSA_GW_FLAVOUR` or `CSA_GW_READ_ONLY` no longer lists abilities it doesn't have.**
+- **Comments shown inside a file's text** say they are placed by matching the quoted words, and none goes missing when two
+  quotes overlap.
 - **A new major version of `mcp` (3) or `oauthlib` (5) is no longer installed untested** (#518).
 - **`nearest_text` is gone from the documented `context_kind` values** (#492). It could never be returned. In a Doc, a
   comment on something without text arrives as `no_quote`, as it always has.
@@ -52,6 +80,7 @@
   match is certain since #290, and `export_comments` now tells the model to use it.
 
 ### Changed
+- **`CSA_GW_READ_ONLY` must be a yes or no.** Blank means no. Anything else stops the server; a typo used to mean read-write.
 - **A comment on a cell must name its tab when the spreadsheet has more than one.** "B2" alone is refused: it could mean
   any of them. Attached comments hold at most 2,048 bytes, which is Google's limit.
 - **`google-api-python-client` 2.201.0 or later is required,** the first that knows the settings these features use.

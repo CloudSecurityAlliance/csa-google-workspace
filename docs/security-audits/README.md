@@ -28,6 +28,7 @@ Newest first.
 <!-- BEGIN GENERATED INDEX -->
 | audit | date | tool | model | interaction | automation | depth | findings | remediation |
 |---|---|---|---|---|---|---|---|---|
+| [2026-12-23 · Codex](2026-12-23-codex-gpt6/) | 2026-12-23 | codex + codex-exec-read-only | gpt-6.2-astra | light | mostly-automated | adversarial | 29 total · 9 exploitable · 18 hardening | complete |
 | [2026-09-01 · ChatGPT Codex / GPT-5](2026-09-01-chatgpt-codex-gpt5/) | 2026-09-01 | codex + chatgpt-codex-local-repository | gpt-5 | light | assisted | standard | 3 total · 0 exploitable · 2 hardening | complete — see [REMEDIATION.md](2026-09-01-chatgpt-codex-gpt5/REMEDIATION.md); threat-model rows deferred by decision |
 | [2026-09-01 · defending-code-reference-harness / claude (re-audit)](2026-09-01-defending-code-reference-harness-claude/) | 2026-09-01 | claude-code + anthropics/defending-code-reference-harness | claude-opus-5 | heavy | assisted | adversarial | 43 threats · 9 flaws · 10 guards-that-cannot-fail · 1 refuted · 1 fixed upstream mid-audit | not started — 25 issues filed (#308-#332); #1 was already fixed upstream by #305. Fixing deferred to a separate session |
 | [2026-08-27 · defending-code-reference-harness / claude](2026-08-27-defending-code-reference-harness-claude/) | 2026-08-27 | claude-code + anthropics/defending-code-reference-harness | claude-opus-5 | heavy | assisted | adversarial | 35 total · 1 exploitable · 15 hardening | in progress — see [REMEDIATION.md](2026-08-27-defending-code-reference-harness-claude/REMEDIATION.md) |
@@ -52,15 +53,15 @@ looked for, which is the reason this table exists.
 <!-- BEGIN GENERATED COVERAGE -->
 | group | first covered by |
 |---|---|
-| `src/csa_google_workspace/` — top level | **partial** — 22/26 at 2026-09-01 · 68% of lines |
+| `src/csa_google_workspace/` — top level | **partial** — 22/26 at 2026-09-01 · 67% of lines |
 | `documents/` — per-type content | 2026-07-22 · claude-code |
 | `mcp/` — server, auth flow, config, resources | **partial** — 15/16 at 2026-09-01 · 80% of lines |
 | `mcp/_tools/` — the tool registrations | 2026-08-27 · claude-code · 50% of lines |
-| `demo/` | 2026-08-27 · claude-code · 81% of lines |
-| `tests/` as code | **partial** — 13/165 at 2026-09-01 · 11% of lines |
-| `.github/workflows/` | **partial** — 6/7 at 2026-09-01 · 82% of lines |
+| `demo/` | 2026-08-27 · claude-code · 80% of lines |
+| `tests/` as code | **partial** — 13/168 at 2026-09-01 · 11% of lines |
+| `.github/workflows/` | 2026-12-23 · codex · 98% of lines |
 | packaging and secret-scanning config | 2026-08-27 · claude-code · 76% of lines |
-| `scripts/` | **partial** — 6/8 at 2026-09-01 · 46% of lines |
+| `scripts/` | 2026-12-23 · codex · 100% of lines |
 | `experiments/` | **not yet audited** |
 | `research/` | **not yet audited** |
 <!-- END GENERATED COVERAGE -->

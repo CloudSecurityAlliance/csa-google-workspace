@@ -9,6 +9,7 @@ import contextlib
 import functools
 import inspect
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import Any
@@ -17,7 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from ... import exceptions as exc
-from ...workspace import Workspace
+from ...workspace import Workspace, parse_file_id
 from .. import _untrusted
 
 log = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_h
                        open_world_hint=True)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                         open_world_hint=True)
+# Not only deleting: the protocol means anything that is not purely an addition, so replacing words and
+# changing who has access count. Clients decide from this whether to ask the user first.
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False,
                               open_world_hint=True)
 
@@ -87,7 +90,10 @@ def _errors(fn):
 def _recorded(fn, kwargs):
     """Run the body, turning our exceptions into `ToolError` and recording the outcome."""
     started = time.monotonic()
-    file_id = kwargs.get("fileId") or kwargs.get("file_id")
+    # The id alone, never what was sent: that can be a link with a key in it, or lines made to look like ours.
+    file_id = parse_file_id(str(kwargs.get("fileId") or kwargs.get("file_id") or ""))
+    if not re.fullmatch(r"[\w-]+", file_id):
+        file_id = ""
     log.debug("%s called%s", fn.__name__, f" on {file_id}" if file_id else "")
     try:
         yield
@@ -170,7 +176,9 @@ def _refused(fn, started, cause, translated):
     carries a title will not be on it.
     """
     log.info("%s refused after %s: %s", fn.__name__, _took(started), type(cause).__name__)
-    return translated
+    # Errors quote names other people chose, and reach the same terminal a result does.
+    # A lone return is kept in results, where CSV needs it. An error never does.
+    return ToolError(_untrusted.scrub(str(translated)).replace("\r", "\N{SYMBOL FOR CARRIAGE RETURN}"))
 
 
 def _require(doc: Any, attr: str, what: str):

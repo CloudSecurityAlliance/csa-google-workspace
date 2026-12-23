@@ -250,7 +250,7 @@ class TestFeedback:
         from csa_google_workspace.demo._feedback import issue_body
         report = Runner(server).run(prefix="demo-secret-prefix", folder_name="Secret folder",
                                     share_with="private@example.com")
-        body = issue_body("a comment", render(server, report))
+        body = issue_body("a comment", render(server, report, public=True))
         ids = [value for key, value in report.state.items()
                if key.endswith("_id") and isinstance(value, str)]
         assert ids, "the run produced no ids, so this test is not checking anything"

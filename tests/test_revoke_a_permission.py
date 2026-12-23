@@ -190,10 +190,10 @@ class TestTheToolsSayWhatTheyDo:
         described = {t.name: (t.description or "") for t in asyncio.run(app.list_tools())}
         assert "update_file_permission" in described["unshare_file"]
 
-    def test_revoking_is_annotated_destructive_and_downgrading_is_not(self):
-        """Removing access is destructive; changing a role is a write. A client set to prompt
-        on destructive actions should stop on one and not the other."""
+    def test_revoking_and_changing_a_role_are_both_annotated_destructive(self):
+        """Changing a role was not, on the view that it is a downgrade. It can also make a reader a
+        writer, and `share_file` is marked for giving exactly that access (v0.56 audit)."""
         app, _ = server()
         annotations = {t.name: t.annotations for t in asyncio.run(app.list_tools())}
         assert annotations["unshare_file"].destructive_hint is True
-        assert annotations["update_file_permission"].destructive_hint is False
+        assert annotations["update_file_permission"].destructive_hint is True

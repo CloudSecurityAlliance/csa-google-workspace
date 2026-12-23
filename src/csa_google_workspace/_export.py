@@ -29,6 +29,8 @@ without the code guessing, which beats both guessing and refusing.
 """
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Any
 
 # What the export REPORTS.
@@ -392,9 +394,9 @@ def resolve_export_path(path: str | None, *, default_dir: str | None, doc_name: 
       * **directories are never created**, so a path cannot conjure a tree;
       * the caller reports the resolved absolute path, because visibility is the last control.
     """
-    from pathlib import Path
     given = (path or "").strip()
     told_where = False
+    refuse_network_path(given)
 
     if not given:
         given = f"{_slug(doc_name)} comments {stamp}{suffix}"
@@ -430,6 +432,40 @@ def resolve_export_path(path: str | None, *, default_dir: str | None, doc_name: 
     if told_where:
         note += f"Written to {target}. "
     return target, note
+
+
+def refuse_network_path(given: str) -> None:
+    """The path comes from the model. On Windows these name another machine, or a device, and only looking
+    is enough to contact it. An operator who wants a share sets it as the export folder."""
+    if given.strip().replace("\\", "/").startswith("//"):
+        raise ValueError("a network or device path can't be used here. Give a file on this machine; to export "
+                         "to a share, set CSA_GW_EXPORT_DIR to it.")
+
+
+def write_new(target: Path, data: bytes) -> Path:
+    """Write a file that was not there before, and say where. A taken name gets -2, -3 and so on."""
+    n = 1
+    while True:
+        path = target if n == 1 else target.with_name(f"{target.stem}-{n}{target.suffix}")
+        try:
+            # `x` never replaces a file. It refuses a link too, except on Windows, which follows one
+            # that points nowhere and creates the file at the other end.
+            if os.path.islink(path):
+                raise FileExistsError(path)
+            f = open(path, "xb")            # noqa: SIM115 - closed below, after its identity is noted
+            break
+        except FileExistsError:
+            n += 1
+    ours = os.fstat(f.fileno())
+    try:
+        with f:
+            f.write(data)
+    except OSError as e:
+        # A cut-off file would look finished. Only ours, though: the name may be somebody else's by now.
+        if os.path.lexists(path) and os.path.samestat(ours, os.lstat(path)):
+            path.unlink()
+        raise ValueError(f"could not save {path.name}: {e.strerror}.") from e
+    return path
 
 
 # ── Excel ───────────────────────────────────────────────────────────────────────────────

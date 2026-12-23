@@ -729,7 +729,7 @@ The first narrates each step and waits; the second runs unattended.
 It creates a dated folder in your Drive, then for **each** of a Doc, a Sheet and a deck:
 creates the file, adds text, edits it, removes it, comments, replies, edits the comment,
 resolves it, reopens it, deletes it, exports it, reads its permissions, copies it, renames it
-and shares it — then searches for what it made and clears up after itself.
+and, if you pass `--share EMAIL` (or set `CSA_GW_DEMO_SHARE` and aren't using `--auto`), shares it and takes that back — then searches for what it made and clears up after itself.
 
 Every operation against every file type, on purpose: comments are one uniform Drive API across
 the three, and content is three separate ones. That seam is where the bugs live.
@@ -947,7 +947,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `export_comments` | Every comment as **flat rows for a spreadsheet or another tool** — with the passage or the cell's contents | ✗ | ✗ | ✅ |
 | `export_file_inventory` | A **dated snapshot of one person's document footprint** for a work handoff — every file they edited or commented on, with empty columns for your own summary and tags | ✗ | ✗ | ✅ |
 | `apply_comment_actions` | Fill the register in and **apply it back** — bulk replies and resolves, safe to re-run | ✗ | ✗ | ✅ |
-| `read_file_content(includeComments)` | Fold threads into the text where they were left | ✅ ⁹ | ✅ | ✅ |
+| `read_file_content(includeComments)` | Fold threads into the text, each marked where its quoted words appear | ✅ ⁹ | ✅ | ✅ |
 | `replace_text` · `append_text` · `update_cells` · `append_rows` · `insert_slide_text` | **Edit an existing** Doc, Sheet or deck | ✗ | ✗ | ✅ |
 | `list_suggestions` · `read_file_content(suggestions=)` | Read suggestions, and preview a Doc as if they were accepted/rejected | ✗ | ✗ | ✅ ⁸ |
 | `accept_suggestion` · `reject_suggestion` · `suggest=true` on edits | Make, accept or reject a suggestion | ✗ | ✗ | ✅ |

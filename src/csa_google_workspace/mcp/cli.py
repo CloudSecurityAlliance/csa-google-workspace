@@ -8,6 +8,7 @@ exactly one verb, and the parsing must not be the interesting part of this file.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -121,7 +122,7 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         # whose `python3` is macOS's 3.9, below our floor. The README documented the fix (an
         # absolute path) for months, which asked the user to know their own home directory and
         # hand-edit shared JSON. This writes it instead.
-        from ._desktop import config_path, configure, launch_command
+        from ._desktop import SERVER_KEY, config_path, configure, launch_command
         rest = argv[1:]
         show_only = bool(rest) and rest[0] in ("--print", "--dry-run", "-n")
         if rest and not show_only:
@@ -136,7 +137,12 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         out = sys.stderr                     # stderr for the same reason as USAGE
         print(f"command: {' '.join(command)}\n  ({how})", file=out)
         if show_only:
-            print(f"\nwould write to {config_path(env)}:\n{result.rendered}", file=out)
+            # Only our own entry: this gets pasted into tickets, and other servers' keys are in the file.
+            servers = json.loads(result.rendered)["mcpServers"]
+            ours = json.dumps({"mcpServers": {SERVER_KEY: servers.pop(SERVER_KEY)}}, indent=2)
+            print(f"\nwould write to {config_path(env)}:\n{ours}", file=out)
+            if servers:
+                print(f"and leave these as they are: {', '.join(sorted(servers))}", file=out)
             return 0
         if result.created:
             print(f"created {result.path}", file=out)

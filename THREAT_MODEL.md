@@ -67,6 +67,21 @@ reparenting changes inherited access. Drive's folder ACLs are the control (#311)
 Worth saying about both: the audit found them **because the design made falsifiable claims**,
 which is what a good design document does.
 
+### What the v0.56 audit changed (2026-12-23)
+
+No new threat; the statuses stand. Its record is in `docs/security-audits/`.
+
+- **T5.** The login is written to a new private file that replaces the old one in one step, instead of being opened with
+  `O_NOFOLLOW` and rewritten. A link in its place is still refused. If the new file can't be made private and the old one
+  was, the old one stays. A first login is still saved, with a warning.
+- **T13.** A file without the register's columns is refused, a network path is refused, and nothing is written back
+  unless something was done. Two people applying the same register at the same moment can still post a reply twice.
+- **T24.** `copy_file(includeComments=true)` extends it: open review comments can be placed in a folder more people can
+  read, with only `file.create`. The tool tells the model to ask first; nothing enforces that. To rule it out, switch
+  `file.create` off.
+- **T44.** `read_file_content(includeComments=true)` called a comment "anchored" when it had only matched its quoted words.
+  It now says that.
+
 ## 0b. Threats added since the audit
 
 This section exists because a threat absent from the baseline is either a genuine finding or a

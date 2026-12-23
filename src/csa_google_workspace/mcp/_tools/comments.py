@@ -14,6 +14,7 @@ from mcp.server import MCPServer
 
 from ... import _apply, _context, _export
 from ... import exceptions as exc
+from ...auth import cache_version
 from ...documents.doc import Doc
 from ...documents.sheet import Sheet
 from ...documents.slides import Slides
@@ -331,7 +332,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination not in ("rows", "csv", "sheet", "file", "xlsx"):
             raise ValueError(f"destination must be one of rows, csv, sheet, file, xlsx - "
                              f"not {destination!r}")
-        doc = get_workspace().open(fileId)
+        workspace = get_workspace()
+        doc = workspace.open(fileId)
         moment = _parse_since(since)
         if author or moment or not includeResolved:
             # `CommentCollection.filter` has supported all three since the library shipped;
@@ -369,7 +371,6 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, rows)
         elif destination == "sheet":
-            workspace = get_workspace()
             name = sheetName or f"Comments on {doc.name}"
             tab = tabName or "Comments"
             if _export.xlsx_supported():
@@ -421,15 +422,15 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             target, note = _export.resolve_export_path(
                 path, default_dir=export_dir, doc_name=doc.name,
                 stamp=_time.strftime("%Y%m%d-%H%M%S"), suffix=suffix)
-            if destination == "xlsx":
-                _export.to_xlsx(columns, rows, target, title=doc.name)
-            else:
-                target.write_text(_export.to_csv(columns, rows), encoding="utf-8")
+            data = (_export.to_xlsx_bytes(columns, rows, title=doc.name) if destination == "xlsx"
+                    else _export.to_csv(columns, rows).encode("utf-8"))
+            written = _export.write_new(target, data)
+            target, note = written, note.replace(target.name, written.name)
             out["written_path"] = str(target)
             out["detail"] += " " + (note or f"Written to {target}.")
         return out
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def apply_comment_actions(fileId: str, path: str, apply: bool = False,
                               force: bool = False) -> ApplyActionsOut:
@@ -485,9 +486,9 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
         One bad row never stops the others; every row comes back with its own outcome.
 
-        Requires `comment.reply` for the replies and `comment.resolve` for the resolutions, plus
-        the file in the modify allowlist — a register that does both needs both, and either half
-        can be refused on its own."""
+        Requires `comment.reply` for the replies, `comment.resolve` for the resolutions and
+        `comment.delete` for the deletions, plus the file in the modify allowlist. Each is checked on
+        its own, so one kind can be refused while the others go through."""
         from pathlib import Path
         # THE SWITCH IS CHECKED FIRST, and the order is the whole fix (#314). The other way
         # round, `is_file()` ran before the refusal - so with local reads OFF the two error
@@ -503,16 +504,19 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                 "reading a register from this machine is switched off (CSA_GW_LOCAL_READ). "
                 "That is a data-handling setting, not a permission. Without it the register "
                 "workflow is unavailable; the individual comment tools still work.")
+        _export.refuse_network_path(path)
         source = Path(path).expanduser()
         if not source.is_file():
             raise ValueError(f"{source} is not a file. Pass the .csv or .xlsx that "
                              f"export_comments wrote.")
         doc = get_workspace().open(fileId)
+        version = cache_version(str(source))
         rows = _apply.read_rows(source)
+        before = _apply.completed(rows)
         report = _apply.apply_rows(doc, rows, apply=apply, force=force)
 
         register_error = ""
-        if apply:
+        if apply and _apply.completed(rows) != before:
             # Written even on partial failure: the rows that DID land must be marked, or a
             # re-run repeats them. GUARDED, because this is the one moment the report is the
             # only surviving record - the document has already changed, and letting a locked
@@ -525,7 +529,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                         "CSA_GW_LOCAL_WRITE is off, so completion markers were not written "
                         "back. The document WAS updated; re-running is safe but will repeat "
                         "the rows, because nothing on disk records that they landed.")
-                _apply.write_back(source, rows, _apply.header_for(rows))
+                _apply.write_back(source, rows, _apply.header_for(rows), version=version)
             except Exception as error:            # noqa: BLE001 - reported, never fatal
                 register_error = (
                     f"The document WAS updated as listed below, but the register could not be "
@@ -700,7 +704,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         comment.resolve(content)
         return comment_out(comment)
 
-    @app.tool(annotations=WRITE)
+    @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def edit_comment(fileId: str, commentId: str, content: str,
                      replyId: str | None = None) -> CommentOut:
@@ -711,7 +715,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         user if they may want it.
 
         Requires `comment.edit` and the file in the modify allowlist."""
-        comment = get_workspace().open(fileId).comments.get(commentId)
+        comments = get_workspace().open(fileId).comments
+        comment = comments.get(commentId)
         if replyId is None:
             comment.edit(content)
         else:
@@ -719,7 +724,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             if target is None:
                 raise exc.NotFoundError(f"reply {replyId!r} is not in comment {commentId!r}")
             target.edit(content)
-        return comment_out(get_workspace().open(fileId).comments.get(commentId))
+        return comment_out(comments.get(commentId))
 
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
@@ -748,7 +753,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if target is None:
             raise exc.NotFoundError(f"reply {replyId!r} is not in comment {commentId!r}")
         target.delete()
-        return comment_out(get_workspace().open(fileId).comments.get(commentId))
+        return comment_out(doc.comments.get(commentId))
 
     @app.tool(annotations=WRITE)
     @_errors

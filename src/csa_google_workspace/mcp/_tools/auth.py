@@ -10,6 +10,7 @@ call, and still cannot tell "not logged in" apart from "logged in but revoked".
 from __future__ import annotations
 
 import os
+import re
 import threading
 import uuid
 from typing import TYPE_CHECKING
@@ -82,7 +83,9 @@ def _verify_live(verify, timeout: float | None = None) -> tuple[str, str]:
         e = box["err"]
         if isinstance(e, (exc.AuthError, exc.AccessError)):
             return "rejected", str(e)
-        return "unverified", f"{type(e).__name__}: {e}"
+        # A proxy's address can carry its password. The rest is the reason, which the user needs.
+        said = re.sub(r"//[^/@\s]+@", "//(removed)@", str(e))
+        return "unverified", f"{type(e).__name__}: {said[:300]}"
     who = box.get("ok") or {}
     email = (who.get("email_address") if isinstance(who, dict) else None) or ""
     return "ok", email

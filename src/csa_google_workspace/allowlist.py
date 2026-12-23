@@ -289,12 +289,14 @@ def parse_allowlist(text: str, *, source: str = "<string>") -> Listing:
     Reporting all of them matters: an operator fixing a curated list of thirty URLs should
     not have to run the server thirty times to find the thirty typos.
 
-    A line of `*` means *every file*, and short-circuits the rest. It logs a warning, because
+    A line of `*` means *every file*, whatever else is listed; a mistake elsewhere still stops it.
+    It logs a warning, because
     the whole point of this file is that unrestricted access should be visible.
     """
     entries: list[Entry] = []
     problems: list[str] = []
     seen: dict[str, int] = {}
+    all_files = False
 
     for number, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
@@ -322,7 +324,8 @@ def parse_allowlist(text: str, *, source: str = "<string>") -> Listing:
             log.warning("allowlist %s:%d grants access to EVERY file the credentials can "
                         "reach (%r)%s", source, number, url.strip(),
                         f": {reason}" if reason else "")
-            return Listing(all_files=True)
+            all_files = True
+            continue
 
         # More than one document on a line is the same silent-drop mistake wearing different
         # clothes: `a, b  # both` splits on newlines once comments are in play, and
@@ -353,6 +356,8 @@ def parse_allowlist(text: str, *, source: str = "<string>") -> Listing:
     if problems:
         raise AllowlistError(
             f"{len(problems)} unusable line(s) in the allowlist:\n" + "\n".join(problems))
+    if all_files:
+        return Listing(all_files=True)
     if not entries:
         raise AllowlistError(
             f"the allowlist at {source} contains no usable entries. Refusing to run with an "
@@ -369,7 +374,17 @@ def parse_setting(value: str, *, variable: str) -> Listing:
     contains no `#`**; that condition is what stops a separator and a comment fighting over
     the same character, so the ambiguous case is unreachable rather than merely unlikely.
     """
-    text = value if "#" in value else re.sub(r"[,;\s]+", "\n", value.strip())
+    if "#" in value:
+        return parse_allowlist(value, source=variable)
+    # A comma can sit inside a link, so `…/edit?x=1,*` would split into a file and "every file". Opening
+    # everything has to be written as a line, never found inside one.
+    for line in value.splitlines():
+        parts = re.split(r"[,;\s]+", line.strip())
+        if len(parts) > 1 and any(part.lower() in ALL_SYNONYMS for part in parts):
+            raise AllowlistError(
+                f"{variable} mixes `*` (or `all`, `any`) with other text. If every file is what you want, "
+                f"put `*` on a line of its own; otherwise remove it, or check for a comma inside a link.")
+    text = re.sub(r"[,;\s]+", "\n", value.strip())
     return parse_allowlist(text, source=variable)
 
 

@@ -31,11 +31,13 @@ import csv
 import os
 import tempfile
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from ._export import ACTIONS, COLUMNS, COMPLETED, XLSX_SUFFIX
+from .auth import cache_version
 
 DONE = "yes"
 
@@ -174,6 +176,8 @@ def truthy(value: Any) -> bool | None:
 
 def read_rows(path: Path) -> list[dict]:
     """The register back, from .csv or .xlsx."""
+    if path.suffix.lower() not in (XLSX_SUFFIX, ".csv"):
+        raise ValueError(f"a register is a .csv or {XLSX_SUFFIX} file; {path.name!r} is neither. Nothing was changed.")
     if path.suffix.lower() == XLSX_SUFFIX:
         try:
             from openpyxl import load_workbook
@@ -184,15 +188,35 @@ def read_rows(path: Path) -> list[dict]:
         ws = load_workbook(path, data_only=True).active
         it = ws.iter_rows(values_only=True)
         header = [str(h) if h is not None else "" for h in next(it, ())]
+        _require_register(path, header)
         # strict=False: a spreadsheet row may be short where trailing cells were never
         # touched, and a missing cell is an empty one, not a corrupt file.
         return [dict(zip(header, ["" if v is None else v for v in row], strict=False))
                 for row in it]
     with path.open(encoding="utf-8-sig", newline="") as fh:
-        return list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        _require_register(path, reader.fieldnames or [])
+        return list(reader)
 
 
-def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
+def _require_register(path: Path, header: Sequence[str]) -> None:
+    """Any .csv parses. Without this a budget opened by mistake was rewritten as a register."""
+    if "thread_id" not in header:
+        raise ValueError(f"{path.name} is not a comment register: it has no `thread_id` column. Nothing was "
+                         f"changed. Pass the file export_comments produced.")
+
+
+def completed(rows: list[dict]) -> list[tuple]:
+    """The markers that record what was done, to tell whether the file needs writing at all."""
+    return [tuple(row.get(name) for name in COMPLETED) for row in rows]
+
+
+def _unchanged(path: Path, version: object) -> None:
+    if version is not None and cache_version(str(path)) != version:
+        raise ValueError("it changed while this ran, and those changes were kept")
+
+
+def write_back(path: Path, rows: list[dict], header: list[str], *, version: object = None) -> None:
     """Rewrite the register with the completed markers, atomically.
 
     Temp file plus rename, because the whole point of the markers is surviving a crash, and a
@@ -227,7 +251,7 @@ def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
             for name in COMPLETED:
                 if name in index and row.get(name):
                     row_cells[index[name]].value = row[name]
-        _atomically(path, XLSX_SUFFIX, wb.save)
+        _atomically(path, XLSX_SUFFIX, wb.save, version)
         return
 
     def write_csv(target: str) -> None:
@@ -237,10 +261,10 @@ def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
             for row in rows:
                 writer.writerow({c: row.get(c, "") for c in header})
 
-    _atomically(path, ".csv", write_csv)
+    _atomically(path, ".csv", write_csv, version)
 
 
-def _atomically(path: Path, suffix: str, write: Any) -> None:
+def _atomically(path: Path, suffix: str, write: Any, version: object = None) -> None:
     """Write through a temp file in the same directory, then rename over the target.
 
     `mkstemp` plus an explicit `close`, NOT `NamedTemporaryFile`: on Windows, reopening a
@@ -256,6 +280,7 @@ def _atomically(path: Path, suffix: str, write: Any) -> None:
     os.close(fd)              # hand the file to the writer; Windows requires it closed first
     try:
         write(tmp)
+        _unchanged(path, version)      # last, so an edit made while we wrote is kept too
         os.replace(tmp, path)          # no handle of ours is open on either side
     except BaseException:
         with contextlib.suppress(OSError):

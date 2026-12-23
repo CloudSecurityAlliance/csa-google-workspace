@@ -31,7 +31,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..auth import _harden
+from ..auth import write_private
 
 SERVER_KEY = "csa-google-workspace"
 SCRIPT_NAME = "csa-google-workspace-mcp"
@@ -164,47 +164,22 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
 
     backup = None
     if not created and changed:
-        # Timestamped rather than a single `.bak`, so a second run cannot destroy the copy of
-        # the file the user actually hand-wrote.
-        backup = path.with_suffix(path.suffix + f".bak.{time.strftime('%Y%m%d-%H%M%S')}")
-        shutil.copy2(path, backup)
-        # copy2 preserves the SOURCE's mode, so a config written by an older version at 0644
-        # produced a 0644 backup. A backup of a sensitive file is a sensitive file. (#192)
-        _restrict(backup)
-        _prune_backups(path)
+        # Timestamped rather than a single `.bak`, to the nanosecond, so a second run cannot destroy the
+        # copy of the file the user actually hand-wrote.
+        stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns():020d}"
+        backup = path.with_suffix(f"{path.suffix}.bak.{stamp}")
+        write_private(str(backup), path.read_bytes(), copy_of=str(path))    # other servers' keys may be in it (#192)
+        _prune_backups(path, backup)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(rendered, encoding="utf-8")
-    # 0600 EXPLICITLY, and on every run rather than only at creation. No secret VALUE lands
-    # here - carried_env() excludes CSA_GW_CLIENT_SECRETS, deliberately - but CSA_GW_TOKEN
-    # points a local reader straight at the full-Drive token, and the allowlisted URLs are the
-    # policy itself. Rewriting an existing file is the only chance to tighten one an older
-    # version left at 0644, and skipping that would leave the exposure with exactly the people
-    # who have been using this longest. (#192)
-    _restrict(path)
+    # Private on every run, not only at creation: CSA_GW_TOKEN points a local reader straight at the
+    # full-Drive token, and rewriting is the only chance to tighten a file an older version left at 0644
+    # (#192). `realpath`, so a config that is a link into somebody's dotfiles stays one.
+    write_private(os.path.realpath(path), rendered.encode("utf-8"))
     return Result(path=path, rendered=rendered, created=created, backup=backup, changed=changed)
 
 
-def _restrict(path: Path) -> None:
-    """Owner-only. Best-effort: a filesystem without POSIX modes must not fail a configure.
-
-    Delegates to `auth._harden`, which is where the platform knowledge lives (#451). This used to
-    be a bare `path.chmod(0o600)`, and "a filesystem without POSIX modes" turned out not to be a
-    hypothetical: on Windows `chmod` moves only the read-only bit, so this silently did nothing
-    while the docstring and the call site both said `0600`.
-
-    That mattered more here than almost anywhere else. `CSA_GW_CLIENT_SECRETS` is deliberately
-    excluded from this file, but `CSA_GW_TOKEN` points a local reader straight at the full-Drive
-    token and the allowlisted URLs are the policy itself - so an unprotected config is a map to
-    the credential, sitting beside a credential whose own protection had the same hole. (#453)
-    """
-    try:
-        _harden(str(path))
-    except OSError:                       # pragma: no cover - platform-dependent
-        pass
-
-
-def _prune_backups(path: Path) -> None:
-    """Keep the newest `KEEP_BACKUPS`, delete the rest.
+def _prune_backups(path: Path, newest: Path) -> None:
+    """Keep the newest `KEEP_BACKUPS`, delete the rest. `newest` is told, not worked out: clocks go back.
 
     Capped rather than dropped: backups exist so a second run cannot destroy a hand-written
     file, and that reason survives. What does not survive is keeping every one since
@@ -215,7 +190,7 @@ def _prune_backups(path: Path) -> None:
     Sorted by name, which is sorted by time: the stamp is `%Y%m%d-%H%M%S`. Deliberately not by
     mtime, which a backup/restore cycle can reorder.
     """
-    backups = sorted(path.parent.glob(path.name + ".bak.*"))
+    backups = sorted(path.parent.glob(path.name + ".bak.*"), key=lambda p: (p == newest, p.name))
     for stale in backups[:-KEEP_BACKUPS] if KEEP_BACKUPS else backups:
         try:
             stale.unlink()

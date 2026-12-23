@@ -293,7 +293,8 @@ gates**:
   `replace_text` over raw index edits.
 - No credential material in tool output, errors, or logs.
 - **Token at rest stays `0600` plaintext JSON**, as `auth.py` already writes it (`O_NOFOLLOW`
-  against symlink/TOCTOU, `fchmod` to defeat `O_TRUNC` mode retention). Considered and rejected:
+  against symlink/TOCTOU, `fchmod` to defeat `O_TRUNC` mode retention; since v0.56, a new private file that replaces
+  the old one). Considered and rejected:
   Fernet-encrypting the token file, as `workspace-mcp` does — a key stored on the same disk as
   its ciphertext protects against very little while adding a dependency and a key-management
   problem. If stronger custody is wanted, the OS keychain is the honest answer; that is a

@@ -148,6 +148,5 @@ class TestWritingBackOnlyTouchesARegister:
         is not already a register cannot be applied, so it is never reached for writing."""
         path = tmp_path / "notes.csv"
         path.write_text("not,a,register\n1,2,3\n", encoding="utf-8")
-        rows = _apply.read_rows(path)
-        assert "thread_id" not in (rows[0] if rows else {}), (
-            "precondition: this file does not carry a register's columns")
+        with pytest.raises(ValueError, match="not a comment register"):
+            _apply.read_rows(path)

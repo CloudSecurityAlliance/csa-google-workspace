@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import warnings
+from dataclasses import replace
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlsplit
 
@@ -102,18 +103,19 @@ class Workspace:
         """Bring your own credentials: wrap any google.auth Credentials
         (a user's OAuth credentials, or a service account's) into a Workspace.
 
-        A capability `policy` is applied by default (`Policy.default()`), which permits
-        exactly what this library has always permitted and refuses the operations that
-        alter or expose an existing file — rename/move, trash, share. Pass one explicitly to
-        widen or narrow it. `read_only=True` overrides everything with an empty policy.
+        Without a `policy`, EVERYTHING the credentials allow is allowed: rename, move, trash and
+        share included, on every file (`Policy.default()`). Pass a narrower one to change that, for
+        example `Policy.of("comment.create", "comment.reply")`. `read_only=True` switches off every
+        change, whatever the policy says, and keeps the policy's list of readable files.
 
-        This constructor is safe by default on purpose. An embedder who genuinely wants an
-        ungated backend builds one through the documented seam instead:
+        An embedder who wants a backend with no policy at all builds one through the documented seam:
         `Workspace(ApiBackend(ServiceRegistry(creds)))`.
         """
         from ._services import ServiceRegistry
         backend = ApiBackend(ServiceRegistry(credentials))
-        effective = Policy(enabled=frozenset()) if read_only else (policy or Policy.default())
+        effective = policy or Policy.default()
+        if read_only:       # narrows the policy; it must not replace it, or the read list is lost
+            effective = replace(effective, enabled=frozenset())
         return cls(PolicyBackend(backend, effective), read_only=read_only)
 
     @classmethod

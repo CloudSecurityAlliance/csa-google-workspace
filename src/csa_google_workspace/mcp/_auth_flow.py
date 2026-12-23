@@ -177,6 +177,9 @@ def finish(flow, redirect_uri: str, token_path: str) -> None:
 
     Passing the full `authorization_response` (not a bare code) is deliberate: oauthlib
     validates the `state` parameter from it.
+
+    The answer arrives on `http://127.0.0.1`, which never leaves this machine, but the library accepts only
+    `https`. Changing the word here is what Google's own `run_local_server` does.
     """
-    flow.fetch_token(authorization_response=redirect_uri)
+    flow.fetch_token(authorization_response=redirect_uri.replace("http://", "https://", 1))
     _write_token(token_path, flow.credentials)

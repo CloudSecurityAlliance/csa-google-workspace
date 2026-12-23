@@ -166,7 +166,7 @@ jobs:
       # being reported here. The free resolution IS the signal. See requirements/README.md.
       - name: Install package (runtime deps, unpinned on purpose) + scanners
         run: |
-          pip install -e . pip-audit bandit
+          pip install -e ".[mcp]" pip-audit bandit
       - name: Dependency CVE scan (pip-audit)
         run: pip-audit --skip-editable
       - name: Static security analysis (bandit)

@@ -142,7 +142,7 @@ def _scope_lines(label: str, scope: Scope, variable: str) -> list[str]:
 def render_config(settings: Settings) -> str:
     """The effective policy, as Markdown. Computed from the same Settings the tools use."""
     policy = settings.policy or Policy.default()
-    reachable = reachable_capabilities()
+    reachable = reachable_capabilities(settings.flavour)
     on = sorted(policy.enabled & reachable)
     unreachable = sorted(policy.enabled - reachable)
     off = sorted(set(ALL_CAPABILITIES) - policy.enabled)

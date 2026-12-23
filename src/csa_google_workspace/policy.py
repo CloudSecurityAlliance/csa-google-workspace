@@ -498,7 +498,7 @@ _GATES: dict[str, Gate] = {
 
 
 # What a raw batch may ALSO need, by the requests inside it. Without this, `content.write` alone could post
-# a comment, accept a suggestion or delete a tab by wrapping it in a batch. It keeps the named operations
+# a comment, change who may edit a range or delete a tab by wrapping it in a batch. It keeps the named operations
 # apart; it is not a wall against losing content, which `content.write` can always blank or shrink away.
 _BATCHES = ("docs_batch_update", "docs_suggest", "sheets_batch_update", "slides_batch_update")
 _ALSO_NEEDS = {
@@ -506,7 +506,10 @@ _ALSO_NEEDS = {
     "updateCommentPost": COMMENT_EDIT,
     "deleteComment": COMMENT_DELETE,
     "deleteCommentReply": COMMENT_DELETE,
-    "acceptSuggestion": CONTENT_DELETE,
+    # Who may edit a range is about access, not content.
+    "addProtectedRange": FILE_SHARE,
+    "updateProtectedRange": FILE_SHARE,
+    "deleteProtectedRange": FILE_SHARE,
 }
 # Every other `delete...` needs `content.delete`, one Google adds later included, except these: they remove
 # formatting, a view or a label and leave the content alone.
@@ -526,6 +529,10 @@ def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
             return [COMMENT_RESOLVE]
         plain = set(post) <= {"content", "commentAction"} and action == "NO_COMMENT_ACTION_CHANGE"
         return [COMMENT_REPLY] if plain else [COMMENT_REPLY, COMMENT_RESOLVE]
+    if kind in ("acceptSuggestion", "rejectSuggestion", "deleteSuggestion"):
+        raise exc.UnsupportedOperation(
+            "a batch can't accept, reject or delete a suggestion, because nothing checks that it is still the one "
+            "the person saw. Use accept_suggestion or reject_suggestion with its fingerprint.")
     if kind in _ALSO_NEEDS:
         return [_ALSO_NEEDS[kind]]
     deletes = kind.startswith("delete") and kind not in _DELETES_NO_CONTENT

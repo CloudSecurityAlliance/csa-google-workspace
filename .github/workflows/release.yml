@@ -4,9 +4,9 @@ name: release
 # (OIDC, no stored token) with PEP 740 attestations. One-time setup + per-release steps:
 # RELEASING.md. Actions are pinned to commit SHAs (Dependabot keeps them current).
 #
-# TWO JOBS, AND THE SPLIT IS THE POINT (#186). `build` runs every piece of third-party code
-# involved in a release - pip resolving lower-bound-only ranges, pip-audit, bandit, the test
-# suite, the build backend - and holds NO credential. `publish` holds `id-token: write` and
+# SEPARATE JOBS, AND THE SPLIT IS THE POINT (#186). `build` runs every piece of third-party code
+# involved in building - the test suite and the build backend, all hash-pinned - and holds NO
+# credential. `scan` runs the unpinned installs first, on a machine of its own. `publish` holds `id-token: write` and
 # runs exactly one action against artifacts it downloads; no project code, no test code and no
 # dependency of ours executes in it.
 #
@@ -28,7 +28,27 @@ permissions:
   contents: read
 
 jobs:
+  scan:
+    # A job of its own because it installs whatever PyPI offers today. Run in `build`, any of those
+    # packages could have changed the files that `build` then publishes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      # Deliberately NOT hash-pinned: pip-audit's job is to observe what a real install of
+      # this package resolves to. Auditing our own lockfile would be auditing the one
+      # environment nobody installs. See requirements/README.md.
+      # `[mcp]`, because that is what the README tells people to install.
+      - name: Security gate (pip-audit + bandit, unpinned runtime closure on purpose)
+        run: |
+          pip install -e ".[mcp]" pip-audit bandit
+          pip-audit --skip-editable
+          bandit -r src
+
   build:
+    needs: scan
     runs-on: ubuntu-latest
     # No `id-token` here, deliberately and load-bearingly: everything below executes
     # third-party code, and none of it can mint a publishing credential that does not exist.
@@ -54,15 +74,7 @@ jobs:
       - name: Assert the externally-enforced controls
         run: python scripts/check_controls.py
 
-      # Deliberately NOT hash-pinned: pip-audit's job is to observe what a real install of
-      # this package resolves to. Auditing our own lockfile would be auditing the one
-      # environment nobody installs. See requirements/README.md.
-      - name: Security gate (pip-audit + bandit, unpinned runtime closure on purpose)
-        run: |
-          pip install -e . pip-audit bandit
-          pip-audit --skip-editable
-          bandit -r src
-      # From here everything is hash-pinned, because from here the steps produce the artifact.
+      # Everything here is hash-pinned, because these steps produce the artifact.
       # The suite that gates the tag and the toolchain that writes the wheel both run against
       # a closure recorded in this repository rather than whatever PyPI resolves today.
       - name: Unit suite (never publish a red tag)
