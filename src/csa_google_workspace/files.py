@@ -151,6 +151,8 @@ class FileRef:
     drive_id: str | None = None
     _backend: Backend | None = None
     _read_only: bool = False
+    # When the signed-in account last edited it; `None` if it never did. Only the latest such edit.
+    modified_by_me_time: datetime | None = None
 
     @property
     def type(self) -> str | None:
@@ -218,6 +220,7 @@ class FileCollection:
         return FileRef(id=raw["id"], name=raw.get("name", ""),
                        mime_type=raw.get("mimeType", ""), url=raw.get("webViewLink", ""),
                        modified_time=_parse_time(raw.get("modifiedTime")),
+                       modified_by_me_time=_parse_time(raw.get("modifiedByMeTime")),
                        created_time=_parse_time(raw.get("createdTime")),
                        owners=owners,
                        last_modifying_user=FileActor.from_api(modifier) if modifier else None,

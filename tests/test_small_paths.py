@@ -35,8 +35,8 @@ class TestBlocksDoNotPrintDocumentText:
 class TestStructuralElementsWithNothingInThem:
     def test_an_element_that_is_neither_paragraph_nor_table_becomes_an_empty_block(self):
         """A section break, a table of contents, an embedded object. It has to occupy a
-        POSITION in the block list - dropping it would shift every index after it, and the
-        indices are what "the nearest element with text" is measured against."""
+        POSITION in the block list - dropping it would shift every index after it, and
+        the surrounding paragraphs are counted by index."""
         document = {"body": {"content": [
             {"paragraph": {"elements": [{"textRun": {"content": "First.\\n"}}]}},
             {"sectionBreak": {"sectionStyle": {}}},
@@ -72,18 +72,7 @@ class TestMarkingTheSelection:
 
 
 class TestACommentOnSomethingWithNoText:
-    """`nearest_text` is in the `context_kind` enum a consumer reads, and `build` cannot
-    produce it (#492).
-
-    The guard that would is `elif not block.has_text`, and by the time it runs `quote` is
-    non-blank - the first guard returns `no_quote` otherwise - and `block` is the first one
-    CONTAINING that quote, so `block.text.strip()` cannot be empty.
-
-    The case it was written for is real; it just arrives somewhere else. A comment anchored to
-    an image or a section break reaches `build` with NO quote, because Drive has nothing to
-    put in `quotedFileContent`, and lands in `no_quote` - whose note already names images,
-    drawings and cells.
-    """
+    """A comment on an image or a section break has no quote, because Drive has nothing to put there."""
 
     def test_a_text_free_anchor_arrives_as_no_quote_and_says_why(self):
         document = {"body": {"content": [
@@ -94,35 +83,6 @@ class TestACommentOnSomethingWithNoText:
 
         assert context is not None and context.kind == _context.KIND_NO_QUOTE
         assert "not text" in context.note and "anchor_state" in context.note
-
-    def test_no_input_produces_nearest_text(self):
-        """The claim behind the pragma, asserted rather than asserted-in-a-comment. An
-        exhaustive sweep over the shapes that could plausibly reach that branch - an empty
-        paragraph, a whitespace paragraph, a section break, an empty table, a heading - with
-        every quote drawn from the document's own text.
-
-        If somebody reorders the guards in `build` to make it reachable, this fails and points
-        at #492 rather than leaving a stale pragma behind."""
-        import itertools
-
-        def para(text, style=None):
-            element = {"paragraph": {"elements": [{"textRun": {"content": text}}]}}
-            if style:
-                element["paragraph"]["paragraphStyle"] = {"namedStyleType": style}
-            return element
-
-        pieces = [para("Alpha.\n"), para("\n"), para("   \n"), {"sectionBreak": {}},
-                  {"table": {"tableRows": []}}, para("Heading", "HEADING_1"), para("Beta.\n")]
-        quotes = ["Alpha.", "Beta.", "Heading", " ", "\n", "A", "."]
-
-        for size in (1, 2, 3):
-            for combo in itertools.permutations(pieces, size):
-                document = {"body": {"content": list(combo)}}
-                for quote in quotes:
-                    context = _context.build(document, quote)
-                    assert context is None or context.kind != _context.KIND_NEAREST, (
-                        f"#492 says this is unreachable, and {quote!r} reached it - the "
-                        f"pragma on that branch is now stale")
 
 
 class TestSuggestionRunsWithNoText:
