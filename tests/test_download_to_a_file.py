@@ -12,7 +12,7 @@ import sys
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from csa_google_workspace import Workspace
+from csa_google_workspace import Workspace, _export
 from csa_google_workspace import exceptions as exc
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
@@ -125,7 +125,7 @@ def test_a_save_that_fails_part_way_removes_only_its_own_file(tmp_path, monkeypa
                 (tmp_path / "notes.pdf").write_text("somebody else's")
             raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(content, "open", lambda p, m: Full(real(p, m)), raising=False)
+    monkeypatch.setattr(_export, "open", lambda p, m: Full(real(p, m)), raising=False)
     with pytest.raises(ToolError, match="No space left"):
         call(tmp_path, fileId="p")
     assert [p.read_text() for p in tmp_path.iterdir()] == (["somebody else's"] if replaced else [])

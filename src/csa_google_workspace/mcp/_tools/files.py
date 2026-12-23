@@ -214,7 +214,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                 path, default_dir=export_dir,
                 doc_name=f"inventory-{subject or 'files'}",
                 stamp=_time.strftime("%Y%m%d-%H%M%S"), suffix=_export.CSV_SUFFIX)
-            target.write_text(_export.to_csv(columns, inv.rows), encoding="utf-8")
+            written = _export.write_new(target, _export.to_csv(columns, inv.rows).encode("utf-8"))
+            target, note = written, note.replace(target.name, written.name)
             out["written_path"] = str(target)
             out["detail"] += " " + (note or f"Written to {target}.")
         out["columns"] = columns

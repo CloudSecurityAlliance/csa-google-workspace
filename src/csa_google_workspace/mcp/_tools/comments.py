@@ -421,10 +421,10 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             target, note = _export.resolve_export_path(
                 path, default_dir=export_dir, doc_name=doc.name,
                 stamp=_time.strftime("%Y%m%d-%H%M%S"), suffix=suffix)
-            if destination == "xlsx":
-                _export.to_xlsx(columns, rows, target, title=doc.name)
-            else:
-                target.write_text(_export.to_csv(columns, rows), encoding="utf-8")
+            data = (_export.to_xlsx_bytes(columns, rows, title=doc.name) if destination == "xlsx"
+                    else _export.to_csv(columns, rows).encode("utf-8"))
+            written = _export.write_new(target, data)
+            target, note = written, note.replace(target.name, written.name)
             out["written_path"] = str(target)
             out["detail"] += " " + (note or f"Written to {target}.")
         return out
@@ -509,10 +509,11 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                              f"export_comments wrote.")
         doc = get_workspace().open(fileId)
         rows = _apply.read_rows(source)
+        before = _apply.completed(rows)
         report = _apply.apply_rows(doc, rows, apply=apply, force=force)
 
         register_error = ""
-        if apply:
+        if apply and _apply.completed(rows) != before:
             # Written even on partial failure: the rows that DID land must be marked, or a
             # re-run repeats them. GUARDED, because this is the one moment the report is the
             # only surviving record - the document has already changed, and letting a locked

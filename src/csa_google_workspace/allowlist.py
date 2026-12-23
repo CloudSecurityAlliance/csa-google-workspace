@@ -369,7 +369,17 @@ def parse_setting(value: str, *, variable: str) -> Listing:
     contains no `#`**; that condition is what stops a separator and a comment fighting over
     the same character, so the ambiguous case is unreachable rather than merely unlikely.
     """
-    text = value if "#" in value else re.sub(r"[,;\s]+", "\n", value.strip())
+    if "#" in value:
+        return parse_allowlist(value, source=variable)
+    # A comma can sit inside a link, so `…/edit?x=1,*` would split into a file and "every file". Opening
+    # everything has to be written as a line, never found inside one.
+    for line in value.splitlines():
+        parts = re.split(r"[,;\s]+", line.strip())
+        if len(parts) > 1 and any(part.lower() in ALL_SYNONYMS for part in parts):
+            raise AllowlistError(
+                f"{variable} mixes `*` (or `all`, `any`) with other text. If every file is what you want, "
+                f"put `*` on a line of its own; otherwise remove it, or check for a comma inside a link.")
+    text = re.sub(r"[,;\s]+", "\n", value.strip())
     return parse_allowlist(text, source=variable)
 
 

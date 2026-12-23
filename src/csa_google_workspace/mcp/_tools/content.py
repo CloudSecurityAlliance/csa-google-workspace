@@ -415,27 +415,10 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         # Never a path. The contents are often somebody else's, and a folder of the model's choosing
         # would let them arrive as, say, a project's instruction file.
         stem = _export._slug(name.removesuffix(suffix))
-        n = 1
-        while True:
-            target = folder / f"{stem}{f'-{n}' if n > 1 else ''}{suffix}"
-            try:
-                # `x` never replaces a file. It refuses a link too, except on Windows, which follows one
-                # that points nowhere and creates the file at the other end.
-                if os.path.islink(target):
-                    raise FileExistsError(target)
-                f = open(target, "xb")      # noqa: SIM115 - closed below, after its identity is noted
-                break
-            except FileExistsError:
-                n += 1
-        ours = os.fstat(f.fileno())
-        try:
-            with f:
-                f.write(data)
-        except OSError as e:
-            # A cut-off file would look finished. Only ours, though: the name may be somebody else's by now.
-            if os.path.lexists(target) and os.path.samestat(ours, os.lstat(target)):
-                target.unlink()
-            raise ToolError(f"could not save {target.name}: {e.strerror}.") from e
-        renamed = " A file of that name already existed, and was left alone." if n > 1 else ""
+        if not ref.openable and suffix == ".html":
+            suffix = ".html.txt"            # somebody's own page could run a script when opened; a Doc's can't
+        wanted = folder / f"{stem}{suffix}"
+        target = _export.write_new(wanted, data)
+        renamed = "" if target == wanted else " A file of that name already existed, and was left alone."
         return {"written_path": str(target), "mime_type": mime, "size_bytes": len(data),
                 "detail": f"Written to {target}.{renamed}"}

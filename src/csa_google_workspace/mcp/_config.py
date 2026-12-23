@@ -88,9 +88,6 @@ def unauthorized_message(token_path: str, reason: str) -> str:
         f"yourself."
     )
 
-_TRUE = {"1", "true", "yes", "on"}
-
-
 PROFILE_VAR = "CSA_GW_PROFILE"
 
 
@@ -332,7 +329,7 @@ def settings_from_env(env: Mapping[str, str]) -> Settings:
     policy, capability_source = _policy_and_source(env)
     return Settings(
         token_path=env.get("CSA_GW_TOKEN") or DEFAULT_TOKEN_PATH,
-        read_only=(env.get("CSA_GW_READ_ONLY") or "").strip().lower() in _TRUE,
+        read_only=_switch(env, "CSA_GW_READ_ONLY", unset=False),
         client_secrets=env.get("CSA_GW_CLIENT_SECRETS") or None,
         policy=policy,
         capability_source=capability_source,
@@ -351,16 +348,16 @@ _OFF = {"0", "false", "no", "off", "disabled"}
 _ON = {"1", "true", "yes", "on", "enabled"}
 
 
-def _switch(env: Mapping[str, str], variable: str) -> bool:
-    """A boolean switch that defaults ON and refuses to guess.
+def _switch(env: Mapping[str, str], variable: str, *, unset: bool = True) -> bool:
+    """A boolean switch that refuses to guess.
 
-    Unset means on. A recognised off-value means off. Anything else is an error rather than a
+    Unset means `unset`. A recognised off-value means off. Anything else is an error rather than a
     silent default, because the failure mode of guessing is that somebody who tried to turn a
     thing off believes they did.
     """
     raw = (env.get(variable) or "").strip().lower()
     if not raw:
-        return True
+        return unset
     if raw in _OFF:
         return False
     if raw in _ON:
@@ -443,8 +440,11 @@ class WorkspaceProvider:
         return self._settings
 
     def __call__(self) -> Workspace:
+        # Signing in as somebody else replaces the token file, here or from a terminal. Without this
+        # check a worker went on acting as the account it started with.
+        saved = self._saved_login()
         existing = getattr(self._local, "workspace", None)
-        if existing is not None:
+        if existing is not None and self._local.login == saved:
             return existing
         try:
             creds = auth.load_cached_credentials(self._settings.token_path, self._settings.read_only)
@@ -452,5 +452,13 @@ class WorkspaceProvider:
             raise AuthError(unauthorized_message(self._settings.token_path, str(e))) from e
         workspace = Workspace.from_credentials(
             creds, read_only=self._settings.read_only, policy=self._settings.policy)
-        self._local.workspace = workspace
+        self._local.workspace, self._local.login = workspace, saved
         return workspace
+
+    def _saved_login(self) -> tuple[int, int, int] | None:
+        """Which token file is in place now. Changes when it is replaced; None when there is none."""
+        try:
+            s = os.stat(os.path.expanduser(auth.token_path_for(self._settings.token_path, self._settings.read_only)))
+        except OSError:
+            return None
+        return s.st_ino, s.st_mtime_ns, s.st_size

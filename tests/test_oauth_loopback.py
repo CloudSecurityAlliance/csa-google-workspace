@@ -262,7 +262,7 @@ class TestFinishingTheExchange:
         redirect = "http://127.0.0.1:54321/?code=THECODE&state=THESTATE"
         _auth_flow.finish(flow, redirect, str(tmp_path / "token.json"))
 
-        assert flow.fetched_with == {"authorization_response": redirect}
+        assert flow.fetched_with == {"authorization_response": redirect.replace("http:", "https:")}
         assert "code" not in flow.fetched_with, "a bare code would skip the state check"
 
     def test_the_token_is_written_with_the_usual_hardening(self, tmp_path):

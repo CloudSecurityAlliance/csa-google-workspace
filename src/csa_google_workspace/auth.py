@@ -4,6 +4,7 @@ import json
 import os
 import subprocess  # nosec B404 - icacls only, fixed argv, no shell; see `_harden`
 import sys
+import tempfile
 
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request
@@ -369,18 +370,25 @@ def _refuse_symlink(path: str) -> None:
 
 
 def _write_token(token_path: str, creds: Credentials) -> None:
+    """Save the login as a new private file, then put it in place in one step, so that nobody reads
+    half of one and a failure keeps the login that worked."""
+    token_path = os.path.expanduser(token_path)
     token_dir = os.path.dirname(token_path)
     if token_dir and not os.path.isdir(token_dir):
         os.makedirs(token_dir, exist_ok=True)
         _harden(token_dir)              # only harden a dir we created; don't mutate a caller's (#4)
     _refuse_symlink(token_path)
-    # O_NOFOLLOW refuses a symlink at token_path (symlink/TOCTOU attack); the post-open harden
-    # enforces owner-only even when the file already existed, since O_TRUNC keeps a file's prior
-    # permissions (#17). Both are POSIX-only mechanisms; see `_harden` and `_refuse_symlink`.
-    fd = os.open(token_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(fd, "w") as f:
-        _harden(token_path, fd)
-        f.write(creds.to_json())
+    # `mkstemp` creates a file nobody else has open, owner-only on POSIX; `_harden` does the same for
+    # Windows. Replacing swaps the name itself, so a link put there meanwhile is not written through.
+    fd, fresh = tempfile.mkstemp(dir=token_dir or ".", prefix=".token-")
+    try:
+        with os.fdopen(fd, "w") as f:
+            _harden(fresh, fd)
+            f.write(creds.to_json())
+        os.replace(fresh, token_path)
+    except BaseException:
+        os.unlink(fresh)
+        raise
 
 
 # Where a client-secrets file comes from, said once. Every failure below ends with this,

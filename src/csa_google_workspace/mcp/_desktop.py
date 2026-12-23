@@ -167,13 +167,12 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
         # Timestamped rather than a single `.bak`, so a second run cannot destroy the copy of
         # the file the user actually hand-wrote.
         backup = path.with_suffix(path.suffix + f".bak.{time.strftime('%Y%m%d-%H%M%S')}")
-        shutil.copy2(path, backup)
-        # copy2 preserves the SOURCE's mode, so a config written by an older version at 0644
-        # produced a 0644 backup. A backup of a sensitive file is a sensitive file. (#192)
+        _write_private(backup, path.read_bytes())
+        # A backup of a sensitive file is a sensitive file, whatever mode the original had. (#192)
         _restrict(backup)
         _prune_backups(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(rendered, encoding="utf-8")
+    _write_private(path, rendered.encode("utf-8"))
     # 0600 EXPLICITLY, and on every run rather than only at creation. No secret VALUE lands
     # here - carried_env() excludes CSA_GW_CLIENT_SECRETS, deliberately - but CSA_GW_TOKEN
     # points a local reader straight at the full-Drive token, and the allowlisted URLs are the
@@ -182,6 +181,12 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
     # who have been using this longest. (#192)
     _restrict(path)
     return Result(path=path, rendered=rendered, created=created, backup=backup, changed=changed)
+
+
+def _write_private(path: Path, data: bytes) -> None:
+    """A new file is owner-only from the start: other servers' keys may be in it."""
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(data)
 
 
 def _restrict(path: Path) -> None:

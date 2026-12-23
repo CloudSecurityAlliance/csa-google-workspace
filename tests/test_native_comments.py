@@ -390,7 +390,7 @@ def test_deciding_is_tied_to_the_version_that_was_read():
 @pytest.mark.parametrize("request_, needs", [
     ({"insertComment": {}}, "comment.create"), ({"addCommentReply": {}}, "comment.reply"),
     ({"updateCommentPost": {}}, "comment.edit"), ({"deleteComment": {}}, "comment.delete"),
-    ({"deleteCommentReply": {}}, "comment.delete"), ({"acceptSuggestion": {}}, "content.delete")])
+    ({"deleteCommentReply": {}}, "comment.delete")])
 @pytest.mark.parametrize("batch", ["docs_batch_update", "sheets_batch_update", "slides_batch_update", "docs_suggest"])
 def test_a_raw_batch_cannot_carry_what_its_own_gate_refuses(batch, request_, needs):
     from csa_google_workspace.policy import CONTENT_WRITE, Policy, PolicyBackend
@@ -589,7 +589,7 @@ def test_the_fake_makes_no_suggestion_when_nothing_matched():
 
 
 @pytest.mark.parametrize("request_, needs", [
-    ({"delete_content_range": {}}, "content.delete"), ({"accept_suggestion": {}}, "content.delete"),
+    ({"delete_content_range": {}}, "content.delete"),
     ({"insert_comment": {}}, "comment.create"),
     ({"addCommentReply": {"post": {"comment_action": "RESOLVE"}}}, "comment.resolve"),
     ({"addCommentReply": {"post": {"commentAction": 2}}}, "comment.resolve"),

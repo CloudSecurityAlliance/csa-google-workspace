@@ -31,6 +31,7 @@ import csv
 import os
 import tempfile
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -184,12 +185,27 @@ def read_rows(path: Path) -> list[dict]:
         ws = load_workbook(path, data_only=True).active
         it = ws.iter_rows(values_only=True)
         header = [str(h) if h is not None else "" for h in next(it, ())]
+        _require_register(path, header)
         # strict=False: a spreadsheet row may be short where trailing cells were never
         # touched, and a missing cell is an empty one, not a corrupt file.
         return [dict(zip(header, ["" if v is None else v for v in row], strict=False))
                 for row in it]
     with path.open(encoding="utf-8-sig", newline="") as fh:
-        return list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        _require_register(path, reader.fieldnames or [])
+        return list(reader)
+
+
+def _require_register(path: Path, header: Sequence[str]) -> None:
+    """Any .csv parses. Without this a budget opened by mistake was rewritten as a register."""
+    if "thread_id" not in header:
+        raise ValueError(f"{path.name} is not a comment register: it has no `thread_id` column. Nothing was "
+                         f"changed. Pass the file export_comments produced.")
+
+
+def completed(rows: list[dict]) -> list[tuple]:
+    """The markers that record what was done, to tell whether the file needs writing at all."""
+    return [tuple(row.get(name) for name in COMPLETED) for row in rows]
 
 
 def write_back(path: Path, rows: list[dict], header: list[str]) -> None:
