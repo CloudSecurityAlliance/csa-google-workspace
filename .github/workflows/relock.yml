@@ -8,8 +8,9 @@ name: lockfiles are current
 # Dependabot does: it patches individual pinned lines. A fully-pinned transitive lock has to be
 # RE-RESOLVED as a graph, not edited a line at a time.
 #
-# So `/requirements` was removed from dependabot.yml (it still watches pyproject.toml, which is
-# what it is good at - advisories against declared ranges) and this took over.
+# So Dependabot's scheduled Python updates are off (#471), and this took over. Its security
+# alerts are separate and still report vulnerable versions. (Security-update pull requests are a
+# repository setting, off when checked on 2026-12-23.)
 #
 # WHY IT OPENS AN ISSUE RATHER THAN A PULL REQUEST. A PR created with the repository's
 # GITHUB_TOKEN does not trigger other workflows - GitHub blocks that to prevent recursion. Such
@@ -22,8 +23,7 @@ name: lockfiles are current
 # resulting PR gets the full matrix like any other change.
 on:
   schedule:
-    - cron: "23 6 * * 2"     # Tuesdays, 06:23 UTC — after Dependabot's Monday pyproject run,
-                             # so an advisory bump and a re-resolve do not collide.
+    - cron: "23 6 * * 2"     # Tuesdays, 06:23 UTC
   workflow_dispatch:
 
 permissions:
@@ -68,7 +68,7 @@ jobs:
             echo '```'
             echo
             echo "To update: run \`./scripts/lock.sh --upgrade\`, review the diff, and open a PR."
-            echo "The five-Python matrix runs against the new pins, which is the point of"
+            echo "CI runs against the new pins, which is the point of"
             echo "pinning CI at all — the \"did the new version break us?\" signal arrives there."
             echo
             echo "_Opened automatically by \`.github/workflows/relock.yml\`._"

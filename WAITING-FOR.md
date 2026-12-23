@@ -7,7 +7,6 @@ Blockers with someone else's name on them. Work that is merely unfinished is in
 |---|---|---|
 | **Google** | #399 — does a Drive-API comment notify anybody? Unknown, and **both answers are operationally serious**: silent comments mean reviewers never see them, notifying comments mean a bulk operation emails everyone | Blocks any confident advice about bulk comment creation |
 | **Google** | #413 — Drive v3 has an approvals resource nothing here mentions | A native document-approval workflow may already exist where we would otherwise build one |
-| **A decision (Kurt)** | #471 — should Dependabot watch the pip ecosystem at all? Two unsatisfiable PRs in one day | Noise that trains people to ignore Dependabot, which is the opposite of the point |
 | **A decision (Kurt)** | CINO-PE#172 — does the Windows job gate coverage, and at what? | This repo's Windows job measures **no** coverage at all, so the `icacls` paths are pragma'd on ubuntu and unmeasured on Windows. The measurement and three options are on that issue |
 | **A macOS machine** | #463 — the macOS rig should match the Windows one, starting with its log not being safe to hand over | Platform asymmetry in the diagnostic path, which is where asymmetry is least visible |
 

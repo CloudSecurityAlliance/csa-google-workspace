@@ -25,6 +25,14 @@
 - **The help text no longer says the tab of a spreadsheet comment is never known.** It has been filled in where the
   match is certain since #290, and `export_comments` now tells the model to use it.
 
+### Changed
+- **Refreshed every pinned version our automation uses** (#471), past the versions in 17 open security alerts. This
+  doesn't change what you have installed. If you installed before November 2026, upgrade to pick up current
+  dependencies, the `certifi` certificate list above all: `uv tool upgrade csa-google-workspace`, or your
+  installer's equivalent.
+- **Dependabot no longer opens scheduled Python updates here** (#471). It patches a lock one line at a time, which can't be
+  installed. The weekly re-lock check and Dependabot's security alerts stay.
+
 ## 2026-09-29 — v0.55.1 (Python 3.14, and two dead guards a sibling found)
 
 ### Changed

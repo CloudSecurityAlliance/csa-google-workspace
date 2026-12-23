@@ -13,7 +13,7 @@ does that weekly and opens an issue when the pins have moved.
 
 | File | Pins | Used by |
 |---|---|---|
-| `dev.txt` | the `.[dev]` closure | `lint`, the five-Python `test` matrix, and the release build's suite step |
+| `dev.txt` | the `.[dev]` closure | `lint`, the `test` job, and the release build's suite step |
 | `build.txt` | `build` + `twine` | the release build's "Build sdist + wheel" step |
 | `build-backend.txt` | `setuptools` | the same step, via `PIP_CONSTRAINT` — see below |
 | `uv.txt` | `uv` itself | `relock.yml`, so the tool that regenerates the locks is not an unpinned download |
@@ -40,7 +40,10 @@ it at a file pinning `setuptools==82.0.0`, which contradicts our `build-system.r
 ["setuptools>=83"]`, makes the build fail with a resolver conflict. A constraint that was
 silently ignored would have built happily.
 
-## `--python-version 3.10` is load-bearing
+## `--python-version` is load-bearing
+
+The oldest supported Python is now 3.14, and `FLOOR` in `lock.sh` must match it. The example below is from when it was
+3.10.
 
 `uv pip compile --universal` resolves against **the interpreter you are running**, not the
 floor in `requires-python`, even when the input is that same `pyproject.toml`. Measured on a

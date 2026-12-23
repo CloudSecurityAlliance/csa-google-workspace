@@ -6,10 +6,10 @@
 # a resolution problem onto every application that depends on it. Reproducible CI and a
 # permissive published package are different questions (audit 2026-08-27-01, T18/GA-#28).
 #
-# --python-version 3.10 IS LOAD-BEARING. Without it `uv pip compile --universal` resolves
+# --python-version IS LOAD-BEARING, and FLOOR must match `requires-python`. Without it `uv pip compile --universal` resolves
 # against the interpreter you happen to be running - it does not take the floor from
 # `requires-python` in pyproject.toml - and quietly emits a lock that cannot install on our
-# oldest supported Python. Measured: it pinned `rpds-py==2026.6.3` (requires >=3.11), which
+# oldest supported Python. Measured when that was 3.10: it pinned `rpds-py==2026.6.3` (requires >=3.11), which
 # installs on four of the five matrix legs and fails the fifth.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,7 +26,7 @@ UPGRADE=""
 compile() { uv pip compile --universal --generate-hashes --python-version "$FLOOR" \
               --no-header --quiet $UPGRADE "$@"; }
 
-# The dev closure: lint, type-check and the five-Python test matrix.
+# The dev closure: lint, type-check and the test job.
 compile --extra dev pyproject.toml -o requirements/dev.txt
 
 # The release toolchain that turns the tree into an sdist + wheel.

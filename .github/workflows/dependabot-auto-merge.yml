@@ -1,6 +1,6 @@
 name: dependabot-auto-merge
 
-# "Track current, safely": Dependabot opens bump PRs (deps + SHA-pinned actions); this
+# "Track current, safely": Dependabot opens bump PRs (SHA-pinned actions only, #471); this
 # auto-merges the patch/minor ones once the required checks (lint/test/security) pass, so
 # currency is automatic and tests are the gate. MAJOR bumps are left for a human — they're
 # the ones that break. Branch protection guarantees the checks must be green before merge.
