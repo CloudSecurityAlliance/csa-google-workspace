@@ -18,7 +18,7 @@ sitting next to comment triage, which is what this server is for.
 
 Google's enum is `ACTION_UNSPECIFIED | ACCEPT | DENY` — a three-state whose third member means
 "you did not decide". This repository has been bitten twice by exactly that shape (see
-`CLAUDE.md` invariants 9 and 10, and `_apply.decision()`), so the raw string stays at the
+`AGENTS.md` invariants 9 and 10, and `_apply.decision()`), so the raw string stays at the
 `Backend` seam and the public surface is two named methods. "Undecided" is then not merely
 invalid, it is **unrepresentable**.
 

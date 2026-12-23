@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Guidance for Codex (Codex.ai/code) when working in this repository.
+Guidance for AI coding agents working in this repository. This is the only instruction file here: `CLAUDE.md` and
+`GEMINI.md` are one-line pointers to it. Never add anything to them.
 
 ## What this repository is
 
@@ -11,13 +12,13 @@ It is meant to be **embedded in AI tooling** — MCP servers, agent/LLM plugins,
 - **Shipped (all live-verified; the six phase plans are in `docs/superpowers/plans/`):** comment management (list/filter/create/reply/resolve/reopen/edit/soft-delete); content read (`as_text`/`export`, `Doc.paragraphs`, `Sheet.values`/`tabs`, `Slides.slides`/notes); content write (Docs `replace_text`/`insert_text`/`append_text`/`delete_range`; Sheets `update`/`append_rows`/`clear`; Slides `replace_text`/`insert_text` + `Slide.shape_ids`; `batch_update` on each; all `read_only`-gated); Sheets comment→cell mapping (`Comment.location`, `sheet.comments_by_cell(cell, tab=)`, `create_comment(cell=)` deep-link) **including which tab** (v0.37.0, #290); tab management on both axes (`Sheet.add_tab`/`delete_tab`/`tab_details`, `Doc.add_tab`/`delete_tab`/`document_tabs`, v0.36.0); Docs suggestions read (`Doc.suggestions`, `as_text(suggestions="accepted"|"rejected"|"inline")`).
 - **Deferred (tracked, not bugs):** accept/reject of suggestions & true cell-anchored comment creation — in Google's API since 2026-09-30, not built here yet (#364). (`Location.tab` resolution **shipped 2026-08-31**, #290.)
 
-**Phase 2 — the built-in MCP server (`csa_google_workspace.mcp`) — shipped in v0.2.2.** A local stdio server: **56 tools** as of v0.50.0 (it shipped with nine), each with structured output and read-only/destructive annotations, per-user OAuth, an `[mcp]` optional extra, and the `csa-google-workspace-mcp` console script. Spec: [`docs/superpowers/specs/2026-07-23-mcp-server-design.md`](docs/superpowers/specs/2026-07-23-mcp-server-design.md) — read it before touching the module; its architecture deliberately **mirrors the library's own composition** (`create_server(get_workspace)` parallels `Workspace`; per-axis `register_*` tool producers parallel `CommentsMixin` / `documents/`).
+**Phase 2 — the built-in MCP server (`csa_google_workspace.mcp`) — shipped in v0.2.2.** A local stdio server: **58 tools** as of v0.54.0 (it shipped with nine), each with structured output and read-only/destructive annotations, per-user OAuth, an `[mcp]` optional extra, and the `csa-google-workspace-mcp` console script. Spec: [`docs/superpowers/specs/2026-07-23-mcp-server-design.md`](docs/superpowers/specs/2026-07-23-mcp-server-design.md) — read it before touching the module; its architecture deliberately **mirrors the library's own composition** (`create_server(get_workspace)` parallels `Workspace`; per-axis `register_*` tool producers parallel `CommentsMixin` / `documents/`).
 
 Five SDK facts that cost time to find, all verified against `mcp` 2.2.0 rather than docs *(first measured on 2.1.0; all five still held on the 2.2.0 bump, #442 — the five-Python matrix including the wire-protocol tests is what re-checked them)*: **`mcp.server.fastmcp` no longer exists** (`FastMCP` became `MCPServer` in SDK 2.0); **sync tool handlers run on worker threads** (`anyio.to_thread.run_sync`), which is why the `Workspace` provider is thread-local — a shared one would put a non-thread-safe `googleapiclient` client on several threads; **a plain exception becomes `UnexpectedToolError` with the message suppressed**, so user-facing text must be raised as the SDK's `ToolError`; and **a bare `dict` return is not serializable for structured output**, hence the `TypedDict`s in `_schemas.py` (which must come from `typing_extensions` below Python 3.12, or pydantic silently emits no schema); and **a pydantic `Field(alias=…)` on a tool parameter is a trap** — the published schema shows the alias and then every call fails, because the SDK dumps the validated model *by alias* and calls `fn(**kwargs)`, so the handler receives `fileId=`, raises `TypeError`, and surfaces as a message-suppressed `UnexpectedToolError`. A camelCase wire name must be the **literal** Python parameter name. (Also: `Tool.input_schema`, not `inputSchema` — renamed in 2.x.)
 
 The MCP server also **describes itself**: `mcp/_resources.py` renders `csa-gw://config` (the live effective policy) and `csa-gw://help/configuration` (the reference), and `_tools/config.py` is the same information as a tool. All three omit allowlist *reasons* — those are for whoever reviews the config, not for the model's context.
 
-**Still not exposed through MCP:** the document-text Resource and the comment-triage Prompt — both conveniences, neither a capability. **Docs suggestions landed in v0.20.0** (`list_suggestions` + `read_file_content(suggestions=)`), which closed gate B2 and with it the last functional gap between the library and the server. Content-write tools landed in v0.13.0 and the file lifecycle in v0.15.0, so **every tool Google's Drive MCP server or the Codex.ai Drive connector offers is now here**, under the same names — with three Google's did not ship at the time (`update_file`, `share_file`, `trash_file`; it has since added sharing) **on by default like everything else** since v0.31.0 — each still needing its capability *and* the file in the modify allowlist, which is the bound that did not move. **File allowlisting (#82) shipped its first control** in v0.7.0–v0.10.0 (capability gating + two fail-closed URL lists + named profiles); what remains of it — folders, per-capability scope, expiry, dead-entry detection, dry-run — is in `TODO.md` under A4.
+**Still not exposed through MCP:** the document-text Resource and the comment-triage Prompt — both conveniences, neither a capability. **Docs suggestions landed in v0.20.0** (`list_suggestions` + `read_file_content(suggestions=)`), which closed gate B2 and with it the last functional gap between the library and the server. Content-write tools landed in v0.13.0 and the file lifecycle in v0.15.0, so **every tool Google's Drive MCP server or the claude.ai Drive connector offers is now here**, under the same names — with three Google's did not ship at the time (`update_file`, `share_file`, `trash_file`; it has since added sharing) **on by default like everything else** since v0.31.0 — each still needing its capability *and* the file in the modify allowlist, which is the bound that did not move. **File allowlisting (#82) shipped its first control** in v0.7.0–v0.10.0 (capability gating + two fail-closed URL lists + named profiles); what remains of it — folders, per-capability scope, expiry, dead-entry detection, dry-run — is in `TODO.md` under A4.
 
 Earlier drafts called this a *TypeScript* MCP server and *comments-only* — both obsolete; ignore that framing wherever it survives in older docs.
 
@@ -48,7 +49,7 @@ Earlier drafts called this a *TypeScript* MCP server and *comments-only* — bot
 - **`research/`** — canonical API-behavior references. **Start with `comments-knowledge-map.md`** (2026-09-03): the coverage map of what is MEASURED vs merely DOCUMENTED vs UNKNOWN across the four surfaces (editor · Drive v3 · Docs/Sheets/Slides GA · native preview), and the gaps with what would close each. It exists because Google's own documentation has now been caught wrong three times, so a claim without its provenance is not usable. Then: `google-drive-comments-reference.md` (Drive comments), `docs-suggestions-reference.md` (Docs suggestions), `server-landscape.md` (prior art), `drive-mcp-servers-and-api-surface.md` (what the two Drive MCP servers actually do, read from live schemas — their `update_file` is metadata-only and neither can edit existing content — plus the full Drive v3 / Docs v1 method inventory). `mcp-server-design.md` / `mcp-protocol-notes.md` are **earlier** MCP notes, kept for reference only — the `docs/superpowers/specs/` one above is authoritative.
 - **`experiments/`** — runnable empirical probes, each with a dated `RESULTS.md`. **Probe beats docs:** when Google's documentation and a probe disagree, the probe wins, and the finding is folded back into `research/`.
 
-**This file is the single guide for agents working here.** A duplicate `AGENTS.md` was removed in favour of keeping one file correct — it had drifted into stating the opposite of reality on tooling. If another harness needs an `AGENTS.md`, make it a pointer to this file rather than a second copy.
+**This file is the single guide for agents working here,** and `CLAUDE.md` and `GEMINI.md` point to it. A second full copy has drifted twice, both times into stating the opposite of reality. If another harness needs its own file, make that a pointer here too.
 
 ## Code layout (`src/csa_google_workspace/`)
 
@@ -75,9 +76,9 @@ Earlier drafts called this a *TypeScript* MCP server and *comments-only* — bot
 - `_content.py` — plain-text extraction walkers for Docs/Slides, and `doc_tab_end_indices` — where text goes to be APPENDED. That one lives here because it needs the same two-shape knowledge, and **#391 is what happens when that knowledge is duplicated**: `append_text` read `document["body"]` directly, which `includeTabsContent=True` leaves EMPTY, so it appended to the **START of every Google Doc** on every call until v0.45.0.
 - `demo/` — **the guided demonstration that IS the end-to-end test**, and they are one artifact seen from two sides: a demo has to touch every feature to be worth watching, a live test has to touch every feature to be worth running. Because people actually run demonstrations, this gets exercised against real Google far more often than a gated suite nobody remembers to opt into. `csa-google-workspace-mcp demo [--auto|--keep]`.
 - **Three `mcp/` modules worth knowing individually** (the rest of the subpackage is the tool surface, and its spec is authoritative):
-  - `mcp/_flavours.py` — **the surface ceiling.** `CSA_GW_FLAVOUR=google|Codex|full` restricts this server to another Drive server's surface, and the two halves only work together: those tools are *allowed* **and** only those are *advertised*, the rest never registered. A model shown 52 tools plans differently from one shown 11, however identical the eleven are — advertising without allowing would be a lie, allowing without advertising is what this server did before it existed. Enforcement is by removal from the live registry, so allowed and advertised cannot diverge; T42 records what it does **not** bound (capabilities, token scopes, a sibling connector, direct library use).
+  - `mcp/_flavours.py` — **the surface ceiling.** `CSA_GW_FLAVOUR=google|claude|full` restricts this server to another Drive server's surface, and the two halves only work together: those tools are *allowed* **and** only those are *advertised*, the rest never registered. A model shown 52 tools plans differently from one shown 11, however identical the eleven are — advertising without allowing would be a lie, allowing without advertising is what this server did before it existed. Enforcement is by removal from the live registry, so allowed and advertised cannot diverge; T42 records what it does **not** bound (capabilities, token scopes, a sibling connector, direct library use).
   - `mcp/_capabilities.py` — which capability each **tool** can require, as against `policy._GATES`, which answers what each **Backend method** costs. Both are needed because the MCP layer deliberately exposes less than the library. It exists because a model read `describe_configuration`, planned work on capabilities the `editor` profile enables, and only then found no tool used them — real policy, reported to a model as if it were availability.
-  - `mcp/_logging.py` — a level, and nothing else. **Measured 2026-08-28:** a stdio server writing to stderr already has structured per-session logs on disk, written by the *client* (Codex keeps JSONL per connection, Desktop keeps its own), so a logging subsystem here would duplicate a better one — the parent capturing the child survives the server failing to start. States the rule the rest of the tree has to honour: **raising the verbosity raises detail about the OPERATION, never about the CONTENT** (T39).
+  - `mcp/_logging.py` — a level, and nothing else. **Measured 2026-08-28:** a stdio server writing to stderr already has structured per-session logs on disk, written by the *client* (Claude Code keeps JSONL per connection, Desktop keeps its own), so a logging subsystem here would duplicate a better one — the parent capturing the child survives the server failing to start. States the rule the rest of the tree has to honour: **raising the verbosity raises detail about the OPERATION, never about the CONTENT** (T39).
 - `exceptions.py` — typed error hierarchy.
 
 ## The governing principle: capability is never the constraint, policy is
@@ -177,7 +178,7 @@ These are the things no test will catch for you unless you add one.
 
 **The live suites need a machine, not a CI runner.** Start from
 [CSA DesktopSetup](https://github.com/CloudSecurityAlliance/DesktopSetup) — **required at CSA**,
-recommended elsewhere, since it installs Codex, `gh`, Python, git and pipx in one step.
+recommended elsewhere, since it installs Claude Code, `gh`, Python, git and pipx in one step.
 Then `./Setup-test-machine.sh` sets a dedicated Mac up once (tooling, install, MCP registration, **both** Google consents, Playwright);
 `./Run-full-test-suite.sh` then runs the layers unattended against **the current PyPI release**.
 Read spec §3 before touching either — `pythonpath = ["src"]` silently shadows the installed
@@ -190,7 +191,7 @@ defaults to `tree` rather than the published wheel, because the question a Windo
 mid-change is "does my working tree work"; and nothing in a bare run can block, so L6 needs
 `-Interactive`. `-SelfTest` exercises the log redactor, which removes home, username **and Drive
 file ids** — an id is a working link to a document, and this log exists to be handed to somebody. The repo
-also **denies the Codex.ai Google Drive connector** (`.Codex/settings.json`), because a second
+also **denies the claude.ai Google Drive connector** (`.claude/settings.json`), because a second
 Drive client answers questions meant for this server and defeats the policy ceiling.
 
 ### RUN IT ON WINDOWS BEFORE YOU CUT A RELEASE — nothing else will
@@ -205,7 +206,7 @@ checkout in front of it — a stale one passes happily and tells you nothing abo
 ship.
 
 **Why this is a manual step and stays one for now.** CI is `ubuntu-latest` only (invariant 13), so
-no automation covers the platform a large share of Codex Desktop users are on. Adding a
+no automation covers the platform a large share of Claude Desktop users are on. Adding a
 `windows-latest` leg is tracked in #453 and is the right answer; until it lands, *this command is
 the only thing standing between a POSIX assumption and a release*. **Zero skips is the bar** — a
 skipped layer asserted nothing, and the one that skips without a read-only token (L2-RO) is
@@ -246,7 +247,7 @@ pytest -q tests/test_cellmap.py::test_location_from_ref_computes_row_col
 pytest -q -k cellmap
 
 # What CI's `test` job actually runs. NOTE: plain `pytest -q` does NOT enforce the
-# fail_under=85 coverage gate — coverage only runs (and only fails) with --cov:
+# fail_under=100 coverage gate — coverage only runs (and only fails) with --cov:
 pytest -q --cov --cov-report=term-missing
 
 # Live API suite (real Google; opt-in). Needs a cached token or a first-run browser login:
@@ -373,7 +374,7 @@ around it quietly.
   *unverifiable* — `TODO.md` opens with the rotation notice and the permissions to grant.
   The script takes `--repo` / `--package` / `--environment` / `--branch`, so a sibling repo runs
   it rather than forking it.
-- **CI** (`.github/workflows/tests.yml`, runs on every PR): a `lint` job (ruff + mypy), a `test` matrix (pytest + coverage, Python 3.10–3.14, `fail_under=85`), and a `security` job (`pip-audit` + `bandit`). GitHub **CodeQL** default-setup also runs. Two gotchas seen: CodeQL flags `"host" in url`-style substring checks (`py/incomplete-url-substring-sanitization`) even in test assertions; and an OAuth **scope grant ≠ API enablement** — a scoped token still 403s `SERVICE_DISABLED` until each API (Docs/Sheets/Slides) is enabled in the Cloud project.
+- **CI** (`.github/workflows/tests.yml`, runs on every PR): a `lint` job (ruff + mypy), a `test` matrix (pytest + coverage, Python 3.10–3.14, `fail_under=100`, branch coverage on), and a `security` job (`pip-audit` + `bandit`). GitHub **CodeQL** default-setup also runs. Two gotchas seen: CodeQL flags `"host" in url`-style substring checks (`py/incomplete-url-substring-sanitization`) even in test assertions; and an OAuth **scope grant ≠ API enablement** — a scoped token still 403s `SERVICE_DISABLED` until each API (Docs/Sheets/Slides) is enabled in the Cloud project.
 - **New work follows the plan-then-execute rhythm:** write a spec/plan under `docs/superpowers/`, then implement TDD (unit tests via `FakeBackend`). Keep `README.md`'s manifest and `CHANGELOG.md` in sync. (Phase 1 — the library — and phase 2 — the MCP server — are both complete and on PyPI.)
 - **Style:** ruff (`E,F,W,I,B,UP`, line-length 120) and mypy both gate CI. `E702` is **deliberately ignored** — one-line `a = …; b = …` is a pervasive house style here, not a defect; match it rather than splitting lines. The google-api/auth stack ships no stubs, so those imports are `ignore_missing_imports`.
 - **Dependabot** opens `github-actions` bumps only (`pip` is listed with a limit of 0 pull requests; keep it, because alerts went stale after it was removed, #548. `relock.yml` reports when the Python pins move, and `scripts/lock.sh --upgrade` refreshes them, #471), and `dependabot-auto-merge.yml` auto-merges patch/minor once tests pass. Actions are **pinned to commit SHAs** — keep new ones pinned (`uses: owner/action@<sha>  # vX.Y.Z`).

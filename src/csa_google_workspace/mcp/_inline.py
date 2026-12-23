@@ -2,7 +2,7 @@
 
 Anchoring is by *unique quoted-text match*, and that is a real limit rather than a shortcut:
 the Drive comment anchor is an opaque range id — structured but not decodable to a position
-(CLAUDE.md fact 3) — so there is no index to insert a marker at. A quote that appears twice,
+(AGENTS.md fact 3) — so there is no index to insert a marker at. A quote that appears twice,
 or not at all, is reported unanchored instead of guessed: a marker in the wrong place is a
 worse answer than no marker, because it is not visibly wrong.
 
