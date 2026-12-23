@@ -75,17 +75,22 @@ comments that aren't attached to anything, but can delete them.
 
 | Rating | Count | Meaning |
 |---|---|---|
-| Read | 39 | Changes nothing |
-| Edit | 112 | A person or the API can undo it |
-| Removes content | 58 | Removes or overwrites content. A person may recover it from version history |
-| Reaches others | 28 | Can notify people, change who has access, or make Google contact another system |
-| Dangerous | 28 | Can't be undone through the API, speaks for a person, or hands out a credential |
+| Read | 38 | Changes nothing |
+| Edit | 103 | A person or the API can undo it |
+| Removes content | 47 | Removes or overwrites content. A person may recover it from version history |
+| Reaches others | 45 | Can notify people, change who has access, or reach another system or file |
+| Dangerous | 32 | Can't be undone through the API, speaks for a person, or hands out a credential |
 
 Each action gets the most serious rating that applies; the other columns say what else it can do. An action nobody has
 rated stops the build. These are our judgements from Google's documents, not test results.
 
-Two things worth knowing, because they don't look dangerous:
-- **A formula can send data out.** Ten actions can write one, and some formulas fetch a web address built from cell contents.
+**This is a first pass over whole actions.** One field can matter more than the rest of its action, so whoever builds a tool
+on an action reads that action's fields first.
+
+Three things worth knowing, because they don't look dangerous:
+- **A formula can send data out.** Ten actions can write one, and some formulas fetch a web address built from cell contents. Our
+  tools store cell values as plain text, so they can't.
+- **One spreadsheet setting lets formulas reach the web, and can't be turned off again** (`updateSpreadsheetProperties`).
 - **Moving or copying a file changes who can see it,** because it takes on its new folder's sharing.
 
 ## How people use it, and the harm it can do

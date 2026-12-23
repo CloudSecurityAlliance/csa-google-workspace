@@ -20,7 +20,6 @@ import argparse
 import datetime
 import json
 import os
-import re
 import sys
 import time
 
@@ -36,8 +35,10 @@ RECORD: dict = {}
 
 
 def _clean(text):
-    """Google's message without anything that could be an id, an address or a link."""
-    return re.sub(r"https?://\S+|\S+@\S+|[\w-]{20,}", "[removed]", text)[:300]
+    """Google's message, only if it is one we have read. Anything else could name a person or a file."""
+    known = ("Comments may only be explicitly included if inline suggestions are also explicitly requested",
+             "An error occurred while saving comments")
+    return next((k for k in known if k in text), "[a message this probe does not know; not shown]")
 
 
 def attempt(key, fn, note=None):
@@ -214,6 +215,13 @@ class Probe:
             if new:
                 attempt(f"docs.{verb}", lambda v=verb, s=new[0]: batch({v: {"suggestionId": s}}))
                 fact(f"docs.{verb}.after", {"in_text": word in text(), "still_pending": new[0] in ids()})
+        at = _index_of(read(suggestionsViewMode="SUGGESTIONS_INLINE"), "gamma")
+        before = set(ids())
+        batch({"deleteContentRange": {"range": {"startIndex": at, "endIndex": at + 5}}}, writeMode="SUGGEST")
+        for sid in set(ids()) - before:
+            attempt("docs.reject_suggested_delete", lambda s=sid: batch({"rejectSuggestion": {"suggestionId": s}}))
+        fact("docs.reject_suggested_delete.after", {"text_still_there": "gamma" in text(),
+                                                    "still_pending": bool(set(ids()) - before)})
         # Suggested deletion and replacement: the text must stay until somebody accepts.
         for what, word, req in (
                 ("delete", "Second", None),
@@ -305,7 +313,7 @@ class Probe:
         for fid in self.made:
             try:
                 self.drive.files().update(fileId=fid, body={"trashed": True}, fields="id").execute()
-            except HttpError:
+            except Exception:  # noqa: BLE001 - one failure must not leave the rest behind
                 left += 1
         fact("cleanup", {"made": len(self.made), "not_trashed": left})
 
@@ -386,13 +394,18 @@ def main():
                 getattr(probe, f"run_{kind}")()
             except Exception as e:  # noqa: BLE001 - one editor failing must not hide the others
                 RECORD[f"{kind}.probe_error"] = {"error": type(e).__name__}
-                print(f"PROBE ERROR {kind}: {type(e).__name__}: {_clean(str(e))}")
+                print(f"PROBE ERROR {kind}: {type(e).__name__}")
     finally:
         probe.clean_up()
     if args.out:
         with open(args.out, "x") as f:
             json.dump(RECORD, f, indent=1, sort_keys=True)
-    unfinished = [k for k in RECORD if k.endswith("probe_error")]
+    kinds = [args.only] if args.only else ["docs", "sheets", "slides"]
+    needed = [f"{k}.copy_True_carried" for k in kinds] + (["docs.suggestion_threads"] if "docs" in kinds else [])
+    missing = [k for k in needed if k not in RECORD]
+    if missing:
+        print("UNFINISHED: never reached", missing)
+    unfinished = missing or [k for k in RECORD if k.endswith("probe_error")]
     return 1 if unfinished or RECORD["cleanup"]["fact"]["not_trashed"] else 0
 
 

@@ -25,7 +25,7 @@ Slides `20261217`.
 | Write an insertion as a suggestion | Works, with `writeControl.writeMode: SUGGEST` |
 | Write a deletion or a replacement as a suggestion | Works. The text stays until someone accepts |
 | Accept a suggested deletion | **Removes the text**, so it needs the same permission as deleting |
-| Accept, reject, delete a suggestion | All work. Rejecting and deleting both leave the text out |
+| Accept, reject, delete a suggestion | All work. Rejecting or deleting a suggested insertion leaves the text out; rejecting a suggested deletion leaves the text in |
 | Who suggested it, and is it open, accepted or rejected? | Returned in the suggestion thread, with a summary |
 | Reply to a suggestion | Works |
 | Are suggestions in Drive's comment list? | No |

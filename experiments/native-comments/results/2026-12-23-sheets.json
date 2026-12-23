@@ -97,7 +97,7 @@
   "ok": true
  },
  "sheets.native_edit_of_drive_comment": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
@@ -105,17 +105,17 @@
   "fact": true
  },
  "sheets.native_reply_to_drive_comment_after_0s": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
  "sheets.native_reply_to_drive_comment_after_8s": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
  "sheets.native_resolve_of_drive_comment": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },

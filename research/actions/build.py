@@ -22,7 +22,18 @@ FIELDS = ["api", "action", "effect", "reaches_others", "undo", "class", "google_
           "decision", "why"]
 
 # --- the ratings: judgements an API document doesn't state -----------------------------------
-# Every write must be named in one of these sets. A new one stops the build until somebody rates it.
+# Every action must be named in one of these sets. A new one stops the build until somebody rates it.
+# These are first-pass ratings of whole actions. One field can matter more than the rest of its action, so
+# whoever builds a tool on an action reads that action's fields first.
+
+READS = set("""
+    about.get accessproposals.get accessproposals.list approvals.get approvals.list apps.get apps.list
+    changes.getStartPageToken changes.list comments.get comments.list drives.get drives.list files.download
+    files.export files.generateIds files.get files.list files.listLabels operations.get permissions.get
+    permissions.list replies.get replies.list revisions.get revisions.list teamdrives.get teamdrives.list
+    documents.get spreadsheets.developerMetadata.get spreadsheets.developerMetadata.search spreadsheets.get
+    spreadsheets.getByDataFilter spreadsheets.values.batchGet spreadsheets.values.batchGetByDataFilter
+    spreadsheets.values.get presentations.get presentations.pages.get presentations.pages.getThumbnail""".split())
 
 PERMANENT = set("files.delete files.emptyTrash drives.delete teamdrives.delete revisions.delete".split())
 # Can't be undone through the API, or speaks for a person.
@@ -31,7 +42,9 @@ DANGEROUS = PERMANENT | set("""
     deleteComment deleteCommentReply updateCommentPost
     permissions.create permissions.update accessproposals.resolve
     approvals.start approvals.approve approvals.decline approvals.comment approvals.reassign approvals.cancel
-    files.generateCseToken""".split())
+    files.generateCseToken
+    documents.batchUpdate spreadsheets.batchUpdate presentations.batchUpdate
+    updateSpreadsheetProperties""".split())    # it can allow formulas to reach the web, which can't be turned off again
 # Can change who sees or edits something. Moving a file changes what it inherits from its folder.
 ACCESS = set("""
     permissions.create permissions.update permissions.delete accessproposals.resolve
@@ -41,8 +54,10 @@ NOTIFIES = set("""
     comments.create replies.create comments.update replies.update insertComment addCommentReply updateCommentPost
     approvals.start approvals.approve approvals.decline approvals.comment approvals.reassign
     approvals.cancel""".split())
-# Makes Google fetch a web address or query another system, which can carry data out.
+# Makes Google fetch or call a web address, query another system, or bring in data from another file.
 FETCHES = set("""
+    changes.watch files.watch updateSpreadsheetProperties updatePageProperties createSheetsChart refreshSheetsChart
+    replaceAllShapesWithSheetsChart
     insertInlineImage replaceImage createImage replaceAllShapesWithImage
     addDataSource updateDataSource refreshDataSource""".split())
 # Can write a formula, and a formula can send cell contents to a web address.
@@ -51,7 +66,7 @@ FORMULAS = set("""
     spreadsheets.values.batchUpdateByDataFilter updateCells appendCells repeatCell pasteData findReplace""".split())
 # Removes or overwrites content.
 REMOVES = set("""
-    documents.batchUpdate spreadsheets.batchUpdate presentations.batchUpdate acceptSuggestion rejectSuggestion
+    acceptSuggestion rejectSuggestion
     deleteSuggestion replaceAllText replaceNamedRangeContent replaceImage deleteContentRange deleteTab deleteHeader
     deleteFooter deleteTableRow deleteTableColumn deletePositionedObject deleteNamedRange deleteParagraphBullets
     deleteDropdownDefinition mergeTableCells
@@ -63,7 +78,7 @@ REMOVES = set("""
     deleteDeveloperMetadata deleteObject deleteText replaceAllShapesWithImage
     replaceAllShapesWithSheetsChart""".split())
 EDITS = set("""
-    changes.watch channels.stop files.watch drives.create drives.hide drives.unhide teamdrives.create
+    channels.stop drives.create drives.hide drives.unhide teamdrives.create
     documents.create presentations.create
     updateDropdownProperties pinTableHeaderRows createDropdownDefinition insertPageBreak updateDocumentTabProperties
     createHeader insertTable insertTableColumn updateTableRowStyle createParagraphBullets updateSectionStyle
@@ -74,16 +89,16 @@ EDITS = set("""
     cancelDataSourceRefresh setDataValidation updateFilterView updateDimensionGroup addSheet insertDimension
     updateDeveloperMetadata updateSlicerSpec addTable insertRange updateSheetProperties addConditionalFormatRule
     addSlicer
-    setBasicFilter moveDimension addDimensionGroup addNamedRange addBanding updateTable updateSpreadsheetProperties
+    setBasicFilter moveDimension addDimensionGroup addNamedRange addBanding updateTable
     appendDimension updateConditionalFormatRule updateBorders duplicateFilterView updateDimensionProperties
     duplicateSheet updateEmbeddedObjectPosition addChart updateEmbeddedObjectBorder autoResizeDimensions sortRange
     updateNamedRange createDeveloperMetadata updateChartSpec unmergeCells addFilterView updateBanding
     updateTableRowProperties updateVideoProperties updateSlidesPosition updateLineProperties updateImageProperties
     createVideo updateTableBorderProperties updatePageElementAltText ungroupObjects rerouteLine createShape
-    refreshSheetsChart updateLineCategory updatePageElementTransform createLine updateTableCellProperties
-    updatePageElementsZOrder createSheetsChart updateShapeProperties insertTableRows duplicateObject
-    updateSlideProperties groupObjects createSlide insertTableColumns updatePageProperties createTable""".split())
-RATED = DANGEROUS | ACCESS | NOTIFIES | FETCHES | FORMULAS | REMOVES | EDITS
+    updateLineCategory updatePageElementTransform createLine updateTableCellProperties
+    updatePageElementsZOrder updateShapeProperties insertTableRows duplicateObject
+    updateSlideProperties groupObjects createSlide insertTableColumns createTable""".split())
+RATED = READS | DANGEROUS | ACCESS | NOTIFIES | FETCHES | FORMULAS | REMOVES | EDITS
 
 HAVE = {  # action -> tool(s) here
     "about.get": "whoami", "files.list": "search_files, list_recent_files, export_file_inventory",
@@ -177,16 +192,22 @@ def google():
 
 def rate(bare, is_read):
     """(effect, reaches_others, undo, class). `class` is the most serious thing that applies."""
-    if is_read and bare not in RATED:
-        return "read", "no", "nothing to undo", "read"
     if bare not in RATED:
         raise SystemExit(f"{bare} is not rated: decide what it can do, and add it to a set above")
+    if is_read != (bare in READS or bare == "files.generateCseToken"):
+        raise SystemExit(f"{bare} is rated as the wrong kind: read or change")
+    if bare == "presentations.pages.getThumbnail":
+        return "read", "returns a link anyone can open for about 30 minutes", "no", "reaches others"
+    if is_read and bare in READS:
+        return "read", "no", "nothing to undo", "read"
     reaches = "; ".join(text for names, text in (
         (ACCESS, "can change who has access"), (NOTIFIES, "can notify people"),
-        (FETCHES, "makes Google contact another system"), (FORMULAS, "can write a formula that sends data out"),
+        (FETCHES, "can reach another system or file"), (FORMULAS, "can write a formula that sends data out"),
+        ({"documents.batchUpdate", "spreadsheets.batchUpdate", "presentations.batchUpdate"},
+         "whatever is in the batch"),
         ({"files.generateCseToken"}, "returns a credential")) if bare in names) or "only people with the file"
     undo = "no" if bare in DANGEROUS else "by a person, from version history" if bare in REMOVES else "yes"
-    klass = ("dangerous" if bare in DANGEROUS else "reaches others" if bare in ACCESS | NOTIFIES | FETCHES
+    klass = ("dangerous" if bare in DANGEROUS else "reaches others" if bare in ACCESS | NOTIFIES | FETCHES | FORMULAS
              else "removes content" if bare in REMOVES else "edit")
     return "read" if is_read else "change", reaches, undo, klass
 
@@ -220,7 +241,8 @@ def rows():
             elif api == "docs" and bare in ("updateCommentPost", "deleteCommentReply"):
                 decision, why = "build later", "#364: posts on a suggestion; on a comment, the Drive API does it"
             elif bare in NATIVE_COMMENT_WRITES:
-                decision, why = "have", "done through the Drive API, which works on every comment"
+                decision, why = "have", ("done through the Drive API, which works on every comment"
+                                         + ("; not reassigning it" if bare == "addCommentReply" else ""))
             elif ":" in key:
                 decision, why = "build later", "#550: one general update tool per file type, gated by this rating"
             else:

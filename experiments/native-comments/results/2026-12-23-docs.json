@@ -123,7 +123,7 @@
   "ok": true
  },
  "docs.native_edit_of_drive_comment": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
@@ -131,17 +131,17 @@
   "fact": true
  },
  "docs.native_reply_to_drive_comment_after_0s": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
  "docs.native_reply_to_drive_comment_after_8s": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
  "docs.native_resolve_of_drive_comment": {
-  "error": "An error occurred while saving comments.",
+  "error": "An error occurred while saving comments",
   "ok": false,
   "status": 400
  },
@@ -178,7 +178,7 @@
   ]
  },
  "docs.read_with_comments_only": {
-  "error": "Comments may only be explicitly included if inline suggestions are also explicitly requested.",
+  "error": "Comments may only be explicitly included if inline suggestions are also explicitly requested",
   "ok": false,
   "status": 400
  },
@@ -195,6 +195,15 @@
   "fact": {
    "in_text_before": false,
    "new_ids": 1
+  }
+ },
+ "docs.reject_suggested_delete": {
+  "ok": true
+ },
+ "docs.reject_suggested_delete.after": {
+  "fact": {
+   "still_pending": false,
+   "text_still_there": true
   }
  },
  "docs.reply_REOPEN": {
@@ -267,7 +276,7 @@
     "me",
     "user"
    ],
-   "count": 5,
+   "count": 6,
    "fields": [
     "headPost",
     "replies",
