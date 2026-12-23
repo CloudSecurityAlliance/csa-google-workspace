@@ -142,7 +142,7 @@ notification settings per file, named versions. Assigning a comment is in the AP
 | Step | Result |
 |---|---|
 | Build | #554 (attached comments, suggestions, copying with comments), #556 and #557. Each fix began with a failing test |
-| Security audit | 29 findings in the whole server, all but a few fixed before release ([record](../docs/security-audits/2026-12-23-codex-gpt6/README.md)) |
+| Security audit | 29 findings, in new code and old. All but a few were fixed before release ([record](../docs/security-audits/2026-12-23-codex-gpt6/README.md)) |
 | Test of the finished package, installed clean, against Google | 115 demonstration steps passed, 10 skipped. The three sharing tools were not run: they need a recipient (#559) |
 | Release | [v0.56.0](https://github.com/CloudSecurityAlliance/csa-google-workspace/releases/tag/v0.56.0) |
 | Moving users | Not needed: we keep this server |
