@@ -38,13 +38,16 @@ class Permission:
     domain: str | None = None
     deleted: bool = False
     pending_owner: bool = False
+    # Google's `permissionDetails`: where this access comes from. None when Google did not say, which is
+    # not the same as "granted here".
+    details: list[dict] | None = None
 
     @classmethod
     def from_api(cls, d: dict) -> Permission:
         return cls(id=d.get("id", ""), type=d.get("type", ""), role=d.get("role", ""),
                    display_name=d.get("displayName"), email=d.get("emailAddress"),
                    domain=d.get("domain"), deleted=bool(d.get("deleted", False)),
-                   pending_owner=bool(d.get("pendingOwner", False)))
+                   pending_owner=bool(d.get("pendingOwner", False)), details=d.get("permissionDetails"))
 
     @property
     def can_write(self) -> bool:

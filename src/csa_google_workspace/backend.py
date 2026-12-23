@@ -910,7 +910,7 @@ class ApiBackend:
     # emailAddress and displayName are omitted from the default response, and they are the
     # entire point of this call.
     _PERM_FIELDS = ("permissions(id,type,role,emailAddress,displayName,domain,deleted,"
-                    "pendingOwner),nextPageToken")
+                    "pendingOwner,permissionDetails),nextPageToken")
 
     def list_permissions(self, file_id):
         out, page = [], None

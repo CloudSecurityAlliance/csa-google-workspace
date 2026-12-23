@@ -140,6 +140,13 @@ class FilesOut(TypedDict):
     files: list[FileRefOut]
 
 
+class PermissionSourceOut(TypedDict):
+    granted_on: str | None      # file | member (of the shared drive)
+    role: str | None
+    inherited: bool | None
+    inherited_from: str | None  # the id of the folder or shared drive it comes from
+
+
 class PermissionOut(TypedDict):
     id: str
     # `grantee_type`, not `type`. Everywhere else in this surface `type` is the DOCUMENT kind
@@ -153,6 +160,7 @@ class PermissionOut(TypedDict):
     domain: str | None
     can_write: bool
     is_public: bool
+    sources: list[PermissionSourceOut] | None   # null: Google did not say where this access comes from
 
 
 class PermissionsOut(TypedDict):
@@ -713,7 +721,10 @@ def permission_out(p: Any) -> PermissionOut:
     return {"id": p.id, "grantee_type": p.type, "role": p.role,
             "display_name": p.display_name,
             "email": p.email, "domain": p.domain, "can_write": p.can_write,
-            "is_public": p.is_public}
+            "is_public": p.is_public,
+            "sources": None if p.details is None else [
+                {"granted_on": d.get("permissionType"), "role": d.get("role"),
+                 "inherited": d.get("inherited"), "inherited_from": d.get("inheritedFrom")} for d in p.details]}
 
 
 def permissions_out(perms: list) -> PermissionsOut:

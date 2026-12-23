@@ -438,6 +438,12 @@ class FileCollection:
         from .workspace import parse_file_id
         return self._backend.trash_file(parse_file_id(file_id_or_url), trashed=not untrash)
 
+    def permissions(self, file_id_or_url: str) -> list[Permission]:
+        """Every grant on any file, including a folder or an uploaded file."""
+        from .permissions import Permission
+        from .workspace import parse_file_id
+        return [Permission.from_api(p) for p in self._backend.list_permissions(parse_file_id(file_id_or_url))]
+
     def share(self, file_id_or_url: str, email: str, role: str = "reader", *,
               notify: bool = True) -> Permission:
         """Grant access to any file, including a folder. See `PermissionsMixin.share`."""

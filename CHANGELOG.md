@@ -26,6 +26,8 @@
   open while there is something to review.
 
 ### Fixed
+- **`get_file_permissions` works on folders and uploaded files,** and says in `sources` whether access was given on the
+  file or inherited, and from where (#528).
 - **Sign-in problems now say what is wrong.** `whoami` gave no reason when it failed (#516). `authenticate` went on
   saying the OAuth client file was missing after it was installed, until the server was restarted (#523). `auth_status`
   said there was no credential when a read-only server had refused a good one; that is now `scope_too_broad` (#488).
