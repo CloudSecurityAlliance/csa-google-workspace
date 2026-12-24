@@ -419,6 +419,10 @@ Please report suspected vulnerabilities **privately** by opening a
 `security@cloudsecurityalliance.org`. We'll acknowledge receipt and coordinate a fix and
 disclosure timeline with you.
 
-**No CVE numbers before 1.0.0.** Until then we publish a GitHub security advisory for a problem that affects released
-versions, and don't request a CVE. Refer to it by its GHSA ID. See the
-[published advisories](https://github.com/CloudSecurityAlliance/csa-google-workspace/security/advisories).
+**No CVE ID before 1.0.0.** CSA assigns CVE IDs for its own software, but not for software that has not declared version
+1.0.0 ([policy](https://github.com/CloudSecurityAlliance/csa-product-security/blob/main/docs/vulnerability-disclosure-policy.md#cve-identifiers-and-csas-role-as-a-cna)).
+Until then, problems here are fixed and published as
+[GitHub security advisories](https://github.com/CloudSecurityAlliance/csa-google-workspace/security/advisories), each with a GHSA ID.
+
+CSA's security program: [cloudsecurityalliance.org/security](https://cloudsecurityalliance.org/security) and
+[csa-product-security](https://github.com/CloudSecurityAlliance/csa-product-security).
