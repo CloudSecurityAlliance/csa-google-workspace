@@ -421,8 +421,8 @@ disclosure timeline with you.
 
 **No CVE ID before 1.0.0.** CSA assigns CVE IDs for its own software, but not for software that has not declared version
 1.0.0 ([policy](https://github.com/CloudSecurityAlliance/csa-product-security/blob/main/docs/vulnerability-disclosure-policy.md#cve-identifiers-and-csas-role-as-a-cna)).
-Until then, problems here are fixed and published as
-[GitHub security advisories](https://github.com/CloudSecurityAlliance/csa-google-workspace/security/advisories), each with a GHSA ID.
+Reports are still triaged and fixed, and may be published as a
+[GitHub security advisory](https://github.com/CloudSecurityAlliance/csa-google-workspace/security/advisories) with a GHSA ID.
 
 CSA's security program: [cloudsecurityalliance.org/security](https://cloudsecurityalliance.org/security) and
 [csa-product-security](https://github.com/CloudSecurityAlliance/csa-product-security).
