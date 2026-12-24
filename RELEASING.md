@@ -88,6 +88,27 @@ Note this is a *communication* convention, not a compatibility promise:
 It is still worth having, because "is this safe to take?" is the question a release list should
 answer at a glance.
 
+## Test the built package, sharing included
+
+While the release waits for approval, run the demonstration on the files that will be uploaded:
+
+```bash
+V=0.56.0    # the version you are releasing
+RUN=$(gh run list --workflow=release.yml --branch "v$V" --limit 1 --json databaseId -q '.[0].databaseId')
+T=$(mktemp -d)
+gh run download "$RUN" -n dist -D "$T/dist"
+uv venv "$T/venv"
+uv pip install --python "$T/venv/bin/python" "$(ls "$T"/dist/*.whl)[mcp]"
+"$T/venv/bin/csa-google-workspace-mcp" demo --auto --share ADDRESS
+```
+
+**`ADDRESS` must be one we control, outside the organisation, whose owner has agreed.** An outside address
+tests the case that matters: access leaving the organisation. Google is asked to send it a real
+sharing notice for each of the Doc, the Sheet and the deck. Don't write the address in this repository.
+
+With `--auto` but without `--share`, the demonstration skips `share_file`, `update_file_permission` and `unshare_file`, so they
+go untested. Read the count line in the report as well as the exit code: it goes to the error stream, not standard output.
+
 ## Publishing is not optional
 
 **A version bump means carry it to PyPI.** Do not stop at a staged release: the fix only reaches
