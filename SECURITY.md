@@ -418,3 +418,7 @@ Please report suspected vulnerabilities **privately** by opening a
 — **do not file a public issue** for a security report. If you can't use advisories, email
 `security@cloudsecurityalliance.org`. We'll acknowledge receipt and coordinate a fix and
 disclosure timeline with you.
+
+**No CVE numbers before 1.0.0.** Until then we publish a GitHub security advisory for a problem that affects released
+versions, and don't request a CVE. Refer to it by its GHSA ID. See the
+[published advisories](https://github.com/CloudSecurityAlliance/csa-google-workspace/security/advisories).
