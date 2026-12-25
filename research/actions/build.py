@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from csa_google_workspace.docs_edits import KINDS as DOCS_EDITS  # noqa: E402
+from csa_google_workspace.sheets_edits import RULES as SHEETS_RULES  # noqa: E402
 from csa_google_workspace.slides_edits import RULES as SLIDES_RULES  # noqa: E402
 
 OUT = Path(__file__).with_name("actions.csv")
@@ -138,6 +139,10 @@ FIELD_LIMITS = {
     "docs:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
     "sheets:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
     "slides:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
+    **{f"sheets:{kind}": "{userEnteredValue} writes a value or a formula; refused"
+       for kind in ("repeatCell", "updateCells")},
+    **{f"sheets:{kind}": "it can repeat a formula already in the spreadsheet, and never writes a new one"
+       for kind in ("copyPaste", "cutPaste", "autoFill", "duplicateSheet")},
     "slides:updatePageProperties": "{stretchedPictureFill} is a web address that Google fetches; refused",
     "replies.create": "{action} (resolve, reopen) needs Work",
     "documents.get": _IMAGE_LINKS % "i", "presentations.get": _IMAGE_LINKS % "l",
@@ -183,6 +188,8 @@ HAVE.update({f"docs:{kind}": ", ".join(filter(None, (HAVE.get(f"docs:{kind}"), "
              for kind in sorted(DOCS_EDITS)})
 HAVE.update({f"slides:{kind}": ", ".join(filter(None, (HAVE.get(f"slides:{kind}"), "update_presentation")))
              for kind in sorted(SLIDES_RULES.kinds)})
+HAVE.update({f"sheets:{kind}": ", ".join(filter(None, (HAVE.get(f"sheets:{kind}"), "update_spreadsheet")))
+             for kind in sorted(SHEETS_RULES.kinds)})
 NEXT = {
     "approvals.list": "#413", "approvals.get": "#413",
     "docs:addCommentReply": "#364: reply to a suggestion",

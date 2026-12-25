@@ -31,12 +31,12 @@ FIRST = {
                 "rowsProperties": {"footerColorStyle": {"themeColor": "TEXT"}}}],
     "charts": [{"chartId": 7, "spec": {"title": "Cost", "basicChart": {"chartType": "COLUMN"}},
                 "position": {"overlayPosition": {"anchorCell": {"rowIndex": 2, "columnIndex": 4}}}},
-               {"chartId": 8, "spec": {"pieChart": {}}}],
-    "basicFilter": {"range": grid(10, 14, 0, 2), "tableId": "98"},
+               {"chartId": 8, "spec": {"pieChart": {}}, "border": {}}],
+    "basicFilter": {"range": grid(10, 14, 0, 2), "tableId": "98", "sortSpecs": [{}], "filterSpecs": [{}]},
     "embeddedImages": [{"embeddedImageId": 21, "position": {"overlayPosition": {"anchorCell": {}}}}],
     "drawings": [{"drawingId": 22}],
-    "filterViews": [{"filterViewId": 5, "title": "mine", "range": grid(0, 4, 0, 2), "tableId": "99"},
-                    {"filterViewId": 6, "namedRangeId": "n1"}],
+    "filterViews": [{"filterViewId": 5, "title": "mine", "range": grid(0, 4, 0, 2), "tableId": "99", "sortSpecs": [{}],
+                     "filterSpecs": [{}]}, {"filterViewId": 6, "namedRangeId": "n1"}],
     "conditionalFormats": [
         {"ranges": [grid(1, 4, 1, 2)], "booleanRule": {"condition": {
             "type": "NUMBER_GREATER", "values": [{"userEnteredValue": "2"}]}}},

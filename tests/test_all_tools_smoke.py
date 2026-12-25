@@ -16,19 +16,21 @@ It also enforces the three properties every tool needs regardless of what it doe
 from __future__ import annotations
 
 import asyncio
+import copy
 import pathlib
 import re
 import tempfile
 
 import pytest
 
-from csa_google_workspace import Workspace, _export
+from csa_google_workspace import Workspace, _export, sheet_structure
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.suggestions import fingerprints
 
 DOC, SHEET, DECK = "doc1", "sheet1", "deck1"
+OTHER_SHEET = "sheet2"                       # no other tool changes it, so its revision holds
 DRIVE = "0ABCDEfakeSharedDrive"
 
 # `authenticate` opens a browser or elicits a URL from the client. Excluded deliberately, and
@@ -44,6 +46,15 @@ INTERACTIVE = {"authenticate"}
 _REGISTER = pathlib.Path(tempfile.mkdtemp()) / "register.csv"
 _REGISTER.write_text(",".join(_export.COLUMNS) + "\n", encoding="utf-8")
 
+BOOK = {"sheets": [
+    {"properties": {"title": "Tab1", "sheetId": 0},
+     # One protected range, so the tool is exercised against a POPULATED answer. A
+     # smoke test that only ever saw an empty list would pass while the shaping was
+     # broken - the emptiness would be what was under test, not the tool.
+     "protectedRanges": [{"protectedRangeId": 1, "description": "locked",
+                          "range": {"sheetId": 0, "startRowIndex": 0,
+                                    "endRowIndex": 5}}]}]}
+SHEET_REVISION = sheet_structure.marker(BOOK, "1")
 ARGS: dict[str, dict] = {
     # Both take no arguments and neither is interactive: `auth_status` makes no call at all,
     # and `whoami` is one `about.get` that `FakeBackend` answers.
@@ -120,6 +131,8 @@ ARGS: dict[str, dict] = {
     "read_document_structure": {"fileId": DOC},
     "read_presentation_structure": {"fileId": DECK},
     "read_spreadsheet_structure": {"fileId": SHEET},
+    "update_spreadsheet":    {"fileId": OTHER_SHEET, "revisionId": SHEET_REVISION, "requests": [
+        {"clearBasicFilter": {"sheetId": 0}}]},
     "update_presentation":   {"fileId": DECK, "revisionId": "r1", "requests": [
         {"deleteObject": {"objectId": "nothing"}}]},
     "update_document":       {"fileId": DOC, "revisionId": "r1", "requests": [
@@ -155,6 +168,8 @@ def server(tmp_path):
     backend = FakeBackend(
         {DOC: {"id": DOC, "name": "A Doc",
                "mimeType": "application/vnd.google-apps.document"},
+         OTHER_SHEET: {"id": OTHER_SHEET, "name": "Another Sheet",
+                       "mimeType": "application/vnd.google-apps.spreadsheet"},
          SHEET: {"id": SHEET, "name": "A Sheet",
                  "mimeType": "application/vnd.google-apps.spreadsheet"},
          DECK: {"id": DECK, "name": "A Deck",
@@ -162,14 +177,8 @@ def server(tmp_path):
         documents={DOC: {"revisionId": "r1", "body": {"content": [
             {"paragraph": {"elements": [{"textRun": {"content": "hello world\n"}}]}}]}}},
         suggestion_threads={DOC: [dict(t) for t in THREADS]},
-        spreadsheets={SHEET: {"sheets": [
-            {"properties": {"title": "Tab1", "sheetId": 0},
-             # One protected range, so the tool is exercised against a POPULATED answer. A
-             # smoke test that only ever saw an empty list would pass while the shaping was
-             # broken - the emptiness would be what was under test, not the tool.
-             "protectedRanges": [{"protectedRangeId": 1, "description": "locked",
-                                  "range": {"sheetId": 0, "startRowIndex": 0,
-                                            "endRowIndex": 5}}]}]}},
+        spreadsheets={SHEET: copy.deepcopy(BOOK), OTHER_SHEET: BOOK},
+        revisions={OTHER_SHEET: [{"id": "1", "content": b""}]},
         values={(SHEET, "Tab1"): [["a", "b"]]},
         presentations={DECK: {"revisionId": "r1", "slides": [{"objectId": "s1", "pageElements": [_shape()]}]}},
         drives={DRIVE: {"id": DRIVE, "name": "A Shared Drive",

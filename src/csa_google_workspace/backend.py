@@ -411,6 +411,7 @@ class FakeBackend:
         elif mime_type.endswith(".spreadsheet"):
             self._spreadsheets[file_id] = {"sheets": [
                 {"properties": {"sheetId": 0, "title": "Sheet1"}}]}
+            self._revisions[file_id] = [{"id": "1", "content": b""}]
         elif mime_type.endswith(".presentation"):
             # One slide with one text shape, because that is what Google creates. An empty
             # deck made every shape-addressed operation unreachable in the fake - so

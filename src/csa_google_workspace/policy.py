@@ -127,13 +127,15 @@ CAPABILITY_NOTES: dict[str, tuple[str, str]] = {
     # `comment.delete` in a reader's mind - and those are not alike: Drive keeps no revision
     # history for comments at all, so a deleted comment is gone in a way a deleted range is not.
     CONTENT_DELETE:  ("delete a tab, a range of document content, a slide or anything on it, text in a "
-                      "deck, a table row or column, a header or a footer - STRUCTURAL destruction, "
+                      "deck, a table row or column, a header or a footer, spreadsheet rows, columns, "
+                      "tables or charts - STRUCTURAL destruction, "
                       "which editing cannot reach",
                       "NO for an agent - there is no trash and no undo it can reach. A HUMAN "
                       "can restore from Drive revision history, which is what separates this "
                       "from deleting a comment: Drive keeps no revision history for comments at "
                       "all, so that one is gone for everybody"),
-    FILE_SHARE:      ("share a file with someone else", "NO, in effect - a copy taken is not revocable"),
+    FILE_SHARE:      ("share a file with someone else, or change a spreadsheet's protected ranges",
+                      "NO, in effect - a copy taken is not revocable"),
 }
 
 # Named capability sets, mirroring GOOGLE DRIVE'S OWN ROLES.

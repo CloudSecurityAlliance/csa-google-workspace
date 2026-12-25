@@ -15,6 +15,8 @@ the repo's "speak from authority" habit: if a doc and a probe disagree, the prob
 | [`native-comments/`](./native-comments/) | Google's newer comment and suggestion calls, 2026-12-23 | Comments **can** be attached to text, cells and shapes; suggestions **can** be written and accepted; replaces the "impossible" findings in the two rows above |
 | [`docs-edits/`](./docs-edits/) | Which kinds of document edit work, directly and as **suggestions**, 2026-12-25 | Of the kinds tried, a suggestion never became a direct edit: Google suggested it or refused |
 | [`slides-edits/`](./slides-edits/) | Which kinds of slide edit work, and what Google fills in, 2026-12-25 | All 37 kinds offered work; one bad edit cancels the list; an edit on a layout changes every slide that uses it |
+| [`sheets-edits/`](./sheets-edits/) | Which kinds of spreadsheet edit work, and what Google fills in, 2026-12-25 | Find-and-replace can turn text into a live formula, so it is refused; merging, deleting a table and shrinking a tab lose cells |
+| [`sheets-revision/`](./sheets-revision/) | How to notice that a spreadsheet has changed, 2026-12-25 | Google can't refuse an old edit; the newest revision id moves at once, Drive's `modifiedTime` doesn't |
 | [`sheets-cellmap/`](./sheets-cellmap/) | The real XLSX comment XML structure (for the cell-mapper) + export size | `threadedComments` `ref`=A1 cell; XLSX `id` is an unrelated GUID → match on **author+text+second**; `persons.xml` gives displayName; 120k cells = 0.69 MB (cap ~10 MB) |
 
 ## Shared setup (one-time)

@@ -24,6 +24,10 @@
 - **`update_presentation` builds and edits slides** (#595): add, copy, move and delete slides; text boxes, shapes, tables and lines;
   text and its style; places, groups and alt text. Google makes all of the list or none. Pictures, charts and videos are refused,
   because Google fetches them from outside the deck. A picture already in the deck can be copied.
+- **`update_spreadsheet` edits a spreadsheet's layout** (#599): rows and columns, formats, tables, charts, filters, conditional formats,
+  drop-downs, merged cells, named and protected ranges. Google makes all of the list or none. It is refused if the spreadsheet is
+  known to have changed since it was read; what somebody typed in the browser may be missed. It never writes a new formula into a cell;
+  copying repeats those already there.
 - **`read_spreadsheet_structure` shows what a spreadsheet is made of** (#597): each tab's size, and its tables, charts, named and
   protected ranges, filters, conditional formats, merged cells and more, each with its id and range.
 - **`insert_text`, `delete_range` and `insert_slide_text` take a `revisionId`** (#588, #593). Google then refuses the edit if the document has changed

@@ -17,7 +17,7 @@ import os
 
 import pytest
 
-from csa_google_workspace import exceptions
+from csa_google_workspace import exceptions, sheet_structure
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("CSA_GW_INTEGRATION") != "1",
@@ -623,6 +623,135 @@ def test_spreadsheet_structure_live():
         assert parts["merge"].ranges[0].a1 == "'Kim''s'!A7:B8"
         assert parts["protected_range"].ranges[0].a1 == "'Kim''s'"
         assert parts["protected_range"].except_ranges[0].grid == {**rule, "sheetId": 42}
+
+
+def test_update_spreadsheet_live():
+    """Nearly every kind of edit, then what comes back is sent again. Nothing is changed for an old revision."""
+    ws = _ws()
+    with _throwaway(ws, "spreadsheet", "E2E-SheetEdits-THROWAWAY") as fid:
+        s = ws.open(fid)
+
+        def edit(*requests):
+            return s.edit(list(requests), s.structure().revision_id)
+
+        def grid(r1, r2, c1, c2):
+            return {"sheetId": 0, "startRowIndex": r1, "endRowIndex": r2, "startColumnIndex": c1, "endColumnIndex": c2}
+
+        def span(start, end, dimension="ROWS"):
+            return {"sheetId": 0, "dimension": dimension, "startIndex": start, "endIndex": end}
+
+        def one(kind):                                                  # not the bands that belong to a table
+            return next(p for p in s.structure().tabs[0].parts if p.kind == kind and "table" not in (p.about or ""))
+
+        assert s.structure().tabs[0].sheet_id == 0
+        s.update("A1", [["Name", "Cost", "x, y"], ["b", "2", "p,q"], ["a", " 1 ", ""], ["a", " 1 ", ""]])
+        first = s.structure().revision_id
+        bold = {"repeatCell": {"range": grid(0, 1, 0, 3), "cell": {"userEnteredFormat": {"textFormat": {"bold": True}}},
+                               "fields": "userEnteredFormat.textFormat.bold"}}
+        edit(bold, {"trimWhitespace": {"range": grid(0, 4, 0, 3)}}, {"deleteDuplicates": {"range": grid(0, 4, 0, 3)}},
+             {"sortRange": {"range": grid(1, 3, 0, 3), "sortSpecs": [{"dimensionIndex": 0, "sortOrder": "ASCENDING"}]}},
+             {"textToColumns": {"source": grid(1, 3, 2, 3), "delimiterType": "COMMA"}})
+        assert s.values("A1:D4") == [["Name", "Cost", "x, y"], ["a", "1"], ["b", "2", "p", "q"]]
+        with pytest.raises(exceptions.ConflictError):
+            s.edit([bold], first)
+        with pytest.raises(exceptions.CsaWorkspaceError):                      # one bad edit cancels them all
+            edit({"insertDimension": {"range": span(0, 1)}}, {"deleteTable": {"tableId": "999"}})
+        assert s.values("A1") == [["Name"]]
+
+        pick = {"condition": {"type": "ONE_OF_LIST", "values": [{"userEnteredValue": "yes"}]}, "strict": True}
+        edit({"updateSheetProperties": {"properties": {"sheetId": 0, "title": "Costs", "gridProperties": {
+                "frozenRowCount": 1}}, "fields": "title,gridProperties.frozenRowCount"}},
+             {"insertDimension": {"range": span(5, 7)}}, {"appendDimension": {"sheetId": 0, "dimension": "ROWS",
+                                                                              "length": 2}},
+             {"moveDimension": {"source": span(8, 9), "destinationIndex": 7}},
+             {"deleteDimension": {"range": span(7, 8)}},
+             {"updateDimensionProperties": {"range": span(0, 1, "COLUMNS"), "properties": {"pixelSize": 180},
+                                            "fields": "pixelSize"}},
+             {"autoResizeDimensions": {"dimensions": span(1, 2, "COLUMNS")}},
+             {"addDimensionGroup": {"range": span(20, 23)}},
+             {"updateDimensionGroup": {"dimensionGroup": {"range": span(20, 23), "depth": 1, "collapsed": True},
+                                       "fields": "collapsed"}},
+             {"setDataValidation": {"range": grid(1, 3, 4, 5), "rule": pick}},
+             {"updateBorders": {"range": grid(0, 3, 0, 4), "bottom": {"style": "SOLID"}}},
+             {"updateCells": {"start": {"sheetId": 0, "rowIndex": 1, "columnIndex": 0}, "fields": "note",
+                              "rows": [{"values": [{"note": "a note"}]}]}},
+             {"copyPaste": {"source": grid(0, 3, 0, 2), "destination": grid(10, 13, 0, 2),
+                            "pasteType": "PASTE_NORMAL"}},
+             {"cutPaste": {"source": grid(10, 13, 0, 2), "pasteType": "PASTE_NORMAL",
+                           "destination": {"sheetId": 0, "rowIndex": 14, "columnIndex": 0}}},
+             {"insertRange": {"range": grid(14, 15, 0, 2), "shiftDimension": "ROWS"}},
+             {"deleteRange": {"range": grid(14, 15, 0, 2), "shiftDimension": "ROWS"}},
+             {"mergeCells": {"range": grid(30, 32, 0, 2), "mergeType": "MERGE_ALL"}},
+             {"addNamedRange": {"namedRange": {"name": "costs", "range": grid(1, 3, 1, 2)}}},
+             {"addBanding": {"bandedRange": {"range": grid(40, 44, 0, 2), "rowProperties": {
+                 "firstBandColorStyle": {"rgbColor": {"red": 1}}, "secondBandColorStyle": {"rgbColor": {"blue": 1}}}}}},
+             {"addProtectedRange": {"protectedRange": {"range": grid(0, 1, 0, 4), "warningOnly": True}}})
+        assert s.values("A15:B17") == [["Name", "Cost"], ["a", "1"], ["b", "2"]]
+        tab = s.structure().tabs[0]
+        assert (tab.title, tab.frozen_rows) == ("Costs", 1)
+        assert one("row_group").about == "depth 1, collapsed" and one("protected_range").about == "only warns"
+
+        at = {"overlayPosition": {"anchorCell": {"sheetId": 0, "rowIndex": 1, "columnIndex": 7}}}
+        rule = {"ranges": [grid(1, 3, 0, 1)], "booleanRule": {
+            "condition": {"type": "CUSTOM_FORMULA", "values": [{"userEnteredValue": '=AND($A2="a",TODAY()>1)'}]},
+            "format": {"textFormat": {"bold": True}}}}
+        edit({"addTable": {"table": {"name": "Budget", "range": grid(14, 17, 0, 2)}}},
+             {"addConditionalFormatRule": {"index": 0, "rule": rule}},
+             {"setBasicFilter": {"filter": {"range": grid(0, 3, 0, 4)}}},
+             {"addFilterView": {"filter": {"title": "mine", "range": grid(0, 3, 0, 4), "filterSpecs": [
+                 {"columnIndex": 0, "filterCriteria": {"hiddenValues": ["b"]}}]}}},
+             {"addSlicer": {"slicer": {"spec": {"dataRange": grid(0, 3, 0, 4), "title": "Pick"}, "position": at}}},
+             {"addChart": {"chart": {"position": at, "spec": {"title": "Costs", "basicChart": {
+                 "chartType": "COLUMN", "headerCount": 1,
+                 "domains": [{"domain": {"sourceRange": {"sources": [grid(0, 3, 0, 1)]}}}],
+                 "series": [{"series": {"sourceRange": {"sources": [grid(0, 3, 1, 2)]}}}]}}}}})
+
+        # What `whole` shows can be sent straight back, with one thing changed, and nothing else changes.
+        held = {kind: sheet_structure.to_send_back(one(kind).google) for kind in (
+            "table", "chart", "conditional_format", "filter", "filter_view", "slicer", "banding", "named_range",
+            "protected_range")}
+        before, rule_before = one("chart").google["spec"], one("conditional_format").google
+        columns = one("table").google["columnProperties"]
+        edit({"updateChartSpec": {"chartId": held["chart"]["chartId"], "spec": {
+                 **held["chart"]["spec"], "title": "New"}}},
+             {"updateConditionalFormatRule": {"sheetId": 0, "index": 0, "rule": held["conditional_format"]}},
+             {"updateTable": {"table": {**held["table"], "name": "Plan"}, "fields": "name,range"}},
+             {"setBasicFilter": {"filter": held["filter"]}},
+             {"updateFilterView": {"filter": {**held["filter_view"], "title": "ours"}, "fields": "title,filterSpecs"}},
+             {"updateSlicerSpec": {"slicerId": held["slicer"]["slicerId"], "spec": held["slicer"]["spec"],
+                                   "fields": "dataRange,title"}},
+             {"updateBanding": {"bandedRange": held["banding"], "fields": "range,rowProperties"}},
+             {"updateNamedRange": {"namedRange": {**held["named_range"], "name": "spend"}, "fields": "name,range"}},
+             {"updateProtectedRange": {"protectedRange": held["protected_range"], "fields": "range,warningOnly"}},
+             {"updateEmbeddedObjectPosition": {"objectId": held["chart"]["chartId"], "newPosition": {
+                 "overlayPosition": {"anchorCell": {"sheetId": 0, "rowIndex": 5, "columnIndex": 7}}},
+                 "fields": "anchorCell"}},
+             {"updateEmbeddedObjectBorder": {"objectId": held["chart"]["chartId"], "border": {
+                 "colorStyle": {"themeColor": "TEXT"}}, "fields": "colorStyle"}})
+        # The first is as Google gave it, so this would also show something that `whole` had dropped.
+        assert one("chart").google["spec"] == {**before, "title": "New"}
+        assert one("conditional_format").google == rule_before
+        assert one("table").google["columnProperties"] == columns
+        assert (one("table").name, one("filter_view").name, one("named_range").name) == ("Plan", "ours", "spend")
+
+        copy = edit({"duplicateSheet": {"sourceSheetId": 0, "newSheetName": "Copy"}},
+                    {"duplicateFilterView": {"filterId": one("filter_view").id}},
+                    {"unmergeCells": {"range": grid(30, 32, 0, 2)}}, {"randomizeRange": {"range": grid(50, 52, 0, 1)}},
+                    {"autoFill": {"range": grid(50, 52, 0, 1)}},
+                    {"repeatCell": {"range": grid(1, 3, 4, 5), "cell": {}, "fields": "dataValidation"}},
+                    {"deleteDimensionGroup": {"range": span(20, 23)}}, {"deleteBanding": {
+                        "bandedRangeId": held["banding"]["bandedRangeId"]}},
+                    {"clearBasicFilter": {"sheetId": 0}}, {"deleteConditionalFormatRule": {"sheetId": 0, "index": 0}},
+                    {"deleteNamedRange": {"namedRangeId": one("named_range").id}},
+                    {"deleteProtectedRange": {"protectedRangeId": one("protected_range").id}},
+                    {"deleteFilterView": {"filterId": one("filter_view").id}},
+                    {"deleteEmbeddedObject": {"objectId": one("chart").id}},
+                    {"deleteEmbeddedObject": {"objectId": one("slicer").id}},
+                    {"deleteTable": {"tableId": one("table").id}},
+                    {"addSheet": {"properties": {"title": "Another"}}})[0]["duplicateSheet"]["properties"]
+        assert copy["title"] == "Copy"
+        left = next(t for t in s.structure().tabs if t.sheet_id == 0)
+        assert [p.kind for p in left.parts] == ["filter_view"]           # the copy of the one deleted
 
 
 def test_update_document_builds_a_page_live():

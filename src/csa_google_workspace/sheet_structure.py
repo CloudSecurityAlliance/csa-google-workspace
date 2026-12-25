@@ -13,17 +13,22 @@ from typing import Any
 
 from . import _cellmap
 from . import exceptions as exc
+from .sheets_edits import RANGES, RULES, names
 
+HELD = frozenset(RULES.held_back)
+ELSEWHERE = {name for name in HELD if name.startswith("dataSource")} | {"columnReference"}
+ZEROS = {"sortSpecs": "dimensionIndex", "filterSpecs": "columnIndex", "columnProperties": "columnIndex"}
 MAX_PARTS = 1000                                # in one answer
 KINDS = ("table", "chart", "named_range", "protected_range", "filter", "filter_view", "conditional_format", "merge",
          "banding", "row_group", "column_group", "slicer", "image", "drawing")
 # What to ask Google for. No cells, and not who may edit a protected range.
 FIELDS = ("namedRanges,sheets(properties(sheetId,title,index,hidden,sheetType,gridProperties(rowCount,columnCount,"
-          "frozenRowCount,frozenColumnCount)),merges,tables(tableId,name,range,columnProperties(columnIndex,columnName,"
-          "columnType),rowsProperties(footerColorStyle)),charts(chartId,spec,position),"
-          "basicFilter(range,tableId),filterViews(filterViewId,title,range,tableId,namedRangeId),"
-          "conditionalFormats,bandedRanges(bandedRangeId,range,bandedRangeReference),rowGroups,columnGroups,"
-          "slicers(slicerId,spec(title,dataRange),position),embeddedImages,drawings,"
+          "frozenRowCount,frozenColumnCount)),merges,tables(tableId,name,range,columnProperties,"
+          "rowsProperties),charts(chartId,spec,position,border),"
+          "basicFilter(range,tableId,sortSpecs,filterSpecs),"
+          "filterViews(filterViewId,title,range,tableId,namedRangeId,sortSpecs,filterSpecs),"
+          "conditionalFormats,bandedRanges,rowGroups,columnGroups,"
+          "slicers,embeddedImages,drawings,"
           "protectedRanges(protectedRangeId,description,warningOnly,namedRangeId,tableId,range,"
           "unprotectedRanges))")
 
@@ -58,6 +63,7 @@ class Part:
     index: int | None = None                    # of a conditional format, which has no id
     columns: tuple[Column, ...] = ()
     except_ranges: tuple[Place, ...] = ()       # of a protected range: what in it anybody may still edit
+    google: dict[str, Any] | None = None        # the part as Google holds it, for an edit that replaces the whole
 
     def __repr__(self) -> str:
         return f"Part({self.kind})"
@@ -161,27 +167,30 @@ def _parts(sheet: dict, named: list[dict], sheet_id: int, abouts: dict[int, dict
 
     for t in sheet.get("tables", []):
         yield Part("table", t.get("tableId"), t.get("name"), at(t.get("range")),
-                   "its last row is a footer" if t.get("rowsProperties") else None, columns=tuple(
+                   "its last row is a footer" if "footerColorStyle" in (t.get("rowsProperties") or {}) else None,
+                   columns=tuple(
             Column(c.get("columnIndex", 0), c.get("columnName"), c.get("columnType"))
-            for c in t.get("columnProperties", [])))
+            for c in t.get("columnProperties", [])), google=t)
     for c in sheet.get("charts", []):
         spec = c.get("spec") or {}
         what = next((key for key in spec if key.endswith("Chart")), None)
         yield Part("chart", c.get("chartId"), spec.get("title"), anchor=anchor(c),
-                   about=(spec[what].get("chartType") or what) if what else None)
+                   about=(spec[what].get("chartType") or what) if what else None, google=c)
     for n in named:
-        yield Part("named_range", n.get("namedRangeId"), n.get("name"), at(n.get("range")))
+        yield Part("named_range", n.get("namedRangeId"), n.get("name"), at(n.get("range")), google=n)
     for p in sheet.get("protectedRanges", []):
         says = [source(p, "covers"), "only warns" if p.get("warningOnly") else None]
         yield Part("protected_range", p.get("protectedRangeId"), p.get("description"), at(p.get("range")),
-                   ", ".join(s for s in says if s) or None, except_ranges=at(*p.get("unprotectedRanges", [])))
+                   ", ".join(s for s in says if s) or None, except_ranges=at(*p.get("unprotectedRanges", [])), google=p)
     if "basicFilter" in sheet:
         yield Part("filter", ranges=at(sheet["basicFilter"].get("range")),
-                   about=source(sheet["basicFilter"], "follows"))
+                   about=source(sheet["basicFilter"], "follows"), google=sheet["basicFilter"])
     for f in sheet.get("filterViews", []):
-        yield Part("filter_view", f.get("filterViewId"), f.get("title"), at(f.get("range")), source(f, "follows"))
+        yield Part("filter_view", f.get("filterViewId"), f.get("title"), at(f.get("range")), source(f, "follows"),
+                   google=f)
     for i, rule in enumerate(sheet.get("conditionalFormats", [])):
-        yield Part("conditional_format", ranges=at(*rule.get("ranges", [])), about=_condition(rule), index=i)
+        yield Part("conditional_format", ranges=at(*rule.get("ranges", [])), about=_condition(rule), index=i,
+                   google=rule)
     for merged in sheet.get("merges", []):
         yield Part("merge", ranges=at(merged))
     tables = {t.get("tableId") for t in sheet.get("tables", [])}
@@ -189,7 +198,7 @@ def _parts(sheet: dict, named: list[dict], sheet_id: int, abouts: dict[int, dict
         table = b.get("bandedRangeReference")
         yield Part("banding", b.get("bandedRangeId"), ranges=at(b.get("range")),
                    about=None if table is None else f"the colors of table {table}: change the table" if table in tables
-                   else f"known only as {table}")
+                   else f"known only as {table}", google=b)
     for kind, key, dimension in (("row_group", "rowGroups", "Row"), ("column_group", "columnGroups", "Column")):
         for g in sheet.get(key, []):
             span = {"startIndex": 0, **(g.get("range") or {})}
@@ -199,10 +208,38 @@ def _parts(sheet: dict, named: list[dict], sheet_id: int, abouts: dict[int, dict
                        about=f"depth {g.get('depth', 1)}{', collapsed' if g.get('collapsed') else ''}")
     for s in sheet.get("slicers", []):
         spec = s.get("spec") or {}
-        yield Part("slicer", s.get("slicerId"), spec.get("title"), at(spec.get("dataRange")), anchor=anchor(s))
+        yield Part("slicer", s.get("slicerId"), spec.get("title"), at(spec.get("dataRange")), anchor=anchor(s),
+                   google=s)
     for kind, key, name in (("image", "embeddedImages", "embeddedImageId"), ("drawing", "drawings", "drawingId")):
         for floating in sheet.get(key, []):
             yield Part(kind, floating.get(name), anchor=anchor(floating))
+
+
+def to_send_back(part: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A part in the form an edit takes, or None if some of it can't be sent: an edit that replaces the whole would lose
+    that. `as_edit` leaves out only what Google reports and never reads back."""
+    if part is None or any(name in ELSEWHERE for name in names(part)):
+        return None
+    part = as_edit(part)
+    if "namedRangeId" in part and "name" not in part or "tableId" in part and "columnProperties" not in part:
+        part.pop("range", None)                         # Google works it out from the id, and refuses to be given both
+    return part
+
+
+def as_edit(node: Any, name: str = "", listed: bool = False) -> Any:
+    """The zeros that Google leaves out are back, and what it only reports is gone."""
+    if isinstance(node, list):
+        return [as_edit(item, name, True) for item in node]
+    if not isinstance(node, dict):
+        return node
+    if name == "anchorCell":
+        node = {"sheetId": 0, "rowIndex": 0, "columnIndex": 0, **node}
+    elif name in RANGES:
+        node = {"sheetId": 0, **node}
+    elif name in ZEROS and listed:              # a table's `columnProperties` is a list; a banding's is colors
+        node = {ZEROS[name]: 0, **node}
+    # An old color beside its newer `...Style` is ignored, so somebody who changed it would change nothing.
+    return {k: as_edit(v, k) for k, v in node.items() if k not in HELD and f"{k}Style" not in node}
 
 
 def _condition(rule: dict) -> str:
