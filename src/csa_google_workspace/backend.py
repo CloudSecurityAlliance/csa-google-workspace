@@ -92,6 +92,8 @@ class Backend(Protocol):
     def get_spreadsheet(self, file_id: str) -> JsonDict: ...
     def get_drive(self, drive_id: str) -> JsonDict: ...
     def list_drives(self) -> list[JsonDict]: ...
+    def get_changes_marker(self) -> JsonDict: ...
+    def list_changes(self, marker: str, *, page_size: int = 100) -> JsonDict: ...
     def get_sheet_notes(self, file_id: str) -> JsonDict: ...
     def get_values(self, file_id: str, a1_range: str) -> list[list[Any]]: ...
     def get_presentation(self, file_id: str) -> JsonDict: ...
@@ -112,7 +114,7 @@ class FakeBackend:
                  values=None, presentations=None, exports=None, media=None, comments=None,
                  permissions=None, access_proposals=None, file_labels=None,
                  label_definitions=None, drives=None, about_user=None,
-                 suggestion_threads=None, revisions=None):
+                 suggestion_threads=None, revisions=None, changes=None):
         # `None` is distinct from `{}`: a fixture that never sets this gets a usable default
         # identity, while `about_user={}` models the real and separately-interesting case of
         # Drive answering `about.get` with no `user` node at all - which `whoami` must report as
@@ -121,6 +123,7 @@ class FakeBackend:
                             "displayName": "Fake User"} if about_user is None else about_user
         self._files = files
         self._drives = drives or {}
+        self._changes = changes or []
         # Keyed (file_id, comment_id) -> raw Drive comment dict, matching what
         # create_comment() builds. The seed exists for fixtures needing fields
         # create_comment() cannot produce — `quotedFileContent` above all, the only way to
@@ -167,6 +170,15 @@ class FakeBackend:
 
     def list_drives(self):
         return list(self._drives.values())
+
+    def get_changes_marker(self):
+        return {"startPageToken": str(len(self._changes))}
+
+    def list_changes(self, marker, *, page_size=100):
+        end = int(marker) + page_size
+        page = {"changes": copy.deepcopy(self._changes[int(marker):end])}
+        return {**page, "nextPageToken": str(end)} if end < len(self._changes) else \
+            {**page, "newStartPageToken": str(len(self._changes))}
 
     def accept_suggestion(self, file_id, suggestion_id, revision_id=None):
         self._decide(file_id, suggestion_id, "ACCEPTED")
@@ -739,6 +751,22 @@ class ApiBackend:
             page = resp.get("nextPageToken")
             if not page:
                 return out
+
+    def get_changes_marker(self):
+        return _errors.call(self._services.drive.changes().getStartPageToken(
+            supportsAllDrives=True).execute)
+
+    def list_changes(self, marker, *, page_size=100):
+        """One page. One entry per file, oldest first (measured 2026-12-25). The page may be short, or empty,
+        with more to come."""
+        return _errors.call(self._services.drive.changes().list(
+            pageToken=marker, pageSize=page_size, includeRemoved=True, spaces="drive",
+            includeItemsFromAllDrives=True, supportsAllDrives=True,
+            fields="nextPageToken,newStartPageToken,changes(changeType,time,removed,fileId,driveId,drive(id,name),"
+                   f"file({self._CHANGED_FILE_FIELDS}))").execute)
+
+    _CHANGED_FILE_FIELDS = ("id,name,mimeType,webViewLink,modifiedTime,modifiedByMeTime,createdTime,trashed,driveId,"
+                            f"owners({_USER_FIELDS}),lastModifyingUser({_USER_FIELDS})")
 
     # -- suggestions and attached comments: the editors' own APIs, generally available since
     # 2026-09-30. Measured in experiments/native-comments/.

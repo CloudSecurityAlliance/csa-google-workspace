@@ -169,6 +169,23 @@ class FilesOut(TypedDict):
     files: list[FileRefOut]
 
 
+class ChangeOut(TypedDict):
+    id: str
+    kind: str                            # file | shared_drive
+    time: str | None                     # when the change was made, which may not be when the file was edited
+    removed: bool                        # deleted, or this person can no longer open it: Google doesn't say which
+    trashed: bool | None
+    file: FileRefOut | None              # null for a removed file, and for a shared drive
+    drive_name: str | None
+
+
+class ChangesOut(TypedDict):
+    changes: list[ChangeOut]
+    marker: str                          # give this next time
+    more: bool                           # there are more to read now, from `marker`
+    detail: str
+
+
 class PermissionSourceOut(TypedDict):
     granted_on: str | None      # file | member (of the shared drive)
     role: str | None
@@ -1053,6 +1070,21 @@ def file_ref_out(ref: Any) -> FileRefOut:
             "owners": [_actor_out(o) for o in owners] if owners is not None else None,
             "last_modifying_user": _actor_out(modifier) if modifier else None,
             "drive_id": getattr(ref, "drive_id", None)}
+
+
+def changes_out(got: Any, *, first: bool) -> ChangesOut:
+    if first:
+        detail = "This is where to start from. Keep the marker, and give it next time to see what changed after now."
+    elif got.more:
+        detail = f"{len(got.changes)} change(s), and there are more. Call again with this marker to carry on."
+    elif got.changes:
+        detail = f"{len(got.changes)} change(s). Keep the marker for next time."
+    else:
+        detail = "Nothing to show has changed since that marker. Keep the new one for next time."
+    return {"changes": [{"id": c.id, "kind": c.kind, "time": _iso(c.time), "removed": c.removed, "trashed": c.trashed,
+                         "file": file_ref_out(c.file) if c.file else None, "drive_name": c.drive_name}
+                        for c in got.changes],
+            "marker": got.marker, "more": got.more, "detail": detail}
 
 
 def placed_file_out(ref: Any) -> PlacedFileOut:

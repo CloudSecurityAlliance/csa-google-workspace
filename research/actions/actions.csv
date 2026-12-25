@@ -13,8 +13,8 @@ drive,approvals.reassign,change,can notify people,no,dangerous,speak for a perso
 drive,approvals.start,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
 drive,apps.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 drive,apps.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
-drive,changes.getStartPageToken,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
-drive,changes.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,changes.getStartPageToken,read,no,nothing to undo,read,find and read,safe,,,,list_changes,have,
+drive,changes.list,read,no,nothing to undo,read,find and read,safe,,,,list_changes,have,
 drive,changes.watch,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,needs a web address to call back; this runs on a laptop
 drive,channels.stop,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,"ends a notification channel, and we never start one"
 drive,comments.create,change,can notify people,yes,reaches others,review,safe,,,,create_comment,have,

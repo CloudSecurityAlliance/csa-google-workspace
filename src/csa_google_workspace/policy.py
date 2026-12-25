@@ -411,6 +411,8 @@ _GATES: dict[str, Gate] = {
     # Names every drive the person can see, so it is refused when reading is limited to some files. `get_drive`
     # isn't: it needs an id, which comes from a file that may be read or from the person.
     "list_drives": READS_LISTING,
+    "get_changes_marker": READS_LISTING,
+    "list_changes": READS_LISTING,       # filtered below, as a search is
     "get_label_definition": READS_LISTING,
     "search_files": READS_LISTING,
     "list_comments": READS_FILE,
@@ -717,7 +719,11 @@ class PolicyBackend:
 
     @staticmethod
     def _filter_listing(name: str, result: Any, scope: Scope) -> Any:
-        if scope.all_files or not isinstance(result, dict) or "files" not in result:
+        if scope.all_files or not isinstance(result, dict):
+            return result
+        if "changes" in result:          # a removed file has only its id, and a shared drive is never on the list
+            return {**result, "changes": [c for c in result["changes"] if scope.allows(c.get("fileId") or "")]}
+        if "files" not in result:
             return result
         kept = [f for f in result["files"] if scope.allows(f.get("id", ""))]
         dropped = len(result["files"]) - len(kept)

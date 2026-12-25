@@ -69,6 +69,7 @@ ARGS: dict[str, dict] = {
     # one a smoke test can actually stage.
     "get_shared_drive":      {"driveId": DRIVE},
     "list_shared_drives":    {},
+    "list_changes":          {},
     "export_comments":       {"fileId": DOC},
     # `query=` rather than `fileIds=`, because the query path is the one a caller
     # reaches for first; the id path is covered in test_work_handoff_inventory.py

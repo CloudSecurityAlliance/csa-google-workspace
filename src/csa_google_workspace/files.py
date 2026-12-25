@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from . import _inventory
+from . import changes as _changes
 from . import exceptions as exc
 from .backend import Backend
 from .base import MIME_TO_TYPE
@@ -250,6 +251,12 @@ class FileCollection:
     def recent(self, *, limit: int = 10, order_by: str = "recency") -> list[FileRef]:
         """Recently touched files. `order_by` is `recency`, `lastModified` or `lastModifiedByMe`."""
         return self._page("trashed = false", limit, self._order(order_by) or ORDER_BY["recency"])
+
+    def changes(self, marker: str | None = None, *, limit: int = 100) -> _changes.Changes:
+        """What changed since `marker`. With no marker, just the marker to start from."""
+        if marker is None:
+            return _changes.Changes([], self._backend.get_changes_marker()["startPageToken"], False)
+        return _changes.read(self._backend, self._wrap, _parse_time, marker, limit)
 
     def inventory(self, *, query: str | None = None, file_ids: list[str] | None = None,
                   subject: str | None = None, limit: int = 500,

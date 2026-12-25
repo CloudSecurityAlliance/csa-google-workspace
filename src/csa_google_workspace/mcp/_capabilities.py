@@ -67,6 +67,7 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "get_file_restrictions": None,
     "get_shared_drive": None,
     "list_shared_drives": None,
+    "list_changes": None,
     # A read of THIS SERVER'S OWN SHAPE - no Google call at all, so not even a file is
     # touched. It exists so a consumer can stop diffing payloads to learn the contract.
     "describe_output_contract": None,
