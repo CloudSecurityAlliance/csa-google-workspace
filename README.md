@@ -279,7 +279,7 @@ Reading a config back is a different act from writing one, and these answer the 
 table cannot:
 
 ```bash
-csa-google-workspace-mcp describe        # the effective policy, from a terminal
+csa-google-workspace-mcp describe        # what this shell's settings allow; Claude Desktop has its own
 ```
 
 | Ask the server | Tells you |

@@ -29,7 +29,8 @@ USAGE = """usage: csa-google-workspace-mcp [login [--force]]
   configure       write a working Claude Desktop config (absolute path + policy)
   configure --mode safe   the same, and choose the mode: safe, work or admin
   configure --print   show the JSON without writing anything
-  describe        print the EFFECTIVE policy - what this install may actually do
+  describe        print what the settings in THIS shell allow. Claude Desktop has its
+                  own saved settings: ask it to call describe_configuration
   --version       print the installed version and exit
 
 Clients that support MCP URL elicitation (Claude Code) can authorize in-session via
@@ -155,7 +156,7 @@ def _configure(argv: Sequence[str], env: Mapping[str, str]) -> int:
               "trash and delete tabs and comments; sharing is off. Choose with "
               "`configure --mode safe`, `work` or `admin`, limit the files with "
               "CSA_GW_ALLOWLIST_MODIFY, or set CSA_GW_READ_ONLY=1 for no changes at all. "
-              "Run `describe` to see what an install actually permits.", file=out)
+              "Ask Claude to call describe_configuration to see what it may do.", file=out)
     print("restart Claude Desktop for this to take effect", file=out)
     return 0
 

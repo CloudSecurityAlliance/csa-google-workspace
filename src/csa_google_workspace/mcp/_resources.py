@@ -377,10 +377,10 @@ the part that helps.
 
 ## Three outcomes, and the third is the point
 
-1. `*` — every file. Logged as a warning each time it is read, because unrestricted access
+1. `*`, unset or blank — every file. A `*` is logged as a warning each time it is read, because unrestricted access
    should be visible.
 2. **Document URLs** — those files and no others.
-3. **Anything else** — unset, blank, or malformed — permits **nothing**. Never "ignore the
+3. **Anything else** — a malformed list — stops the server from starting. Never "ignore the
    setting".
 
 ## Format
