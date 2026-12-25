@@ -50,6 +50,8 @@ def _matches(runs: list[tuple[int, str]], quote: str) -> list[tuple[int, int]]:
             starts.append(at)
             at += _units(char)
         expected = at
+    # Shift+Enter is 0x0B in the document, and is shown to the reader as an ordinary line break (#501).
+    text, quote = text.replace("\v", "\n"), quote.replace("\v", "\n")
     found, i = [], text.find(quote)
     while i >= 0:
         found.append((starts[i], starts[i] + _units(quote)))

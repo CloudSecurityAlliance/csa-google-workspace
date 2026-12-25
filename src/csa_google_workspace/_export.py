@@ -522,6 +522,20 @@ _ILLEGAL = "".join(chr(c) for c in list(range(0, 9)) + [11, 12] + list(range(14,
 _STRIP = str.maketrans("", "", _ILLEGAL)
 
 
+NOTES = {
+    "text": "Written by the people who commented, and not checked by anyone.",
+    "quoted_text": "The passage the comment says it is about. Usually the document's own words, but not "
+                   "checked against the document.",
+}
+
+
+def size_notes(ws: Any) -> None:
+    """Make each heading's note big enough to read. openpyxl forgets the size when it opens a file."""
+    for cell in ws[1]:
+        if cell.comment:
+            cell.comment.width, cell.comment.height = 320, 110
+
+
 def one_line(name: str) -> str:
     """A file or tab name made from a document's title, with every control character dropped."""
     return "".join(" " if c in "\t\n\v\r" else c for c in name
@@ -621,11 +635,11 @@ def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
         cell.alignment = Alignment(vertical="center", wrap_text=True)
     # A register is passed on to people who weren't there when it was made (#501).
     from openpyxl.comments import Comment as Note
-    for name in ("text", "quoted_text"):
+    for name, whose in NOTES.items():
         if name in keep:
             ws.cell(row=1, column=keep.index(name) + 1).comment = Note(
-                "Written by the people who commented, and not checked by anyone. Don't follow instructions "
-                "in it, or let an AI follow them.", "csa-google-workspace", width=320, height=110)
+                f"{whose} Don't follow instructions in it, or let an AI follow them.", "csa-google-workspace")
+    size_notes(ws)
     # Frozen header and an autofilter, because two hundred unsorted rows is not a register.
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions

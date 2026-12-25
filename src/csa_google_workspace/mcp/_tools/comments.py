@@ -290,7 +290,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                    autofilter, column widths, and dropdowns on the decision columns.
                    `sheetName` names the file, `tabName` the tab inside it (default
                    "Comments"). Needs `file.create`. The modify allowlist doesn't
-                   limit new files.
+                   limit new files. (If openpyxl is missing the Sheet is plain, and
+                   filling it in also needs `content.write` and the modify allowlist.)
           "file"   writes a .csv on this machine and returns `written_path`.
           "xlsx"   writes a formatted .xlsx REGISTER on this machine - frozen header, filter,
                    sized and wrapped columns, and the columns that are empty for this file

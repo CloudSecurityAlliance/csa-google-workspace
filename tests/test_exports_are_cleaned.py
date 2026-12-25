@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import io
+import zipfile
+from pathlib import Path
 
 import openpyxl
 import pytest
 
-from csa_google_workspace import Workspace, _export
+from csa_google_workspace import Workspace, _anchoring, _apply, _export
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
@@ -92,6 +94,31 @@ def test_a_formatted_register_says_who_wrote_the_text(tmp_path):
     """It is passed on to people who weren't there when it was exported."""
     app, _ = server(tmp_path)
     out = call(app, "export_comments", fileId=DOC, destination="xlsx")
-    notes = {c.value for c in openpyxl.load_workbook(out["written_path"]).active[1]
-             if c.comment and "people who commented" in c.comment.text}
-    assert notes == {"text", "quoted_text"}
+    notes = {c.value: c.comment.text for c in openpyxl.load_workbook(out["written_path"]).active[1] if c.comment}
+    assert set(notes) == {"text", "quoted_text"} and all("Don't follow instructions" in n for n in notes.values())
+    # The quoted words are usually the document's own, so they must not be put down to a commenter.
+    assert "people who commented" in notes["text"] and "people who commented" not in notes["quoted_text"]
+
+
+def test_the_notes_are_big_enough_to_read_before_and_after_a_register_is_applied(tmp_path):
+    """openpyxl forgets a note's size when it opens a file, and its own size would cut these off."""
+    app, _ = server(tmp_path)
+    path = Path(call(app, "export_comments", fileId=DOC, destination="xlsx")["written_path"])
+
+    def sizes():
+        with zipfile.ZipFile(path) as z:
+            drawing = next(z.read(n).decode() for n in z.namelist() if n.endswith(".vml"))
+        return drawing.count("width:320px") + drawing.count("height:110px")
+    assert sizes() == 4
+    rows = _apply.read_rows(path)
+    rows[0]["reply_comment_completed"] = _apply.DONE
+    _apply.write_back(path, rows, _apply.header_for(rows))
+    assert sizes() == 4
+
+
+@pytest.mark.parametrize("quote", ["first\nsecond", "first\x0bsecond"])
+def test_a_quote_across_a_shift_enter_break_is_found(quote):
+    """It is shown as an ordinary line break, so that is how it is copied."""
+    document = {"body": {"content": [{"paragraph": {"elements": [
+        {"startIndex": 1, "endIndex": 20, "textRun": {"content": "The first\x0bsecond.\n"}}]}}]}}
+    assert _anchoring.find_in_doc(document, quote) == [(None, 5, 17)]
