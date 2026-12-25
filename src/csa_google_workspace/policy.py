@@ -36,6 +36,7 @@ from typing import Any
 
 from . import _folder_sharing, docs_edits
 from . import exceptions as exc
+from ._edit_rules import camel
 from .allowlist import Entry, Listing
 
 log = logging.getLogger(__name__)
@@ -125,8 +126,8 @@ CAPABILITY_NOTES: dict[str, tuple[str, str]] = {
     # mechanism is the same one. It previously read "NO through this API", which put it beside
     # `comment.delete` in a reader's mind - and those are not alike: Drive keeps no revision
     # history for comments at all, so a deleted comment is gone in a way a deleted range is not.
-    CONTENT_DELETE:  ("delete a tab, a range of document content, a table row or column, a header or a "
-                      "footer - STRUCTURAL destruction, "
+    CONTENT_DELETE:  ("delete a tab, a range of document content, a slide or anything on it, text in a "
+                      "deck, a table row or column, a header or a footer - STRUCTURAL destruction, "
                       "which editing cannot reach",
                       "NO for an agent - there is no trash and no undo it can reach. A HUMAN "
                       "can restore from Drive revision history, which is what separates this "
@@ -527,12 +528,6 @@ _DELETES_NO_CONTENT = {"deleteParagraphBullets", "deleteNamedRange", "deleteFilt
                        "deleteConditionalFormatRule", "deleteDimensionGroup", "deleteDeveloperMetadata"}
 
 
-def _camel(kind: str) -> str:
-    """Google also accepts `delete_content_range` for `deleteContentRange` (measured 2026-12-23)."""
-    first, *rest = kind.split("_")
-    return first + "".join(word[:1].upper() + word[1:] for word in rest)
-
-
 def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
     """The file each `insertRichLink` in a batch points to, or None when that isn't certain."""
     if name not in _BATCHES:
@@ -540,7 +535,7 @@ def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
     found: list[str | None] = []
     for request in kwargs["requests"] if "requests" in kwargs else args[1]:
         for kind, body in request.items():
-            if _camel(kind) == "insertRichLink":
+            if camel(kind) == "insertRichLink":
                 # Two spellings of one field, and we can't know which Google would use: not certain.
                 known = set(body or ()) <= {"location", "endOfSegmentLocation", "richLinkProperties"}
                 found.append(docs_edits.linked_file(body) if known else None)
@@ -548,7 +543,7 @@ def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
 
 
 def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
-    kind = _camel(kind)
+    kind = camel(kind)
     if kind == "addCommentReply":
         # Resolving and reopening are replies too; see `_reply_gate`. Anything unrecognised needs both.
         post = (body or {}).get("post") or {}

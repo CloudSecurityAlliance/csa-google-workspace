@@ -98,7 +98,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         """Replace every occurrence of `find` with `replace`, in a Doc or a Slides deck.
 
         IN A DOC THAT MEANS EVERY TAB, headers, footers and footnotes too, not only the tab you read.
-        To change one place, make `find` long enough to appear once in the whole document.
+        IN A DECK IT MEANS EVERY SLIDE, THE SPEAKER NOTES AND THE LAYOUTS, which other slides may use.
+        To change one place, make `find` long enough to appear once in the whole file.
 
         The preferred way to edit: it needs no character offsets, so it cannot corrupt a
         document by being one index out. Returns how many occurrences changed — **zero is a
@@ -553,7 +554,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
                     mergeTableCells, unmergeTableCells, pinTableHeaderRows, updateTableCellStyle,
                     updateTableRowStyle, updateTableColumnProperties. updateTableCellStyle with
                     `tableStartLocation` instead of `tableRange` changes EVERY CELL.
-                    DELETING A ROW OR COLUMN ALSO DELETES EVERY OTHER ONE A MERGED CELL IN IT REACHES (see
+                    IF THE CELL YOU NAME IS A MERGED ONE, EVERY ROW OR COLUMN IT REACHES IS DELETED (see
                     `row_span` and `column_span`), and the whole table if none is left
           parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,
                     addDocumentTab, updateDocumentTabProperties

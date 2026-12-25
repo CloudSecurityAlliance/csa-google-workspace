@@ -1,6 +1,7 @@
 """Google's own list of edits, all or nothing (#591)."""
 import asyncio
 import json
+import re
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -352,7 +353,7 @@ def test_a_named_style_is_not_reset_whole(fields, fine):
     {"createHeader": {"type": "DEFAULT"}}, {"createFooter": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0}}},
     {"deleteHeader": {"headerId": "h"}}, {"deleteFooter": {"footerId": "f"}},
     {"updateDocumentStyle": {"documentStyle": {}, "fields": "marginTop"}},
-    {"updateNamedStyle": {"namedStyle": {}, "fields": "textStyle"}},
+    {"updateNamedStyle": {"namedStyle": {}, "fields": "textStyle.bold"}},
     {"createDropdownDefinition": {"dropdownDefinition": {}}}, {"deleteDropdownDefinition": {}},
     {"updateDropdownDefinitionProperties": {}}, {"updateDropdownProperties": {}},
     {"updateDocumentTabProperties": {"tabProperties": {"title": "x"}, "fields": "title"}},
@@ -475,4 +476,4 @@ def test_every_kind_google_has_is_either_offered_or_left_out_for_a_reason():
 def test_the_description_names_every_kind():
     app = create_server(lambda: None, settings=settings_from_env({}))
     text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "update_document")
-    assert [k for k in docs_edits.KINDS if k not in text] == []
+    assert [k for k in docs_edits.KINDS if not re.search(rf"\b{k}\b", text)] == []

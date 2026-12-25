@@ -321,7 +321,17 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                  group=kind),
             Step("read_presentation_structure", lambda s: {"fileId": s["presentation_id"]},
                  "See what is on each slide, and where",
-                 "Which box is the title, what is in a group, and how big each thing is.", group=kind),
+                 "Which box is the title, what is in a group, and how big each thing is.", group=kind,
+                 captures=lambda s, out: s.update(deck_revision=out["revision_id"],
+                                                       first_slide=out["slides"][0]["slide_id"])),
+            Step("update_presentation", lambda s: {
+                "fileId": s["presentation_id"], "revisionId": s["deck_revision"], "requests": [
+                    {"duplicateObject": {"objectId": s["first_slide"], "objectIds": {s["first_slide"]: "demo_copy"}}},
+                    {"updateSlideProperties": {"objectId": "demo_copy", "slideProperties": {"isSkipped": True},
+                                               "fields": "isSkipped"}}]},
+                 "Copy the first slide and hide the copy, as one change",
+                 "Google makes every edit in the list or none of them. A slide you copy keeps its design, which is "
+                 "easier than building one from nothing.", group=kind),
             Step("insert_slide_text",
                  lambda s: {"fileId": s["presentation_id"], "objectId": s["shape_id"],
                             "text": "Added by the demonstration"},

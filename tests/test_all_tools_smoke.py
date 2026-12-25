@@ -119,6 +119,8 @@ ARGS: dict[str, dict] = {
     "read_ranges":           {"fileId": SHEET, "a1Ranges": ["Tab1"]},
     "read_document_structure": {"fileId": DOC},
     "read_presentation_structure": {"fileId": DECK},
+    "update_presentation":   {"fileId": DECK, "revisionId": "r1", "requests": [
+        {"deleteObject": {"objectId": "nothing"}}]},
     "update_document":       {"fileId": DOC, "revisionId": "r1", "requests": [
         {"insertText": {"text": "x", "location": {"index": 1, "tabId": "t.0", "segmentId": None}}}]},
     "clear_cells":           {"fileId": SHEET, "a1Range": "Tab1"},
@@ -168,7 +170,7 @@ def server(tmp_path):
                                   "range": {"sheetId": 0, "startRowIndex": 0,
                                             "endRowIndex": 5}}]}]}},
         values={(SHEET, "Tab1"): [["a", "b"]]},
-        presentations={DECK: {"slides": [{"objectId": "s1", "pageElements": [_shape()]}]}},
+        presentations={DECK: {"revisionId": "r1", "slides": [{"objectId": "s1", "pageElements": [_shape()]}]}},
         drives={DRIVE: {"id": DRIVE, "name": "A Shared Drive",
                         "restrictions": {"driveMembersOnly": True,
                                          "domainUsersOnly": False,

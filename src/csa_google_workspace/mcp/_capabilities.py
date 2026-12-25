@@ -92,6 +92,7 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "replace_text": CONTENT_WRITE,
     # A removal inside it also needs `content.delete`: policy._batch_needs looks at each request.
     "update_document": CONTENT_WRITE,
+    "update_presentation": CONTENT_WRITE,
     "append_text": CONTENT_WRITE,
     "update_cells": CONTENT_WRITE,
     "append_rows": CONTENT_WRITE,

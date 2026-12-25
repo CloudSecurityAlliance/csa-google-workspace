@@ -19,7 +19,8 @@ relies on is checked by the live tests in `tests/integration/test_all_types_live
   `rowIndex`, the first row was deleted. `update_document` asks for every such field.
 - `insertDate` shows the day in UTC. A `timeZoneId` is refused unless `timeFormat` is
   `TIME_FORMAT_HOUR_MINUTE_TIMEZONE`.
-- **Deleting a table row deletes every row a merged cell in it reaches,** and the table goes with its last row.
+- **Deleting a table row by naming a merged cell deletes every row that cell reaches.** Naming an ordinary cell in the
+  same row deletes one row. The table goes with its last row.
 - `replaceAllText` changed every tab, header and footnote.
 - Google also accepts `update_text_style` for `updateTextStyle`. `update_document` refuses that spelling, so that each kind has one name.
 - Google allows only so many writes a minute for each person, and these tests reached the limit.

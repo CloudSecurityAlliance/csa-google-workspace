@@ -1,4 +1,4 @@
-from .. import _anchoring, _content
+from .. import _anchoring, _content, slides_edits
 from .. import deck_structure as _structure
 from ..base import Document, occurrences_changed
 from ..comments import Comment
@@ -94,6 +94,16 @@ class Slides(Document):
         self._require_writable()
         self._backend.slides_batch_update(self.id, [{"insertText": {
             "objectId": object_id, "text": text, "insertionIndex": index}}], revision_id)
+
+    def update(self, requests: list[dict], revision_id: str) -> list[dict]:
+        """Many edits as one: Google makes all of them or none. Each is of a kind `slides_edits` allows, in the shape
+        Google's `presentations.batchUpdate` takes. Refused if the deck has changed since `revision_id`. Returns
+        Google's reply to each."""
+        self._require_writable()
+        slides_edits.check(requests)
+        if not revision_id.strip():
+            raise ValueError("revision_id must not be blank")
+        return self._backend.slides_batch_update(self.id, requests, revision_id).get("replies", [])
 
     def batch_update(self, requests: list) -> dict:
         self._require_writable()
