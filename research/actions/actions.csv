@@ -1,266 +1,266 @@
-api,action,effect,reaches_others,undo,class,google_server,this_server,decision,why
-drive,about.get,read,no,nothing to undo,read,,whoami,have,
-drive,accessproposals.get,read,no,nothing to undo,read,,,not planned,no request yet
-drive,accessproposals.list,read,no,nothing to undo,read,,list_access_proposals,have,
-drive,accessproposals.resolve,change,can change who has access,no,dangerous,,resolve_access_proposal,have,
-drive,approvals.approve,change,can notify people,no,dangerous,,,restrict,#413: speaks for a person; decide after the reads
-drive,approvals.cancel,change,can notify people,no,dangerous,,,restrict,#413: speaks for a person; decide after the reads
-drive,approvals.comment,change,can notify people,no,dangerous,,,restrict,#413: speaks for a person; decide after the reads
-drive,approvals.decline,change,can notify people,no,dangerous,,,restrict,#413: speaks for a person; decide after the reads
-drive,approvals.get,read,no,nothing to undo,read,,,build later,#413
-drive,approvals.list,read,no,nothing to undo,read,,,build later,#413
-drive,approvals.reassign,change,can notify people,no,dangerous,,,restrict,#413: speaks for a person; decide after the reads
-drive,approvals.start,change,can notify people,no,dangerous,,,restrict,#413: speaks for a person; decide after the reads
-drive,apps.get,read,no,nothing to undo,read,,,not planned,no request yet
-drive,apps.list,read,no,nothing to undo,read,,,not planned,no request yet
-drive,changes.getStartPageToken,read,no,nothing to undo,read,,,not planned,no request yet
-drive,changes.list,read,no,nothing to undo,read,,,not planned,no request yet
-drive,changes.watch,change,can reach another system or file,yes,reaches others,,,leave out,needs a web address to call back; this runs on a laptop
-drive,channels.stop,change,can reach another system or file,yes,reaches others,,,leave out,"ends a notification channel, and we never start one"
-drive,comments.create,change,can notify people,yes,reaches others,,create_comment,have,
-drive,comments.delete,change,only people with the file,no,dangerous,,delete_comment,have,
-drive,comments.get,read,no,nothing to undo,read,,get_comment,have,
-drive,comments.list,read,no,nothing to undo,read,read_file_content,"list_comments, export_comments, comments_by_cell",have,
-drive,comments.update,change,can notify people,no,dangerous,,edit_comment,have,
-drive,drives.create,change,only people with the file,yes,edit,,,not planned,no request yet
-drive,drives.delete,change,only people with the file,no,dangerous,,,leave out,permanent; trash can be undone
-drive,drives.get,read,no,nothing to undo,read,get_shared_drive_metadata,get_shared_drive,have,
-drive,drives.hide,change,only people with the file,yes,edit,,,not planned,no request yet
-drive,drives.list,read,no,nothing to undo,read,list_shared_drives,,not planned,no request yet; Google's server has it
-drive,drives.unhide,change,only people with the file,yes,edit,,,not planned,no request yet
-drive,drives.update,change,can change who has access,yes,reaches others,,,not planned,no request yet
-drive,files.copy,change,can change who has access,yes,reaches others,copy_file,copy_file (without comments),build now,#339: copy open comments too
-drive,files.create,change,can change who has access,yes,reaches others,create_file,create_file,have,
-drive,files.delete,change,only people with the file,no,dangerous,,,leave out,permanent; trash can be undone
-drive,files.download,read,no,nothing to undo,read,,,not planned,no request yet
-drive,files.emptyTrash,change,only people with the file,no,dangerous,,,leave out,permanent; trash can be undone
-drive,files.export,read,no,nothing to undo,read,read_file_content,"read_file_content, download_file_content",have,
-drive,files.generateCseToken,read,returns a credential,no,dangerous,,,leave out,hands out a credential for writing encrypted files
-drive,files.generateIds,read,no,nothing to undo,read,,,not planned,no request yet
-drive,files.get,read,no,nothing to undo,read,get_file_metadata,"get_file_metadata, get_file_restrictions, download_file_content",have,
-drive,files.list,read,no,nothing to undo,read,search_files,"search_files, list_recent_files, export_file_inventory",have,
-drive,files.listLabels,read,no,nothing to undo,read,get_file_metadata,list_labels,have,
-drive,files.modifyLabels,change,can change who has access,yes,reaches others,,,not planned,no request yet
-drive,files.update,change,can change who has access,yes,reaches others,update_file,"update_file, trash_file",have,
-drive,files.watch,change,can reach another system or file,yes,reaches others,,,leave out,needs a web address to call back; this runs on a laptop
-drive,operations.get,read,no,nothing to undo,read,,,not planned,no request yet
-drive,permissions.create,change,can change who has access,no,dangerous,share_file,share_file,have,
-drive,permissions.delete,change,can change who has access,yes,reaches others,,unshare_file,have,
-drive,permissions.get,read,no,nothing to undo,read,,,not planned,no request yet
-drive,permissions.list,read,no,nothing to undo,read,get_file_permissions,get_file_permissions,have,
-drive,permissions.update,change,can change who has access,no,dangerous,share_file,update_file_permission,have,
-drive,replies.create,change,can notify people,yes,reaches others,add_comment_reply,"reply_comment, resolve_comment, reopen_comment, apply_comment_actions",have,
-drive,replies.delete,change,only people with the file,no,dangerous,,delete_comment,have,
-drive,replies.get,read,no,nothing to undo,read,,,not planned,no request yet
-drive,replies.list,read,no,nothing to undo,read,,,not planned,no request yet
-drive,replies.update,change,can notify people,no,dangerous,,edit_comment,have,
-drive,revisions.delete,change,only people with the file,no,dangerous,,,leave out,permanent; trash can be undone
-drive,revisions.get,read,no,nothing to undo,read,,,build later,#389
-drive,revisions.list,read,no,nothing to undo,read,list_file_revisions,,build later,#389
-drive,revisions.update,change,can change who has access,yes,reaches others,,,not planned,no request yet
-drive,teamdrives.create,change,only people with the file,yes,edit,,,leave out,replaced by drives
-drive,teamdrives.delete,change,only people with the file,no,dangerous,,,leave out,permanent; trash can be undone
-drive,teamdrives.get,read,no,nothing to undo,read,,,leave out,replaced by drives
-drive,teamdrives.list,read,no,nothing to undo,read,,,leave out,replaced by drives
-drive,teamdrives.update,change,can change who has access,yes,reaches others,,,leave out,replaced by drives
-docs,acceptSuggestion,change,only people with the file,"by a person, from version history",removes content,update_doc,,build now,#364
-docs,addCommentReply,change,can notify people,yes,reaches others,update_doc,,build later,#364: reply to a suggestion
-docs,addDocumentTab,change,only people with the file,yes,edit,update_doc,add_document_tab,have,
-docs,createDropdownDefinition,change,only people with the file,yes,edit,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createFooter,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createFootnote,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createHeader,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createNamedRange,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createParagraphBullets,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteComment,change,only people with the file,no,dangerous,,,have,"done through the Drive API, which works on every comment"
-docs,deleteCommentReply,change,only people with the file,no,dangerous,,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
-docs,deleteContentRange,change,only people with the file,"by a person, from version history",removes content,update_doc,delete_range,build now,#364: optionally as a suggestion
-docs,deleteDropdownDefinition,change,only people with the file,"by a person, from version history",removes content,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteFooter,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteHeader,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deletePositionedObject,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteSuggestion,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,#364
-docs,deleteTab,change,only people with the file,"by a person, from version history",removes content,update_doc,delete_document_tab,have,
-docs,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertComment,change,can notify people,yes,reaches others,update_doc,,build now,#364: attach a comment to text
-docs,insertDate,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertDropdown,change,only people with the file,yes,edit,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertInlineImage,change,can reach another system or file,yes,reaches others,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertPageBreak,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertPerson,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertRichLink,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertSectionBreak,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertTable,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertTableColumn,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertTableRow,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertText,change,only people with the file,yes,edit,update_doc,"insert_text, append_text",build now,#364: optionally as a suggestion
-docs,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,pinTableHeaderRows,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,rejectSuggestion,change,only people with the file,"by a person, from version history",removes content,update_doc,,build now,#364
-docs,replaceAllText,change,only people with the file,"by a person, from version history",removes content,update_doc,replace_text,build now,#364: optionally as a suggestion
-docs,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,replaceNamedRangeContent,change,only people with the file,"by a person, from version history",removes content,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,unmergeTableCells,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateCommentPost,change,can notify people,no,dangerous,update_doc,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
-docs,updateDocumentStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateDocumentTabProperties,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateDropdownDefinitionProperties,change,only people with the file,yes,edit,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateDropdownProperties,change,only people with the file,yes,edit,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateNamedStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateParagraphStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateSectionStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTableCellStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTableColumnProperties,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTableRowStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTextStyle,change,only people with the file,yes,edit,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,documents.batchUpdate,change,whatever is in the batch,no,dangerous,update_doc,through the update types below,have,
-docs,documents.create,change,only people with the file,yes,edit,,,not planned,no request yet
-docs,documents.get,read,no,nothing to undo,read,read_doc,"read_file_content, list_suggestions, list_document_tabs",have,
-sheets,addBanding,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addChart,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addCommentReply,change,can notify people,yes,reaches others,update_spreadsheet,,have,"done through the Drive API, which works on every comment; not reassigning it"
-sheets,addConditionalFormatRule,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addDataSource,change,can reach another system or file,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addDimensionGroup,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addFilterView,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addNamedRange,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addProtectedRange,change,can change who has access,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addSheet,change,only people with the file,yes,edit,update_spreadsheet,add_tab,have,
-sheets,addSlicer,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,addTable,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,appendCells,change,can write a formula that sends data out,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,appendDimension,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,autoFill,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,autoResizeDimensions,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,cancelDataSourceRefresh,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,clearBasicFilter,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,copyPaste,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,createDeveloperMetadata,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,cutPaste,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteBanding,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteComment,change,only people with the file,no,dangerous,update_spreadsheet,,have,"done through the Drive API, which works on every comment"
-sheets,deleteCommentReply,change,only people with the file,no,dangerous,update_spreadsheet,,have,"done through the Drive API, which works on every comment"
-sheets,deleteConditionalFormatRule,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteDataSource,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteDeveloperMetadata,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteDimension,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteDimensionGroup,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteDuplicates,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteEmbeddedObject,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteFilterView,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteProtectedRange,change,can change who has access,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteRange,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,deleteSheet,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,delete_tab,have,
-sheets,deleteTable,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,duplicateFilterView,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,duplicateSheet,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,findReplace,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,insertComment,change,can notify people,yes,reaches others,update_spreadsheet,,build now,#364: attach a comment to a cell
-sheets,insertDimension,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,insertRange,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,mergeCells,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,moveDimension,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,pasteData,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,randomizeRange,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,refreshDataSource,change,can reach another system or file,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,repeatCell,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,setBasicFilter,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,setDataValidation,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,sortRange,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,textToColumns,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,trimWhitespace,change,only people with the file,"by a person, from version history",removes content,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,unmergeCells,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateBanding,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateBorders,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateCells,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateChartSpec,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateCommentPost,change,can notify people,no,dangerous,update_spreadsheet,,have,"done through the Drive API, which works on every comment"
-sheets,updateConditionalFormatRule,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateDataSource,change,can reach another system or file,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateDeveloperMetadata,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateDimensionGroup,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateDimensionProperties,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateEmbeddedObjectBorder,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateEmbeddedObjectPosition,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateFilterView,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateNamedRange,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateProtectedRange,change,can change who has access,yes,reaches others,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateSheetProperties,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateSlicerSpec,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateSpreadsheetProperties,change,can reach another system or file,no,dangerous,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,updateTable,change,only people with the file,yes,edit,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
-sheets,spreadsheets.batchUpdate,change,whatever is in the batch,no,dangerous,update_spreadsheet,through the update types below,have,
-sheets,spreadsheets.create,change,can write a formula that sends data out,yes,reaches others,,,not planned,no request yet
-sheets,spreadsheets.developerMetadata.get,read,no,nothing to undo,read,,,not planned,no request yet
-sheets,spreadsheets.developerMetadata.search,read,no,nothing to undo,read,,,not planned,no request yet
-sheets,spreadsheets.get,read,no,nothing to undo,read,get_spreadsheet,"list_tabs, list_notes, list_protected_ranges",have,
-sheets,spreadsheets.getByDataFilter,read,no,nothing to undo,read,,,not planned,no request yet
-sheets,spreadsheets.sheets.copyTo,change,can change who has access,yes,reaches others,copy_sheet_to_another_spreadsheet,,not planned,no request yet; Google's server has it
-sheets,spreadsheets.values.append,change,can write a formula that sends data out,yes,reaches others,append_values,append_rows,have,
-sheets,spreadsheets.values.batchClear,change,only people with the file,"by a person, from version history",removes content,batch_clear_values,,not planned,no request yet; Google's server has it
-sheets,spreadsheets.values.batchClearByDataFilter,change,only people with the file,"by a person, from version history",removes content,,,not planned,no request yet
-sheets,spreadsheets.values.batchGet,read,no,nothing to undo,read,,,not planned,no request yet
-sheets,spreadsheets.values.batchGetByDataFilter,read,no,nothing to undo,read,,,not planned,no request yet
-sheets,spreadsheets.values.batchUpdate,change,can write a formula that sends data out,"by a person, from version history",reaches others,,,not planned,no request yet
-sheets,spreadsheets.values.batchUpdateByDataFilter,change,can write a formula that sends data out,"by a person, from version history",reaches others,,,not planned,no request yet
-sheets,spreadsheets.values.clear,change,only people with the file,"by a person, from version history",removes content,,clear_cells,have,
-sheets,spreadsheets.values.get,read,no,nothing to undo,read,get_values,read_range,have,
-sheets,spreadsheets.values.update,change,can write a formula that sends data out,"by a person, from version history",reaches others,update_values,update_cells,have,
-slides,presentations.batchUpdate,change,whatever is in the batch,no,dangerous,update_presentation,through the update types below,have,
-slides,presentations.create,change,only people with the file,yes,edit,,,not planned,no request yet
-slides,presentations.get,read,no,nothing to undo,read,read_presentation,"list_slides, read_file_content",have,
-slides,presentations.pages.get,read,no,nothing to undo,read,read_slide_page,,not planned,no request yet; Google's server has it
-slides,presentations.pages.getThumbnail,read,returns a link anyone can open for about 30 minutes,no,reaches others,read_slide_page_thumbnail,,not planned,no request yet; Google's server has it
-slides,addCommentReply,change,can notify people,yes,reaches others,update_presentation,,have,"done through the Drive API, which works on every comment; not reassigning it"
-slides,createImage,change,can reach another system or file,yes,reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createLine,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createParagraphBullets,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createShape,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createSheetsChart,change,can reach another system or file,yes,reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createSlide,change,only people with the file,yes,edit,update_presentation,,build later,#522
-slides,createTable,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createVideo,change,can reach another system or file,yes,reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteComment,change,only people with the file,no,dangerous,update_presentation,,have,"done through the Drive API, which works on every comment"
-slides,deleteCommentReply,change,only people with the file,no,dangerous,update_presentation,,have,"done through the Drive API, which works on every comment"
-slides,deleteObject,change,only people with the file,"by a person, from version history",removes content,update_presentation,,build later,#522
-slides,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteText,change,only people with the file,"by a person, from version history",removes content,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,duplicateObject,change,only people with the file,yes,edit,update_presentation,,build later,#522
-slides,groupObjects,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,insertComment,change,can notify people,yes,reaches others,update_presentation,,build now,#364: attach a comment to a shape
-slides,insertTableColumns,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,insertTableRows,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,insertText,change,only people with the file,yes,edit,update_presentation,insert_slide_text,have,
-slides,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,refreshSheetsChart,change,can reach another system or file,yes,reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,replaceAllShapesWithImage,change,can reach another system or file,"by a person, from version history",reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,replaceAllShapesWithSheetsChart,change,can reach another system or file,"by a person, from version history",reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,replaceAllText,change,only people with the file,"by a person, from version history",removes content,update_presentation,replace_text,have,
-slides,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,rerouteLine,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,ungroupObjects,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,unmergeTableCells,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateCommentPost,change,can notify people,no,dangerous,update_presentation,,have,"done through the Drive API, which works on every comment"
-slides,updateImageProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateLineCategory,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateLineProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageElementAltText,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageElementTransform,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageElementsZOrder,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageProperties,change,can reach another system or file,yes,reaches others,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateParagraphStyle,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateShapeProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateSlideProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateSlidesPosition,change,only people with the file,yes,edit,update_presentation,,build later,#522
-slides,updateTableBorderProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTableCellProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTableColumnProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTableRowProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTextStyle,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateVideoProperties,change,only people with the file,yes,edit,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+api,action,effect,reaches_others,undo,class,group,mode,by_name,fields,google_server,this_server,decision,why
+drive,about.get,read,no,nothing to undo,read,find and read,safe,,,,whoami,have,
+drive,accessproposals.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,accessproposals.list,read,no,nothing to undo,read,find and read,safe,,,,list_access_proposals,have,
+drive,accessproposals.resolve,change,can change who has access,no,dangerous,share,admin,,,,resolve_access_proposal,have,
+drive,approvals.approve,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
+drive,approvals.cancel,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
+drive,approvals.comment,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
+drive,approvals.decline,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
+drive,approvals.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#413
+drive,approvals.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#413
+drive,approvals.reassign,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
+drive,approvals.start,change,can notify people,no,dangerous,speak for a person,admin,yes,,,,build later,"#413: speaks for a person, so off until named"
+drive,apps.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,apps.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,changes.getStartPageToken,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,changes.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,changes.watch,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,needs a web address to call back; this runs on a laptop
+drive,channels.stop,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,"ends a notification channel, and we never start one"
+drive,comments.create,change,can notify people,yes,reaches others,review,safe,,,,create_comment,have,
+drive,comments.delete,change,only people with the file,no,dangerous,handle review,work,,,,delete_comment,have,
+drive,comments.get,read,no,nothing to undo,read,find and read,safe,,,,get_comment,have,
+drive,comments.list,read,no,nothing to undo,read,find and read,safe,,,read_file_content,"list_comments, export_comments, comments_by_cell",have,
+drive,comments.update,change,can notify people,no,dangerous,handle review,work,,,,edit_comment,have,
+drive,drives.create,change,only people with the file,yes,edit,share,admin,,,,,build later,#567
+drive,drives.delete,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
+drive,drives.get,read,no,nothing to undo,read,find and read,safe,,,get_shared_drive_metadata,get_shared_drive,have,
+drive,drives.hide,change,only people with the file,yes,edit,organise,work,,,,,build later,#567
+drive,drives.list,read,no,nothing to undo,read,find and read,safe,,,list_shared_drives,,build later,#567: Google's server has it
+drive,drives.unhide,change,only people with the file,yes,edit,organise,work,,,,,build later,#567
+drive,drives.update,change,can change who has access,yes,reaches others,share,admin,,,,,build later,#567
+drive,files.copy,change,can change who has access,yes,reaches others,create new,safe,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin",copy_file,copy_file,have,
+drive,files.create,change,can change who has access,yes,reaches others,create new,safe,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin",create_file,create_file,have,
+drive,files.delete,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
+drive,files.download,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,files.emptyTrash,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
+drive,files.export,read,no,nothing to undo,read,find and read,safe,,,read_file_content,"read_file_content, download_file_content",have,
+drive,files.generateCseToken,read,returns a credential,no,dangerous,left out,,,,,,leave out,hands out a credential for writing encrypted files
+drive,files.generateIds,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,files.get,read,no,nothing to undo,read,find and read,safe,,,get_file_metadata,"get_file_metadata, get_file_restrictions, download_file_content",have,
+drive,files.list,read,no,nothing to undo,read,find and read,safe,,,search_files,"search_files, list_recent_files, export_file_inventory",have,
+drive,files.listLabels,read,no,nothing to undo,read,find and read,safe,,,get_file_metadata,list_labels,have,
+drive,files.modifyLabels,change,can change who has access,yes,reaches others,share,admin,,,,,build later,#567
+drive,files.update,change,can change who has access,yes,reaches others,organise,work,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin",update_file,"update_file, trash_file",have,
+drive,files.watch,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,needs a web address to call back; this runs on a laptop
+drive,operations.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,permissions.create,change,can change who has access,no,dangerous,share,admin,,,share_file,share_file,have,
+drive,permissions.delete,change,can change who has access,yes,reaches others,share,admin,,,,unshare_file,have,
+drive,permissions.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,permissions.list,read,no,nothing to undo,read,find and read,safe,,,get_file_permissions,get_file_permissions,have,
+drive,permissions.update,change,can change who has access,no,dangerous,share,admin,,,share_file,update_file_permission,have,
+drive,replies.create,change,can notify people,yes,reaches others,review,safe,,"action (resolve, reopen) needs Work",add_comment_reply,"reply_comment, resolve_comment, reopen_comment, apply_comment_actions",have,
+drive,replies.delete,change,only people with the file,no,dangerous,handle review,work,,,,delete_comment,have,
+drive,replies.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,replies.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+drive,replies.update,change,can notify people,no,dangerous,handle review,work,,,,edit_comment,have,
+drive,revisions.delete,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
+drive,revisions.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#389
+drive,revisions.list,read,no,nothing to undo,read,find and read,safe,,,list_file_revisions,,build later,#389
+drive,revisions.update,change,can change who has access,yes,reaches others,share,admin,,,,,build later,#567
+drive,teamdrives.create,change,only people with the file,yes,edit,left out,,,,,,leave out,replaced by drives
+drive,teamdrives.delete,change,only people with the file,no,dangerous,left out,,,,,,leave out,replaced by drives
+drive,teamdrives.get,read,no,nothing to undo,read,left out,,,,,,leave out,replaced by drives
+drive,teamdrives.list,read,no,nothing to undo,read,left out,,,,,,leave out,replaced by drives
+drive,teamdrives.update,change,can change who has access,yes,reaches others,left out,,,,,,leave out,replaced by drives
+docs,acceptSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,accept_suggestion,have,
+docs,addCommentReply,change,can notify people,yes,reaches others,review,safe,,"assigneeEmail emails a person; commentAction (resolve, reopen) needs Work",update_doc,,build later,#364: reply to a suggestion
+docs,addDocumentTab,change,only people with the file,yes,edit,edit,work,,,update_doc,add_document_tab,have,
+docs,createDropdownDefinition,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,createFooter,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,createFootnote,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,createHeader,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,createNamedRange,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,createParagraphBullets,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteComment,change,only people with the file,no,dangerous,handle review,work,,,,,have,"done through the Drive API, which works on every comment"
+docs,deleteCommentReply,change,only people with the file,no,dangerous,handle review,work,,,,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
+docs,deleteContentRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,delete_range,have,
+docs,deleteDropdownDefinition,change,only people with the file,"by a person, from version history",removes content,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteFooter,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteHeader,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deletePositionedObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,,build later,#364
+docs,deleteTab,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,delete_document_tab,have,
+docs,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertComment,change,can notify people,yes,reaches others,review,safe,,assigneeEmailAddress emails a person and needs its own confirmation,update_doc,create_comment,have,
+docs,insertDate,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertDropdown,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertInlineImage,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertPageBreak,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertPerson,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertRichLink,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertSectionBreak,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertTable,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertTableColumn,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertTableRow,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertText,change,only people with the file,yes,edit,edit,work,,,update_doc,"insert_text, append_text",have,
+docs,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,pinTableHeaderRows,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,rejectSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,reject_suggestion,have,
+docs,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,replace_text,have,
+docs,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,replaceNamedRangeContent,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateCommentPost,change,can notify people,no,dangerous,handle review,work,,,update_doc,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
+docs,updateDocumentStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateDocumentTabProperties,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateDropdownDefinitionProperties,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateDropdownProperties,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateNamedStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateParagraphStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateSectionStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateTableCellStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateTableColumnProperties,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateTableRowStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,documents.batchUpdate,change,whatever is in the batch,no,dangerous,whatever is in the batch,,,,update_doc,through the update types below,have,
+docs,documents.create,change,only people with the file,yes,edit,create new,safe,,,,,build later,#567
+docs,documents.get,read,no,nothing to undo,read,find and read,safe,,"the answer's contentUri links open for anyone for about 30 minutes: leave them out, or say so",read_doc,"read_file_content, list_suggestions, list_document_tabs",have,
+sheets,addBanding,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addChart,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addCommentReply,change,can notify people,yes,reaches others,review,safe,,"assigneeEmail emails a person; commentAction (resolve, reopen) needs Work",update_spreadsheet,,have,"done through the Drive API, which works on every comment; not reassigning it"
+sheets,addConditionalFormatRule,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addDataSource,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addDimensionGroup,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addFilterView,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addNamedRange,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addProtectedRange,change,can change who has access,yes,reaches others,share,admin,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addSheet,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,add_tab,have,
+sheets,addSlicer,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,addTable,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,appendCells,change,can write a formula that sends data out,yes,reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,appendDimension,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,autoFill,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,autoResizeDimensions,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,cancelDataSourceRefresh,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,clearBasicFilter,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,copyPaste,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,createDeveloperMetadata,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,cutPaste,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteBanding,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteComment,change,only people with the file,no,dangerous,handle review,work,,,update_spreadsheet,,have,"done through the Drive API, which works on every comment"
+sheets,deleteCommentReply,change,only people with the file,no,dangerous,handle review,work,,,update_spreadsheet,,have,"done through the Drive API, which works on every comment"
+sheets,deleteConditionalFormatRule,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteDataSource,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteDeveloperMetadata,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteDimension,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteDimensionGroup,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteDuplicates,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteEmbeddedObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteFilterView,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteProtectedRange,change,can change who has access,yes,reaches others,share,admin,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,deleteSheet,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,delete_tab,have,
+sheets,deleteTable,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,duplicateFilterView,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,duplicateSheet,change,can write a formula that sends data out,yes,reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,findReplace,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,insertComment,change,can notify people,yes,reaches others,review,safe,,assigneeEmailAddress emails a person and needs its own confirmation,update_spreadsheet,create_comment,have,
+sheets,insertDimension,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,insertRange,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,mergeCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,moveDimension,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,pasteData,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,randomizeRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,refreshDataSource,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,repeatCell,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,setBasicFilter,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,setDataValidation,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,sortRange,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,textToColumns,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,trimWhitespace,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,unmergeCells,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateBanding,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateBorders,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateCells,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateChartSpec,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateCommentPost,change,can notify people,no,dangerous,handle review,work,,,update_spreadsheet,,have,"done through the Drive API, which works on every comment"
+sheets,updateConditionalFormatRule,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateDataSource,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateDeveloperMetadata,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateDimensionGroup,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateDimensionProperties,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateEmbeddedObjectBorder,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateEmbeddedObjectPosition,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateFilterView,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateNamedRange,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateProtectedRange,change,can change who has access,yes,reaches others,share,admin,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateSheetProperties,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateSlicerSpec,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateSpreadsheetProperties,change,can reach another system or file,no,dangerous,reach outside,admin,yes,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,updateTable,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
+sheets,spreadsheets.batchUpdate,change,whatever is in the batch,no,dangerous,whatever is in the batch,,,,update_spreadsheet,through the update types below,have,
+sheets,spreadsheets.create,change,can write a formula that sends data out,yes,reaches others,create new,safe,for formulas,"importFunctionsExternalUrlAccessAllowed and dataSources must be named, as on their own",,,build later,#567
+sheets,spreadsheets.developerMetadata.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+sheets,spreadsheets.developerMetadata.search,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+sheets,spreadsheets.get,read,no,nothing to undo,read,find and read,safe,,,get_spreadsheet,"list_tabs, list_notes, list_protected_ranges",have,
+sheets,spreadsheets.getByDataFilter,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+sheets,spreadsheets.sheets.copyTo,change,can change who has access; can write a formula that sends data out,yes,reaches others,edit,work,for formulas,"check who can open the destination, and that it is on the modify list",copy_sheet_to_another_spreadsheet,,build later,#567: Google's server has it
+sheets,spreadsheets.values.append,change,can write a formula that sends data out,yes,reaches others,edit,work,for formulas,,append_values,append_rows,have,
+sheets,spreadsheets.values.batchClear,change,only people with the file,"by a person, from version history",removes content,edit,work,,,batch_clear_values,,build later,#567: Google's server has it
+sheets,spreadsheets.values.batchClearByDataFilter,change,only people with the file,"by a person, from version history",removes content,edit,work,,,,,build later,#567
+sheets,spreadsheets.values.batchGet,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+sheets,spreadsheets.values.batchGetByDataFilter,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+sheets,spreadsheets.values.batchUpdate,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,,,build later,#567
+sheets,spreadsheets.values.batchUpdateByDataFilter,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,,,build later,#567
+sheets,spreadsheets.values.clear,change,only people with the file,"by a person, from version history",removes content,edit,work,,,,clear_cells,have,
+sheets,spreadsheets.values.get,read,no,nothing to undo,read,find and read,safe,,,get_values,read_range,have,
+sheets,spreadsheets.values.update,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,update_values,update_cells,have,
+slides,presentations.batchUpdate,change,whatever is in the batch,no,dangerous,whatever is in the batch,,,,update_presentation,through the update types below,have,
+slides,presentations.create,change,only people with the file,yes,edit,create new,safe,,,,,build later,#567
+slides,presentations.get,read,no,nothing to undo,read,find and read,safe,,"the answer's contentUrl links open for anyone for about 30 minutes: leave them out, or say so",read_presentation,"list_slides, read_file_content",have,
+slides,presentations.pages.get,read,no,nothing to undo,read,find and read,safe,,"the answer's contentUrl links open for anyone for about 30 minutes: leave them out, or say so",read_slide_page,,build later,#567: Google's server has it
+slides,presentations.pages.getThumbnail,read,returns a link anyone can open for about 30 minutes,no,reaches others,reach outside,admin,yes,would be Safe if the server fetched the picture and left out contentUrl,read_slide_page_thumbnail,,build later,#567: Google's server has it
+slides,addCommentReply,change,can notify people,yes,reaches others,review,safe,,"assigneeEmail emails a person; commentAction (resolve, reopen) needs Work",update_presentation,,have,"done through the Drive API, which works on every comment; not reassigning it"
+slides,createImage,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createLine,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createParagraphBullets,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createShape,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createSheetsChart,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createSlide,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,#522
+slides,createTable,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createVideo,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,deleteComment,change,only people with the file,no,dangerous,handle review,work,,,update_presentation,,have,"done through the Drive API, which works on every comment"
+slides,deleteCommentReply,change,only people with the file,no,dangerous,handle review,work,,,update_presentation,,have,"done through the Drive API, which works on every comment"
+slides,deleteObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,#522
+slides,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,deleteText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,duplicateObject,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,#522
+slides,groupObjects,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,insertComment,change,can notify people,yes,reaches others,review,safe,,assigneeEmailAddress emails a person and needs its own confirmation,update_presentation,create_comment,have,
+slides,insertTableColumns,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,insertTableRows,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,insertText,change,only people with the file,yes,edit,edit,work,,,update_presentation,insert_slide_text,have,
+slides,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,refreshSheetsChart,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,replaceAllShapesWithImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,replaceAllShapesWithSheetsChart,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,replace_text,have,
+slides,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,rerouteLine,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,ungroupObjects,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateCommentPost,change,can notify people,no,dangerous,handle review,work,,,update_presentation,,have,"done through the Drive API, which works on every comment"
+slides,updateImageProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateLineCategory,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateLineProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updatePageElementAltText,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updatePageElementTransform,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updatePageElementsZOrder,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updatePageProperties,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateParagraphStyle,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateShapeProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateSlideProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateSlidesPosition,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,#522
+slides,updateTableBorderProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateTableCellProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateTableColumnProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateTableRowProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateVideoProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"

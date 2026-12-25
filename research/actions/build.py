@@ -18,8 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).with_name("actions.csv")
 CAPTURE = "2026-12-23"
-FIELDS = ["api", "action", "effect", "reaches_others", "undo", "class", "google_server", "this_server",
-          "decision", "why"]
+FIELDS = ["api", "action", "effect", "reaches_others", "undo", "class", "group", "mode", "by_name", "fields",
+          "google_server", "this_server", "decision", "why"]
 
 # --- the ratings: judgements an API document doesn't state -----------------------------------
 # Every action must be named in one of these sets. A new one stops the build until somebody rates it.
@@ -56,7 +56,8 @@ NOTIFIES = set("""
     approvals.cancel""".split())
 # Makes Google fetch or call a web address, query another system, or bring in data from another file.
 FETCHES = set("""
-    changes.watch files.watch channels.stop createVideo updateSpreadsheetProperties updatePageProperties createSheetsChart refreshSheetsChart
+    changes.watch files.watch channels.stop createVideo updateSpreadsheetProperties updatePageProperties
+    createSheetsChart refreshSheetsChart
     replaceAllShapesWithSheetsChart
     insertInlineImage replaceImage createImage replaceAllShapesWithImage
     addDataSource updateDataSource refreshDataSource""".split())
@@ -64,7 +65,7 @@ FETCHES = set("""
 FORMULAS = set("""
     spreadsheets.create spreadsheets.values.update spreadsheets.values.append spreadsheets.values.batchUpdate
     spreadsheets.values.batchUpdateByDataFilter updateCells appendCells repeatCell pasteData findReplace
-    copyPaste cutPaste autoFill""".split())
+    copyPaste cutPaste autoFill duplicateSheet spreadsheets.sheets.copyTo""".split())
 # Removes or overwrites content.
 REMOVES = set("""
     acceptSuggestion rejectSuggestion
@@ -99,13 +100,46 @@ EDITS = set("""
     updateLineCategory updatePageElementTransform createLine updateTableCellProperties
     updatePageElementsZOrder updateShapeProperties insertTableRows duplicateObject
     updateSlideProperties groupObjects createSlide insertTableColumns createTable""".split())
+# To be built, but off until somebody names it, even in Admin. So are PERMANENT and FETCHES. Deleting or editing a
+# comment can't be undone either, but only its author can do it, so it stays in Work.
+SPEAKS = {f"approvals.{verb}" for verb in "start approve decline comment reassign cancel".split()}
+# Changes who can reach a file as the point of the action, not as a side effect of where the file is put.
+# An organisation's rules about a file can depend on its label, so labelling is here too.
+SHARES = {a for a in ACCESS if a.split(".")[0] in ("permissions", "accessproposals", "drives", "teamdrives",
+                                                  "revisions") or "ProtectedRange" in a}
+SHARES |= {"drives.create", "files.modifyLabels"}
+CREATES = set("files.create files.copy documents.create presentations.create spreadsheets.create".split())
+REVIEWS = set("comments.create replies.create insertComment addCommentReply".split())
+HANDLES_REVIEW = set("""
+    comments.update comments.delete replies.update replies.delete updateCommentPost deleteComment deleteCommentReply
+    acceptSuggestion rejectSuggestion deleteSuggestion""".split())
+ORGANISES = set("files.update drives.hide drives.unhide".split())
+# One field can need more than the rest of its action. `{a.b}` is checked against the API document.
+_ACCESS_FIELDS = ("{inheritedPermissionsDisabled}, {writersCanShare}, {copyRequiresWriterPermission} and "
+                  "{downloadRestrictions} need Admin")
+_IMAGE_LINKS = "the answer's {contentUr%s} links open for anyone for about 30 minutes: leave them out, or say so"
+FIELD_LIMITS = {
+    "files.create": _ACCESS_FIELDS, "files.copy": _ACCESS_FIELDS, "files.update": _ACCESS_FIELDS,
+    "spreadsheets.create": "{importFunctionsExternalUrlAccessAllowed} and {dataSources} must be named, as on their own",
+    "spreadsheets.sheets.copyTo": "check who can open the destination, and that it is on the modify list",
+    "docs:insertComment": "{assigneeEmailAddress} emails a person and needs its own confirmation",
+    "sheets:insertComment": "{assigneeEmailAddress} emails a person and needs its own confirmation",
+    "slides:insertComment": "{assigneeEmailAddress} emails a person and needs its own confirmation",
+    "docs:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
+    "sheets:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
+    "slides:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
+    "replies.create": "{action} (resolve, reopen) needs Work",
+    "documents.get": _IMAGE_LINKS % "i", "presentations.get": _IMAGE_LINKS % "l",
+    "presentations.pages.get": _IMAGE_LINKS % "l",
+    "presentations.pages.getThumbnail": "would be Safe if the server fetched the picture and left out {contentUrl}",
+}
 RATED = READS | DANGEROUS | ACCESS | NOTIFIES | FETCHES | FORMULAS | REMOVES | EDITS
 
 HAVE = {  # action -> tool(s) here
     "about.get": "whoami", "files.list": "search_files, list_recent_files, export_file_inventory",
     "files.get": "get_file_metadata, get_file_restrictions, download_file_content",
     "files.export": "read_file_content, download_file_content", "files.create": "create_file",
-    "files.copy": "copy_file (without comments)", "files.update": "update_file, trash_file",
+    "files.copy": "copy_file", "files.update": "update_file, trash_file",
     "files.listLabels": "list_labels", "permissions.list": "get_file_permissions",
     "permissions.create": "share_file", "permissions.update": "update_file_permission",
     "permissions.delete": "unshare_file", "accessproposals.list": "list_access_proposals",
@@ -126,14 +160,9 @@ HAVE = {  # action -> tool(s) here
     "docs:deleteTab": "delete_document_tab", "sheets:addSheet": "add_tab", "sheets:deleteSheet": "delete_tab",
     "slides:insertText": "insert_slide_text",
     "slides:replaceAllText": "replace_text",
-}
-NOW = {  # decided for this update
-    "files.copy": "#339: copy open comments too", "docs:insertComment": "#364: attach a comment to text",
-    "sheets:insertComment": "#364: attach a comment to a cell",
-    "slides:insertComment": "#364: attach a comment to a shape",
-    "docs:acceptSuggestion": "#364", "docs:rejectSuggestion": "#364",
-    "docs:insertText": "#364: optionally as a suggestion", "docs:replaceAllText": "#364: optionally as a suggestion",
-    "docs:deleteContentRange": "#364: optionally as a suggestion",
+    "docs:insertComment": "create_comment", "sheets:insertComment": "create_comment",
+    "slides:insertComment": "create_comment",
+    "docs:acceptSuggestion": "accept_suggestion", "docs:rejectSuggestion": "reject_suggestion",
 }
 NEXT = {
     "revisions.list": "#389", "revisions.get": "#389", "approvals.list": "#413", "approvals.get": "#413",
@@ -213,28 +242,51 @@ def rate(bare, is_read):
     return "read" if is_read else "change", reaches, undo, klass
 
 
+def place(bare):
+    """(group, mode, by_name): the job it belongs to, the narrowest mode that has it, and whether it is off until named.
+
+    An action goes in the highest mode any of its effects needs, unless that effect can be refused by itself: where a
+    file or a tab is put, a formula, and the fields in FIELD_LIMITS."""
+    if bare in ("documents.batchUpdate", "spreadsheets.batchUpdate", "presentations.batchUpdate"):
+        return "whatever is in the batch", "", ""
+    if bare in PERMANENT:
+        return "permanent", "admin", "yes"
+    if bare in SPEAKS:
+        return "speak for a person", "admin", "yes"
+    if bare in FETCHES or bare == "presentations.pages.getThumbnail":
+        return "reach outside", "admin", "yes"
+    if bare in SHARES:
+        return "share", "admin", ""
+    formulas = "for formulas" if bare in FORMULAS else ""
+    for group, names, mode in (("find and read", READS, "safe"), ("create new", CREATES, "safe"),
+                               ("review", REVIEWS, "safe"), ("handle review", HANDLES_REVIEW, "work"),
+                               ("organise", ORGANISES, "work")):
+        if bare in names:
+            return group, mode, formulas
+    return "edit", "work", formulas
+
+
 def rows():
     offered = google()
     for api, name in (("drive", "drive-v3"), ("docs", "docs-v1"), ("sheets", "sheets-v4"), ("slides", "slides-v1")):
         d = spec(name)
+        known = json.dumps(d)
         items = [(m, m, info["httpMethod"] == "GET" or m in ("files.generateIds", "files.download",
                   "spreadsheets.getByDataFilter", "spreadsheets.values.batchGetByDataFilter",
                   "spreadsheets.developerMetadata.search")) for m, info in methods(d)]
         items += [(f"{api}:{k}", k, False) for k in d["schemas"].get("Request", {}).get("properties", {})]
         for key, bare, is_read in sorted(items):
             effect, reaches, undo, klass = rate(bare, is_read)
-            if key in NOW:
-                decision, why = "build now", NOW[key]
-            elif key in HAVE:
+            if key in HAVE:
                 decision, why = "have", ""
             elif key in NEXT:
                 decision, why = "build later", NEXT[key]
-            elif bare in PERMANENT:
-                decision, why = "leave out", "permanent; trash can be undone"
             elif bare.split(".")[0] in RETIRED:
                 decision, why = "leave out", RETIRED[bare.split(".")[0]]
-            elif bare.startswith("approvals"):
-                decision, why = "restrict", "#413: speaks for a person; decide after the reads"
+            elif bare in PERMANENT:
+                decision, why = "build later", "#567: permanent, so off until named"
+            elif bare in SPEAKS:
+                decision, why = "build later", "#413: speaks for a person, so off until named"
             elif bare == "channels.stop":
                 decision, why = "leave out", "ends a notification channel, and we never start one"
             elif bare in ("files.watch", "changes.watch"):
@@ -249,15 +301,21 @@ def rows():
             elif ":" in key:
                 decision, why = "build later", "#550: one general update tool per file type, gated by this rating"
             else:
-                decision, why = "not planned", "no request yet" + ("; Google's server has it" if key in offered else "")
-            yield dict(zip(FIELDS, (api, bare, effect, reaches, undo, klass, offered.get(key, ""),
+                decision, why = "build later", "#567" + (": Google's server has it" if key in offered else "")
+            limits = FIELD_LIMITS.get(key, "")
+            absent = [f for f in re.findall(r"{(\w+)}", limits) if f'"{f}"' not in known]
+            if absent:
+                raise SystemExit(f"{key}: fields not in the API document: {absent}")
+            group, mode, by_name = ("left out", "", "") if decision == "leave out" else place(bare)
+            yield dict(zip(FIELDS, (api, bare, effect, reaches, undo, klass, group, mode, by_name,
+                                    re.sub(r"[{}]", "", limits), offered.get(key, ""),
                                     HAVE.get(key, ""), decision, why), strict=True))
 
 
 def main():
     table = list(rows())
     keys = {(r["api"] + ":" + r["action"]) for r in table} | {r["action"] for r in table}
-    unknown = [k for k in (*HAVE, *NOW, *NEXT) if k not in keys]
+    unknown = [k for k in (*HAVE, *NEXT, *FIELD_LIMITS) if k not in keys]
     if unknown:
         raise SystemExit(f"named here but not in the API documents: {unknown}")
     folder = ROOT / "src/csa_google_workspace/mcp/_tools"
@@ -276,7 +334,7 @@ def main():
     else:
         OUT.write_text(buf.getvalue(), encoding="utf-8")
     print(len(table), "actions;", dict(Counter(r["api"] for r in table)))
-    for col in ("class", "decision"):
+    for col in ("class", "group", "mode", "by_name", "decision"):
         print(col, dict(Counter(r[col] for r in table)))
     updates = [r for r in table if "." not in r["action"]]
     print("update types", len(updates), "| Google's server", sum(bool(r["google_server"]) for r in updates),
