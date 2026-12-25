@@ -413,6 +413,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
                     f"{way[0].upper()}{way[1:].removesuffix('.')}.")
 
         if not ref.openable:
+            if ref.mime_type.startswith("application/vnd.google-apps."):     # nothing was uploaded, so no bytes
+                raise exc.UnsupportedOperation(_cannot_read(ref.name, ref.mime_type))
             if exportMimeType:
                 raise ValueError(
                     f"exportMimeType only applies to Google-native files (Docs, Sheets, "

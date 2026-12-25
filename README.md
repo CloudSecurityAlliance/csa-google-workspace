@@ -978,7 +978,8 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 
 ¹ Plus `public` / `writers` roll-ups.
 ² Reads Google Docs, Sheets and Slides — and does more with them than either of theirs, taking
-`tab`, `suggestions` and `includeComments`. Metadata and raw bytes work on **any** file type.
+`tab`, `suggestions` and `includeComments`. Metadata works on **any** file type, and raw bytes on any
+uploaded file.
 Text extraction from uploaded PDF and Office files is on the roadmap — see *Formats* below.
 ³ Not configurable, but bounded by the **`drive.file`** scope, so Google enforces the
 equivalent upstream — where it cannot be misconfigured.
@@ -1071,8 +1072,8 @@ Slides — and on those it goes considerably further than either alternative:** 
 structured objects with authors and resolved state, bulk export and apply-back, content editing,
 suggestions review, Sheets cell mapping, and a policy that can scope every bit of it.
 
-Uploaded files are handled too: **`get_file_metadata` and `download_file_content` work on any
-file type** — a PDF, a `.docx`, an image, a folder. Extracting *text* from those is Google-native
+Uploaded files are handled too: **`get_file_metadata` works on any file, and `download_file_content` on
+any uploaded one** — a PDF, a `.docx`, an image. Folders, Google Forms and Drawings can't be downloaded here. Extracting *text* from those is Google-native
 for now, and is a **1.0.0** item. Python has mature readers for all of it; the reason it is being
 sequenced rather than simply switched on is that the risk differs sharply by format:
 

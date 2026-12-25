@@ -352,3 +352,15 @@ def test_a_google_file_with_no_text_or_upload_is_not_said_to_be_downloadable(arg
     with pytest.raises(ToolError) as refused:
         asyncio.run(app.call_tool("read_file_content", {"fileId": "f1", **args}))
     assert "download_file_content" not in str(refused.value) and "in Drive" in str(refused.value)
+
+
+@pytest.mark.parametrize("tool", ["download_file_content", "save_file"])
+@pytest.mark.parametrize("args", [{}, {"exportMimeType": "pdf"}])
+@pytest.mark.parametrize("kind", ["form", "folder"])
+def test_neither_is_downloading_it_suggested(tool, args, kind, tmp_path):
+    form = FakeBackend({"f1": {"id": "f1", "name": "F", "mimeType": G + kind}})
+    app = create_server(lambda: Workspace(form), settings=settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path)}))
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(app.call_tool(tool, {"fileId": "f1", **args}))
+    said = str(refused.value)
+    assert "as-is" not in said and ("in Drive" in said or "is a folder" in said)

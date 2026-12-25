@@ -12,7 +12,7 @@
 
 ## 2026-12-25 — v0.58.0 (formulas, what changed, shared drives by name, older versions)
 
-Four new things to read. Every mode has them, nothing else changes, and nobody needs to sign in again.
+Four new things to read. Every mode has them, no existing tool loses anything, and nobody needs to sign in again.
 
 ### Added
 - **`read_ranges` reads up to 100 spreadsheet ranges in one call, and can show formulas** (#585). Until now no
@@ -27,6 +27,9 @@ Four new things to read. Every mode has them, nothing else changes, and nobody n
 - **Older versions of a file can be read** (#389). `list_revisions` says which ones Google lists, when each was saved and by
   whom. `read_file_content`, `download_file_content` and `save_file` take a `revisionId` to get one. It isn't a complete
   history: a file edited for a few days often has only its first version and the current one. Nothing here can restore, keep or delete a version.
+
+### Fixed
+- A Google Form, a Drawing or a folder is no longer described as something this server can download.
 
 ## 2026-12-25 — v0.57.0 (safe, work and admin modes; a change is sent only once)
 
