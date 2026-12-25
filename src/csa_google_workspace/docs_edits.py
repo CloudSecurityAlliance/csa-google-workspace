@@ -13,20 +13,65 @@ _FILE_LINK = re.compile(r"https://(?:docs|drive)\.google\.com/\w+/d/([\w-]+)(?:/
 
 # What each did on Google, direct and as a suggestion: experiments/docs-edits/RESULTS.md.
 # A kind Google adds later is refused until somebody has looked at it and put it here or below.
-KINDS = frozenset({
-    "insertText", "replaceAllText", "deleteContentRange", "insertPageBreak", "insertSectionBreak", "insertDate",
-    "insertRichLink",
-    "updateTextStyle", "updateParagraphStyle", "updateNamedStyle", "updateDocumentStyle", "updateSectionStyle",
-    "createParagraphBullets", "deleteParagraphBullets",
-    "insertTable", "insertTableRow", "insertTableColumn", "deleteTableRow", "deleteTableColumn", "mergeTableCells",
-    "unmergeTableCells", "pinTableHeaderRows", "updateTableCellStyle", "updateTableRowStyle",
-    "updateTableColumnProperties",
-    "createHeader", "createFooter", "createFootnote", "deleteHeader", "deleteFooter",
-    "createNamedRange", "deleteNamedRange",
-    "createDropdownDefinition", "updateDropdownDefinitionProperties", "deleteDropdownDefinition", "insertDropdown",
-    "updateDropdownProperties",
-    "addDocumentTab", "updateDocumentTabProperties",
-})
+#
+# Beside each is what it must give: Google fills in anything left out (the first tab, the body, row 0, every row), so
+# an edit could land somewhere the person didn't agree to. `a|b` means one of the two.
+_WHERE = "location|endOfSegmentLocation"
+_EDITS = {
+    "insertText": f"text {_WHERE}", "replaceAllText": "containsText replaceText", "deleteContentRange": "range",
+    "insertPageBreak": _WHERE, "insertSectionBreak": f"sectionType {_WHERE}",
+    "insertDate": f"dateElementProperties {_WHERE}", "insertRichLink": f"richLinkProperties {_WHERE}",
+    "updateTextStyle": "range textStyle fields", "updateParagraphStyle": "range paragraphStyle fields",
+    "updateNamedStyle": "tabId namedStyle fields", "updateDocumentStyle": "tabId documentStyle fields",
+    "updateSectionStyle": "range sectionStyle fields",
+    "createParagraphBullets": "range bulletPreset", "deleteParagraphBullets": "range",
+    "insertTable": f"rows columns {_WHERE}", "insertTableRow": "tableCellLocation insertBelow",
+    "insertTableColumn": "tableCellLocation insertRight", "deleteTableRow": "tableCellLocation",
+    "deleteTableColumn": "tableCellLocation", "mergeTableCells": "tableRange", "unmergeTableCells": "tableRange",
+    "pinTableHeaderRows": "tableStartLocation pinnedHeaderRowsCount",
+    "updateTableCellStyle": "tableRange|tableStartLocation tableCellStyle fields",
+    "updateTableRowStyle": "tableStartLocation rowIndices tableRowStyle fields",
+    "updateTableColumnProperties": "tableStartLocation columnIndices tableColumnProperties fields",
+    "createHeader": "type sectionBreakLocation", "createFooter": "type sectionBreakLocation",
+    "createFootnote": _WHERE, "deleteHeader": "tabId headerId", "deleteFooter": "tabId footerId",
+    "createNamedRange": "name range", "deleteNamedRange": "namedRangeId",
+    "createDropdownDefinition": "tabId dropdownDefinition",
+    "updateDropdownDefinitionProperties": "tabId dropdownDefinitionId dropdownDefinitionProperties fields",
+    "deleteDropdownDefinition": "tabId dropdownDefinitionId", "insertDropdown": f"dropdownDefinitionId {_WHERE}",
+    "updateDropdownProperties": "tabId dropdownId dropdownProperties fields",
+    "addDocumentTab": "", "updateDocumentTabProperties": "tabProperties fields",
+}
+KINDS = frozenset(_EDITS)
+_PLACE = "tabId segmentId index"
+NEEDS = {
+    **_EDITS,
+    "range": "tabId segmentId startIndex endIndex", "location": _PLACE, "tableStartLocation": _PLACE,
+    "endOfSegmentLocation": "tabId segmentId", "sectionBreakLocation": "tabId index",
+    "tableRange": "tableCellLocation rowSpan columnSpan",
+    "tableCellLocation": "tableStartLocation rowIndex columnIndex",
+    "containsText": "text matchCase", "tabProperties": "tabId", "namedStyle": "namedStyleType",
+}
+# What may be left out, and what Google does then.
+OPTIONAL = {
+    "replaceAllText": {"tabsCriteria": "every tab, as the tool says"},
+    "addDocumentTab": {"tabProperties": "an untitled tab at the end"},
+    "insertDropdown": {"selectedOptionId": "nothing is chosen"},
+    "updateDropdownDefinitionProperties": {"selectedOptionIdReplacements": "refused if a removed option is in use"},
+    "deleteNamedRange": {"name": "refused here", "tabsCriteria": "refused here"},
+    "sectionBreakLocation": {"segmentId": "always the body"},
+}
+_WHY = {
+    "tabId": "Without `tabId` Google uses the first tab; `read_document_structure` returns it.",
+    "segmentId": "`segmentId` is null for the body. A header, footer or footnote counts from its own start, and "
+                 "without it Google uses the body.",
+    "matchCase": "Without `matchCase` Google ignores capitals, so replacing US would change because.",
+    "replaceText": 'Use "" as `replaceText` to remove the text.',
+    "rowIndices": "Without `rowIndices` Google changes every row.",
+    "columnIndices": "Without `columnIndices` Google changes every column.",
+}
+_WHOLE_NUMBERS = {"index", "startIndex", "endIndex", "rowIndex", "columnIndex", "rowSpan", "columnSpan", "rows",
+                  "columns", "pinnedHeaderRowsCount"}
+_YES_OR_NO = {"matchCase", "insertBelow", "insertRight"}
 # Every field those kinds can carry, at any depth. An unknown one is refused: a kind that is safe can hold a field
 # that isn't, and Google also accepts a second spelling (`contains_text`) that a check could miss.
 FIELDS = frozenset("""
@@ -50,13 +95,6 @@ FIELDS = frozenset("""
     timestamp title type underline unit uri url useCustomHeaderFooterMargins useEvenPageHeaderFooter
     useFirstPageHeaderFooter weight weightedFontFamily width widthType
 """.split())
-# What holds a `tabId`: a place in the document, or the edit itself. Without one Google uses the first tab.
-PLACES = {"range", "location", "endOfSegmentLocation", "tableStartLocation", "sectionBreakLocation"}
-OWN_TAB = {"updateDocumentStyle", "updateNamedStyle", "deleteHeader", "deleteFooter", "createDropdownDefinition",
-           "updateDropdownDefinitionProperties", "deleteDropdownDefinition", "updateDropdownProperties"}
-# These have no place of their own: every match in every tab, a mark named by its id, and a new tab.
-_NOWHERE = {"replaceAllText", "deleteNamedRange", "addDocumentTab"}
-_WHICH = {"updateTableRowStyle": "rowIndices", "updateTableColumnProperties": "columnIndices"}
 _READ_ONLY = "only Google sets it"
 HELD_BACK = {
     "searchByRegex": "a pattern can match far more text than the person was shown",
@@ -107,38 +145,16 @@ def check(requests: list[dict[str, Any]]) -> None:
             raise ValueError(f"nothing was changed: request {i} must link to a file in Drive, written as "
                              "https://docs.google.com/document/d/ID/edit and nothing after it. For any other address, "
                              "use updateTextStyle with a link.")
-        find = body.get("containsText")
-        if kind == "replaceAllText" and not (isinstance(find, dict) and isinstance(find.get("matchCase"), bool)):
-            raise ValueError(f"nothing was changed: request {i} must give `matchCase` in `containsText`, true or "
-                             "false. Without it Google ignores capitals, so replacing US would change because.")
-        if kind == "replaceAllText" and not isinstance(body.get("replaceText"), str):
-            raise ValueError(f"nothing was changed: request {i} must give `replaceText`. Use \"\" to remove the text.")
-        holder = body["tableRange"] if "tableRange" in body else body
-        cell = holder.get("tableCellLocation") if isinstance(holder, dict) else None
-        if ("tableRange" in body or "tableCellLocation" in body) and not (
-                isinstance(cell, dict) and all(type(cell.get(at)) is int for at in ("rowIndex", "columnIndex"))):
-            raise ValueError(f"nothing was changed: request {i} must give `rowIndex` and `columnIndex`, from 0. "
-                             "Without one Google uses the first.")
-        holders = list(_tab_holders(kind, body))
-        if not all(map(_names_a_tab, holders)) or not (holders or kind in _NOWHERE):
-            raise ValueError(f"nothing was changed: request {i} must give the `tabId` it is for, as "
-                             "`read_document_structure` returns it. Without it Google uses the first tab.")
-        if not all(_names_a_part(place) for place in _places(body)):
-            raise ValueError(f"nothing was changed: request {i} must give `segmentId` in every place, as "
-                             "`read_document_structure` returns it: null for the body. A header, footer or footnote "
-                             "counts from its own start, and without it Google uses the body.")
-        if kind == "updateNamedStyle" and _resets_a_style(body.get("fields")):
-            raise ValueError(f"nothing was changed: request {i} names a whole style in `fields`, which resets everything "
-                             "it doesn't give. Name each field to change, such as textStyle.bold.")
-        if kind == "pinTableHeaderRows" and type(body.get("pinnedHeaderRowsCount")) is not int:
-            raise ValueError(f"nothing was changed: request {i} must give `pinnedHeaderRowsCount`. 0 unpins every row.")
-        which = _WHICH.get(kind)
-        if which and not body.get(which):
-            raise ValueError(f"nothing was changed: request {i} must list `{which}`. "
-                             "Without it Google changes every one.")
         if kind == "deleteNamedRange" and set(body) != {"namedRangeId"}:
             raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
                              "`tabsCriteria`. A name reaches every range that has it, in every tab.")
+        missing = list(dict.fromkeys(_missing(kind, body)))
+        if missing:
+            why = "".join(f" {_WHY[name]}" for name in missing if name in _WHY)
+            raise ValueError(f"nothing was changed: request {i} must give {', '.join(missing)}.{why}")
+        if kind == "updateNamedStyle" and _resets_a_style(body.get("fields")):
+            raise ValueError(f"nothing was changed: request {i} names a whole style in `fields`, which resets "
+                             "everything it doesn't give. Name each field to change, such as textStyle.bold.")
 
 
 def linked_file(body: Any) -> str | None:
@@ -149,38 +165,38 @@ def linked_file(body: Any) -> str | None:
     return match[1] if match else None
 
 
-def _tab_holders(kind: str, body: dict[str, Any]) -> Iterator[Any]:
-    if kind in OWN_TAB:
-        yield body
-    if kind in ("createHeader", "createFooter"):
-        yield body.get("sectionBreakLocation")
-    if kind == "updateDocumentTabProperties":
-        yield body.get("tabProperties")
-    yield from (place for _, place in _named_places(body))
+def _missing(name: str, node: dict[str, Any]) -> Iterator[str]:
+    """What this edit, or this part of one, should have given and didn't."""
+    for need in NEEDS[name].split():
+        either = need.split("|")
+        given = [one for one in either if one in node]
+        if len(either) > 1 and len(given) != 1:
+            yield f"one of {' or '.join(either)}, with its tabId"
+        for one in given if len(either) > 1 else either:
+            value = node.get(one)
+            if one in NEEDS:
+                if not isinstance(value, dict):
+                    yield one
+                    value = {}
+                yield from _missing(one, value)
+            elif not (one in node and _given(one, value)):
+                yield one
 
 
-def _places(body: dict[str, Any]) -> Iterator[Any]:
-    """Those that can be in a header, footer or footnote. A section break is always in the body."""
-    yield from (place for name, place in _named_places(body) if name != "sectionBreakLocation")
-
-
-def _named_places(body: dict[str, Any]) -> Iterator[tuple[str, Any]]:
-    inside = [body]
-    while inside:
-        for name, value in inside.pop().items():
-            if name in PLACES:
-                yield name, value
-            if isinstance(value, dict):
-                inside.append(value)
-
-
-def _names_a_tab(place: Any) -> bool:
-    tab = place.get("tabId") if isinstance(place, dict) else None
-    return isinstance(tab, str) and bool(tab.strip())
-
-
-def _names_a_part(place: dict[str, Any]) -> bool:
-    return "segmentId" in place and (place["segmentId"] is None or isinstance(place["segmentId"], str))
+def _given(name: str, value: Any) -> bool:
+    if name == "segmentId":
+        return value is None or isinstance(value, str)
+    if name == "replaceText":
+        return isinstance(value, str)
+    if name in _WHOLE_NUMBERS:
+        return type(value) is int and value >= 0
+    if name in _YES_OR_NO:
+        return isinstance(value, bool)
+    if name.endswith(("Style", "Properties", "Definition")):
+        return isinstance(value, dict)
+    if name.endswith("Indices"):
+        return isinstance(value, list) and bool(value) and all(type(n) is int and n >= 0 for n in value)
+    return isinstance(value, str) and bool(value if name == "text" else value.strip())
 
 
 def _resets_a_style(fields: Any) -> bool:

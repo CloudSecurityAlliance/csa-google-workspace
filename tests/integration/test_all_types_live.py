@@ -469,7 +469,8 @@ def test_update_document_builds_a_page_live():
                                       "fields": "namedStyleType"}},
             {"updateTextStyle": {"range": span("Title"), "textStyle": {"italic": True}, "fields": "italic"}},
             {"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": seen.tab_id}}},
-            {"createDropdownDefinition": {"tabId": seen.tab_id, "dropdownDefinition": {"dropdownDefinitionProperties": options}}},
+            {"createDropdownDefinition": {"tabId": seen.tab_id,
+                                          "dropdownDefinition": {"dropdownDefinitionProperties": options}}},
         ], seen.revision_id)
         now = d.structure()
         blocks = {b.text.strip(): b for b in now.blocks if b.text}
@@ -525,6 +526,24 @@ def test_deleting_a_row_takes_every_row_a_merged_cell_reaches_live():
         assert left.rows == 1
         d.update([{"deleteTableRow": {"tableCellLocation": {**corner, "rowIndex": 0}}}], now.revision_id)
         assert table()[1] is None
+
+
+def test_google_fills_in_what_an_edit_leaves_out_live():
+    """Why `update_document` asks for each of these. `batch_update` sends them as they are."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Defaults-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.batch_update([{"insertText": {"text": "US because\n", "location": {"index": 1}}},
+                        {"replaceAllText": {"containsText": {"text": "US"}, "replaceText": "EU"}}])
+        assert "EU becaEUe" in d.as_text()                                          # no matchCase
+        d.batch_update([{"insertTable": {"rows": 2, "columns": 1, "location": {"index": 1}}}])
+        table = next(b for b in d.structure().blocks if b.kind == "table")
+        start = {"tableStartLocation": {"index": table.start}}
+        first = next(b for b in d.structure().blocks if b.cell)
+        d.batch_update([{"insertText": {"text": "TOP", "location": {"index": first.start}}},
+                        {"deleteTableRow": {"tableCellLocation": start}}])          # no rowIndex or columnIndex
+        assert "TOP" not in d.as_text()
+        assert next(b for b in d.structure().blocks if b.kind == "table").rows == 1
 
 
 def test_google_merges_suggestions_that_touch_live():

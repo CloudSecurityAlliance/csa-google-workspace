@@ -529,11 +529,13 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         THE EDITS RUN IN ORDER, AND EACH MOVES WHAT COMES AFTER IT. Work from the end of the document to the
         beginning, and the positions you read stay right.
 
-        EVERY EDIT MUST NAME ITS TAB, with the `tab_id` you read, or it is refused. `tabId` goes in every location
+        EVERY EDIT MUST NAME ITS TAB, with the `tab_id` you read, or it is refused; only replaceAllText,
+        deleteNamedRange and addDocumentTab have none. `tabId` goes in every location
         and range, and directly in an edit that has neither: updateDocumentStyle, updateNamedStyle, deleteHeader,
         deleteFooter and the dropdown ones. createHeader and createFooter take it in `sectionBreakLocation`, with
         index 0, and updateDocumentTabProperties in `tabProperties`.
         EVERY PLACE ALSO SAYS WHICH PART IT IS IN, with the `segment_id` you read as `segmentId`: null for the body.
+        (`sectionBreakLocation` has none.) Anything else Google would fill in by itself is asked for too.
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`; must give `matchCase`),

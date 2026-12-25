@@ -166,6 +166,7 @@ def test_plain_values_in_a_list_are_fine():
 
 def test_the_ids_in_a_dropdown_change_are_not_field_names():
     call(fake(), [{"updateDropdownDefinitionProperties": {"tabId": "t.0", "dropdownDefinitionId": "d",
+                                                          "dropdownDefinitionProperties": {},
                                                           "selectedOptionIdReplacements": {
         "dropdownItem.a_b": "dropdownItem.c"}, "fields": "options"}}])
 
@@ -364,15 +365,53 @@ def test_every_edit_names_its_tab(edit):
     assert not backend._writes
 
 
-def test_the_places_and_kinds_that_carry_a_tab_are_all_checked():
+PLACE = {"index": 1, **BODY}
+
+
+@pytest.mark.parametrize("edit, says", [
+    ({"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"tabId": "t.0"}}}, "index"),
+    ({"insertText": {"text": "a", "location": {"tabId": "t.0", "segmentId": "h.1"}}}, "index"),
+    ({"insertText": {"text": "a", "location": {**PLACE, "index": True}}}, "index"),
+    ({"insertText": {"text": "a", "location": {**PLACE, "index": -1}}}, "index"),
+    ({"insertText": {"text": "a", "location": PLACE, "endOfSegmentLocation": BODY}},
+     "location or endOfSegmentLocation"),
+    ({"deleteTableRow": {"tableCellLocation": {"tableStartLocation": BODY, "rowIndex": 0, "columnIndex": 0}}}, "index"),
+    ({"deleteContentRange": {"range": {"endIndex": 9, **BODY}}}, "startIndex"),
+    ({"insertTableRow": {"tableCellLocation": {"tableStartLocation": PLACE, "rowIndex": 0, "columnIndex": 0}}},
+     "insertBelow"),
+    ({"insertTableColumn": {"tableCellLocation": {"tableStartLocation": PLACE, "rowIndex": 0, "columnIndex": 0},
+                            "insertRight": "yes"}}, "insertRight"),
+    ({"deleteHeader": {"tabId": "t.0", "headerId": " "}}, "headerId"),
+    ({"insertText": {"text": "", "location": PLACE}}, "text")])
+def test_nothing_google_would_fill_in_is_left_out(edit, says):
+    backend = fake()
+    with pytest.raises(ToolError, match=f"must give .*{says}"):
+        call(backend, [edit])
+    assert not backend._writes
+
+
+def test_everything_missing_is_named_at_once():
+    with pytest.raises(ToolError, match="must give range, tabId, segmentId, startIndex, endIndex"):
+        call(fake(), [{"deleteContentRange": {}}])
+
+
+def test_every_field_is_asked_for_or_known_to_be_safe_to_leave_out():
+    """Compared with Google's own description, so a field it adds is looked at before it can be sent."""
     api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
-    holds_a_tab = {name for name, schema in api.items() if "tabId" in schema.get("properties", {})}
-    requests = {kind: api[api["Request"]["properties"][kind]["$ref"]]["properties"] for kind in docs_edits.KINDS}
-    assert {k for k, fields in requests.items() if "tabId" in fields} == docs_edits.OWN_TAB
-    places = {field for schema in (*requests.values(), api["TableCellLocation"]["properties"],
-                                   api["TableRange"]["properties"])
-              for field, v in schema.items() if v.get("$ref") in holds_a_tab}
-    assert places == docs_edits.PLACES | {"tabProperties"}
+    given = {kind: set(api[api["Request"]["properties"][kind]["$ref"]]["properties"]) for kind in docs_edits.KINDS}
+    for part, name in {"range": "Range", "location": "Location", "endOfSegmentLocation": "EndOfSegmentLocation",
+                       "tableStartLocation": "Location", "sectionBreakLocation": "Location", "tableRange": "TableRange",
+                       "tableCellLocation": "TableCellLocation", "containsText": "SubstringMatchCriteria"}.items():
+        given[part] = set(api[name]["properties"])
+    for name, fields in given.items():
+        asked = set(docs_edits.NEEDS[name].replace("|", " ").split())
+        optional = set(docs_edits.OPTIONAL.get(name, {}))
+        assert not asked & optional, name
+        assert asked | optional | (set(docs_edits.HELD_BACK) & fields) == fields, name
+    places = {f for kind in docs_edits.KINDS for f, v in
+              api[api["Request"]["properties"][kind]["$ref"]]["properties"].items()
+              if "tabId" in api.get(v.get("$ref"), {}).get("properties", {})}
+    assert all("tabId" in docs_edits.NEEDS[place].split() for place in places)
 
 
 def test_one_tab_can_be_named():
