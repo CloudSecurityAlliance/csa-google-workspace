@@ -60,7 +60,13 @@ class InvalidInputError(CsaWorkspaceError):
 
 
 class AccessError(CsaWorkspaceError):
-    """Insufficient permission (403) — not shared, wrong scope, or editing another's comment."""
+    """Insufficient permission (403) — not shared, wrong scope, or editing another's comment.
+
+    `reason` is Google's own word for why, if it gave one. A 403 can also be a limit or a policy."""
+
+    def __init__(self, message: str = "", *, reason: str = ""):
+        self.reason = reason
+        super().__init__(message)
 
 
 class RateLimitError(CsaWorkspaceError):

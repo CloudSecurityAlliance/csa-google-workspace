@@ -24,6 +24,10 @@
 - **`configure` keeps what is already saved.** It used to replace this server's whole settings block, which dropped file
   limits or read-only mode when they weren't also set in the shell. It now says what it kept. To remove a saved setting,
   edit the file. (The demo's two settings are still not kept.)
+- **A widely shared folder needs `file.share`** (#571). A file takes on its folder's access, so creating, copying or moving
+  one could share it even where sharing was off. That is now refused if it opens the file to anyone with the link, a whole
+  organisation, or somebody outside yours. Folders shared with named colleagues still work. If Google won't say who can
+  open the folder, it goes ahead and `access_note` in the result says so. `CSA_GW_MODE=admin` is not checked.
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.
 
 ### Added

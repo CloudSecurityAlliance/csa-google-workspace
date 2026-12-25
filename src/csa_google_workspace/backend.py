@@ -761,7 +761,7 @@ class ApiBackend:
     # shipped with the assignment fields unrequested, and how #391 shipped against a response
     # shape nothing exercised. The masks are the one part of this class that a fake cannot
     # stand in for.
-    _FILE_FIELDS = ("id,name,mimeType,webViewLink,size,trashed,createdTime,modifiedTime,modifiedByMeTime,"
+    _FILE_FIELDS = ("id,name,mimeType,webViewLink,size,trashed,createdTime,modifiedTime,modifiedByMeTime,parents,"
                     "copyRequiresWriterPermission,writersCanShare,"
                     "capabilities(canEdit,canComment,canShare,canCopy,canDelete,"
                     "canReadRevisions),"
@@ -922,7 +922,7 @@ class ApiBackend:
 
     # emailAddress and displayName are omitted from the default response, and they are the
     # entire point of this call.
-    _PERM_FIELDS = ("permissions(id,type,role,emailAddress,displayName,domain,deleted,"
+    _PERM_FIELDS = ("permissions(id,type,role,emailAddress,displayName,domain,deleted,view,"
                     "pendingOwner,permissionDetails),nextPageToken")
 
     def list_permissions(self, file_id):

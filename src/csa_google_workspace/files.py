@@ -153,6 +153,8 @@ class FileRef:
     _read_only: bool = False
     # When the signed-in account last edited it; `None` if it never did. Only the latest such edit.
     modified_by_me_time: datetime | None = None
+    # Set when the file was put in a folder and who can open that folder couldn't be checked (#571).
+    access_note: str | None = None
 
     @property
     def type(self) -> str | None:
@@ -226,6 +228,7 @@ class FileCollection:
                        last_modifying_user=FileActor.from_api(modifier) if modifier else None,
                        drive_id=raw.get("driveId"),
                        parents=parents, size_bytes=_parse_size(raw.get("size")),
+                       access_note=raw.get("accessNote"),
                        _backend=self._backend, _read_only=self._read_only)
 
     def search(self, query: str, *, limit: int = 25,

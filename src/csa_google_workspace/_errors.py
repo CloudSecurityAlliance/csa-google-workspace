@@ -107,7 +107,7 @@ def translate_http_error(err: HttpError) -> exc.CsaWorkspaceError:
             return exc.ServiceDisabledError(service="(see message)", activation_url=message)
         if reason in _INPUT_REFUSED:
             return exc.InvalidInputError(message or reason)
-        return exc.AccessError(message or "insufficient permission")
+        return exc.AccessError(message or "insufficient permission", reason=reason or "")
     if status == 429:
         return exc.RateLimitError(retry_after=_retry_after(err))
     return exc.ApiError(status=status, reason=reason, message=message or str(err))

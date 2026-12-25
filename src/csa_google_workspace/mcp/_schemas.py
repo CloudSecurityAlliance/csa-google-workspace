@@ -145,6 +145,11 @@ class FileRefOut(TypedDict):
     drive_id: str | None
 
 
+class PlacedFileOut(FileRefOut):
+    # Set when the file went into a folder and who can open it couldn't be checked. Tell the user.
+    access_note: str | None
+
+
 class FilesOut(TypedDict):
     files: list[FileRefOut]
 
@@ -998,6 +1003,10 @@ def file_ref_out(ref: Any) -> FileRefOut:
             "drive_id": getattr(ref, "drive_id", None)}
 
 
+def placed_file_out(ref: Any) -> PlacedFileOut:
+    return {**file_ref_out(ref), "access_note": ref.access_note}
+
+
 def file_ref_metadata_out(ref: Any, detail: str) -> FileMetadataOut:
     """Metadata for a file this library cannot open. No snippet: a snippet is extracted text,
     and there is none - omitting it silently would look like an empty document."""
@@ -1046,6 +1055,8 @@ class FileUpdateOut(TypedDict):
     # `None` means the response did not carry parents, NOT that the file has none - a file
     # with no parents is not a state Drive has. Hard-coded to `[]` until v0.21.0.
     parents: list[str] | None
+    # Set when the file went into a folder and who can open it couldn't be checked. Tell the user.
+    access_note: str | None
 
 
 class TrashOut(TypedDict):

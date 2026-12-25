@@ -21,13 +21,13 @@ from ...files import KINDS
 from .._schemas import (
     AccessProposalsOut,
     EditOut,
-    FileRefOut,
     FilesOut,
     FileUpdateOut,
     InventoryOut,
     LabelsOut,
     PermissionOut,
     PermissionsOut,
+    PlacedFileOut,
     TrashOut,
     access_proposals_out,
     file_ref_out,
@@ -35,6 +35,7 @@ from .._schemas import (
     labels_out,
     permission_out,
     permissions_out,
+    placed_file_out,
 )
 from ._base import DESTRUCTIVE, READ, WRITE, WorkspaceProviderT, _errors, _require
 
@@ -224,7 +225,7 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
     @app.tool(annotations=WRITE)
     @_errors
     def create_file(name: str, kind: str, parentId: str | None = None,
-                    content: str | None = None) -> FileRefOut:
+                    content: str | None = None) -> PlacedFileOut:
         """Create a new Google Doc, Sheet, Slides deck, or folder.
 
         `kind` is `document`, `spreadsheet`, `presentation` or `folder`. `parentId` is a folder
@@ -244,6 +245,10 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         Creating a file is not restricted by the modify allowlist, because a file that does not
         exist yet cannot be damaged; writing to it afterwards is.
 
+        A file takes on its folder's access. Unless this server may share, a folder open to anyone with
+        the link, a whole organisation or somebody outside it is refused. If `access_note` is set, tell
+        the user: it couldn't be checked.
+
         Requires `file.create`. Not file-scoped — there is no file yet for an allowlist to check."""
         if kind not in KINDS:
             raise ValueError(f"kind must be one of {sorted(KINDS)}, not {kind!r}")
@@ -257,13 +262,13 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                 f"A spreadsheet's formatted content is a workbook, which cannot be sent as a "
                 f"string - create it and use update_cells, or use "
                 f'export_comments(destination="sheet") for a register.')
-        return file_ref_out(get_workspace().files.create(
+        return placed_file_out(get_workspace().files.create(
             name, kind, parent_id=parentId, content=content))
 
     @app.tool(annotations=WRITE)
     @_errors
     def copy_file(fileId: str, name: str | None = None, parentId: str | None = None,
-                  includeComments: bool = False) -> FileRefOut:
+                  includeComments: bool = False) -> PlacedFileOut:
         """Duplicate a file. `fileId` is an id or a share URL.
 
         **THE COPY HAS NO COMMENTS unless you pass `includeComments=true`,** and then only the OPEN
@@ -279,10 +284,15 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
         The copy is a **new file with a new id**. Where the modify allowlist names files, the copy is not
         on it, even if the original was, and writing to it will be refused.
-        Defaults to Drive's own "Copy of …" name.
+        Defaults to Drive's own "Copy of …" name. With no `parentId` it goes in the original's folder
+        where Drive allows that; pass `root` for My Drive.
+
+        A file takes on its folder's access. Unless this server may share, a folder open to anyone with
+        the link, a whole organisation or somebody outside it is refused. If `access_note` is set, tell
+        the user: it couldn't be checked.
 
         Requires `file.create`, and the SOURCE in the read allowlist."""
-        return file_ref_out(get_workspace().files.copy(
+        return placed_file_out(get_workspace().files.copy(
             fileId, name=name, parent_id=parentId, include_comments=includeComments))
 
     # ── File lifecycle ────────────────────────────────────────────────────────────────
@@ -320,6 +330,10 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         Works on ANY file, folders included - it goes through the account axis rather than
         through `open()`, which MIME-dispatches to a document type and refuses everything else.
 
+        A file takes on its folder's access. Unless this server may share, a folder open to anyone with
+        the link, a whole organisation or somebody outside it is refused. If `access_note` is set, tell
+        the user: it couldn't be checked.
+
         Requires the `file.update` capability and the file in the modify allowlist. Whether
         either currently permits it is configuration - call `describe_configuration` rather
         than assuming, and relay a refusal instead of retrying."""
@@ -331,7 +345,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         # v0.21.0, so "where is it now?" was answered wrongly rather than not at all - and
         # the answer looked like "nowhere", which is not a state Drive has.
         return {"id": ref.id, "name": ref.name,
-                "parents": list(ref.parents) if ref.parents is not None else None}
+                "parents": list(ref.parents) if ref.parents is not None else None,
+                "access_note": ref.access_note}
 
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
