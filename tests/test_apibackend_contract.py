@@ -795,6 +795,8 @@ READ_CALLS = {
     "get_file_metadata":       lambda b: b.get_file_metadata("f"),
     "get_drive":               lambda b: b.get_drive("d"),
     "list_drives":             lambda b: b.list_drives(),
+    "get_changes_marker":      lambda b: b.get_changes_marker(),
+    "list_changes":            lambda b: b.list_changes("1"),
     "search_files":            lambda b: b.search_files("name contains 'x'"),
     "list_comments":           lambda b: b.list_comments("f"),
     "get_comment":             lambda b: b.get_comment("f", "c"),

@@ -381,7 +381,7 @@ _GATES: dict[str, Gate] = {
     # sees whatever the user's credentials see.
     # Who the credential belongs to. The ACCOUNT axis, not a file one - there is no file id to
     # check, which is what `READS_LISTING` means here; the name is about the axis, not about
-    # returning a list. `_filter_listing` passes a result with no "files" key through untouched,
+    # returning a list. `_filter_listing` passes a result with no "files" or "changes" through,
     # so nothing is filtered and nothing needs a special case.
     #
     # Ungated like every other read: #82 is damage containment, not confidentiality. Withholding
@@ -411,6 +411,8 @@ _GATES: dict[str, Gate] = {
     # Names every drive the person can see, so it is refused when reading is limited to some files. `get_drive`
     # isn't: it needs an id, which comes from a file that may be read or from the person.
     "list_drives": READS_LISTING,
+    "get_changes_marker": READS_LISTING,
+    "list_changes": READS_LISTING,       # filtered below, as a search is
     "get_label_definition": READS_LISTING,
     "search_files": READS_LISTING,
     "list_comments": READS_FILE,
@@ -717,14 +719,20 @@ class PolicyBackend:
 
     @staticmethod
     def _filter_listing(name: str, result: Any, scope: Scope) -> Any:
-        if scope.all_files or not isinstance(result, dict) or "files" not in result:
+        if scope.all_files or not isinstance(result, dict):
             return result
-        kept = [f for f in result["files"] if scope.allows(f.get("id", ""))]
-        dropped = len(result["files"]) - len(kept)
+        if "changes" in result:          # a removed file has only its id, and a shared drive is never on the list
+            key, id_key = "changes", "fileId"
+        elif "files" in result:
+            key, id_key = "files", "id"
+        else:
+            return result
+        kept = [f for f in result[key] if scope.allows(f.get(id_key) or "")]
+        dropped = len(result[key]) - len(kept)
         if dropped:
             log.warning("policy filtered %d result(s) from %s: outside the read allowlist",
                         dropped, name)
-        return {**result, "files": kept}
+        return {**result, key: kept}
 
     def _denied(self, name: str, file_id: str, access: str, scope: Scope) -> Exception:
         which = "CSA_GW_ALLOWLIST_READ" if access == READ else "CSA_GW_ALLOWLIST_MODIFY"

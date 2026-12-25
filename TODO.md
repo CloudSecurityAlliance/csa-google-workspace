@@ -2141,9 +2141,9 @@ This was the honest ceiling of the Python client — but several items are close
   `respond_to_approval` (`approve`/`decline`/`comment`), `reassign_approval`
   (`reassign`/`cancel`). Worth its own brainstorm: an approval is a *state machine*, unlike
   every tool shipped so far, and the library has no precedent for modelling one.
-- [ ] **`revisions`** — `list`, `get`, `update` (`keepForever`), `delete`. **Version history:**
+- [ ] **`revisions`** — `list` and `get` are done (#389); `update` (`keepForever`) and `delete` are not. **Version history:**
   read a prior version, diff two revisions, pin one. Obvious pairing with suggestions review.
-- [ ] **`changes`** — `getStartPageToken`, `list`, `watch`. Incremental sync: the correct answer
+- [x] **`changes`** — `getStartPageToken` and `list`, as `list_changes` (#583); `watch` is the next item. Incremental sync: the correct answer
   to "sweep my documents" instead of re-reading everything, and it directly addresses the
   autonomous-sweep cost `SECURITY.md` worries about.
 - [ ] **`files.watch` / `changes.watch`** — push notification. **Planned, for the hosted

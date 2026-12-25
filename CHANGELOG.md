@@ -13,6 +13,10 @@
 ## Unreleased
 
 ### Added
+- **`list_changes` lists what changed in Drive since a point** (#583): files edited, added, shared, moved, trashed or
+  removed. The first call returns a marker; give it back later to see what changed since. Google doesn't say what a
+  change was, and it isn't always an edit, so each one comes with the time the file was last edited, and each marker
+  with the time it was read.
 - **`list_shared_drives` finds a shared drive by any part of its name** (#581), or lists the ones you can see. Its id opens
   the drive's top level in `search_files`. It is refused when the server may read only certain files, because drive names
   would show what is outside them.
