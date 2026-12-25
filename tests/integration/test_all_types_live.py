@@ -430,7 +430,7 @@ def test_an_old_position_is_refused_and_replace_reaches_everywhere_live():
         for change in (lambda: d.insert_text("B", at=start, revision_id=old.revision_id),
                        lambda: d.insert_text("B", at=start, revision_id=old.revision_id, suggest=True),
                        lambda: d.delete_range(start, end, revision_id=old.revision_id)):
-            with pytest.raises(exceptions.ApiError, match="latest revision"):
+            with pytest.raises(exceptions.ConflictError, match="nothing was changed"):
                 change()
         assert d.as_text() == before and not d.suggestions
         new = d.structure(find="two")
@@ -485,7 +485,7 @@ def test_presentation_structure_live():
         # The notes box is named before anybody has written in it, and takes text.
         assert got.slides[0].notes == ""
         d.insert_text(got.slides[0].notes_id, "Say this", revision_id=got.revision_id)
-        with pytest.raises(exceptions.ApiError):        # the deck has changed since
+        with pytest.raises(exceptions.ConflictError):        # the deck has changed since
             d.insert_text("e2e_one", "NO", revision_id=got.revision_id)
         assert "NO" not in d.as_text()
         assert d.structure().slides[0].notes.startswith("Say this")
@@ -521,7 +521,7 @@ def test_update_presentation_builds_and_changes_slides_live():
         got = d.structure()
         assert [s.slide_id for s in got.slides] == [first, "e2e_copy"]
         assert {o.object_id: o.text for o in got.slides[1].objects}["e2e_copied_box"] == "EU because\n"
-        with pytest.raises(exceptions.ApiError):        # the deck has changed since
+        with pytest.raises(exceptions.ConflictError):        # the deck has changed since
             d.update([{"deleteObject": {"objectId": "e2e_copy"}}], old)
         with pytest.raises(exceptions.ApiError):        # one bad edit cancels the good one
             d.update([{"deleteObject": {"objectId": "e2e_copy"}}, {"deleteObject": {"objectId": "e2e_no_such"}}],
@@ -945,7 +945,7 @@ def test_a_decision_is_refused_if_the_document_moved_on_live():
         d.delete_range(12, 21, suggest=True)
         read = ws._backend.get_document_under_review(fid)
         d.append_text("Somebody else.")
-        with pytest.raises(exceptions.ApiError, match="revision"):
+        with pytest.raises(exceptions.ConflictError, match="nothing was changed"):
             ws._backend.accept_suggestion(fid, d.suggestions[0].suggestion_id, read["revisionId"])
 
 

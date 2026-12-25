@@ -67,7 +67,7 @@ def test_a_revision_is_required(revision):
 
 def test_an_old_revision_changes_nothing():
     backend = fake()
-    with pytest.raises(ToolError, match="latest revision"):
+    with pytest.raises(ToolError, match="conflict: nothing was changed"):
         call(backend, [BOLD], revision="r0")
     assert not backend._writes
 

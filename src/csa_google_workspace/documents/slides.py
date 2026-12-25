@@ -93,7 +93,8 @@ class Slides(Document):
         With `revision_id`, Google refuses if the deck has changed since."""
         self._require_writable()
         self._backend.slides_batch_update(self.id, [{"insertText": {
-            "objectId": object_id, "text": text, "insertionIndex": index}}], revision_id)
+            "objectId": object_id, "text": text, "insertionIndex": index}}],
+            **({"revision_id": revision_id} if revision_id else {}))      # somebody's own backend may not know it
 
     def update(self, requests: list[dict], revision_id: str) -> list[dict]:
         """Many edits as one: Google makes all of them or none. Each is of a kind `slides_edits` allows, in the shape

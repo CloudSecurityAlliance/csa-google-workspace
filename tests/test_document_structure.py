@@ -329,11 +329,11 @@ def test_an_edit_from_an_old_position_is_refused_and_not_tried_again(tool, args,
     execute = service.docs.documents().batchUpdate().execute
     execute.side_effect = HttpError(Mock(status=400, reason=""), json.dumps({"error": {
         "message": "The required revision ID 'x' does not match the latest revision."}}).encode())
-    with pytest.raises(ToolError, match="Google rejected the request.*latest revision"):
+    with pytest.raises(ToolError, match="conflict: nothing was changed.*Read it again.*show the user"):
         edit(ApiBackend(service), tool, suggest=suggest, revisionId="x", **args)
     assert execute.call_count == 1
     fake = FakeBackend({DOC: {}}, documents={DOC: DOCUMENT})
-    with pytest.raises(ToolError, match="latest revision"):
+    with pytest.raises(ToolError, match="conflict: nothing was changed"):
         edit(fake, tool, suggest=suggest, revisionId="x", **args)
     assert not fake._writes
     edit(fake, tool, suggest=suggest, revisionId="rev-9", **args)

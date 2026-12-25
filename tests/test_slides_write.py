@@ -41,6 +41,14 @@ def test_insert_text_builds_shape_addressed_insertText():
         "objectId": "box1", "text": "hello", "insertionIndex": 3}}])]
 
 
+def test_insert_text_works_with_a_backend_written_before_revisions():
+    p, b = slides()
+    sent = []
+    b.slides_batch_update = lambda file_id, requests: sent.append(requests) or {}
+    p.insert_text("box1", "hi")
+    assert len(sent) == 1
+
+
 def test_insert_text_defaults_to_index_zero():
     p, b = slides()
     p.insert_text("box1", "hi")

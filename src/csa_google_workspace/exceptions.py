@@ -37,7 +37,8 @@ class ConflictError(CsaWorkspaceError):
     quietly create `Title 2`; a caller re-running a register build needs the difference between
     *created* and *already present*, and a generic error makes both look like failure.
 
-    Also raised for deleting the only tab in a file, which Google refuses too.
+    Also raised for deleting the only tab in a file, which Google refuses too, and for an edit made from a
+    revision that is no longer the newest.
     """
 
 

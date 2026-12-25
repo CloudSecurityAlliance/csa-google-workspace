@@ -6,11 +6,15 @@
 > are not a record of what was released.
 >
 > **On PyPI:** 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4, 0.2.5, 0.3.1, 0.11.0,
-> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0, 0.57.0, 0.58.0. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
+> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0, 0.57.0, 0.58.0, 0.59.0. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
-## Unreleased
+## 2026-12-25 — v0.59.0 (editing the layout of Docs, Slides and Sheets)
+
+Until now this server could change text and values. Now it can also change how a file is built: tables, styles, slides, charts,
+filters and more. Three tools show what a file is made of, and three change it, in Work and Admin mode. Nobody needs to sign in
+again. New formulas in spreadsheet cells and pictures from the web are still refused.
 
 ### Added
 - **`read_document_structure` shows how a Google Doc is built and where each part is** (#588): headings, lists, tables and
@@ -27,11 +31,20 @@
 - **`update_spreadsheet` edits a spreadsheet's layout** (#599): rows and columns, formats, tables, charts, filters, conditional formats,
   drop-downs, merged cells, named and protected ranges. Google makes all of the list or none. It is refused if the spreadsheet is
   known to have changed since it was read; what somebody typed in the browser may be missed. It never writes a new formula into a cell;
-  copying repeats those already there.
+  copying repeats those already there. Adding, changing or removing a protected range directly needs Admin
+  mode (`file.share`); moving or deleting the protected cells moves or removes it without that.
 - **`read_spreadsheet_structure` shows what a spreadsheet is made of** (#597): each tab's size, and its tables, charts, named and
-  protected ranges, filters, conditional formats, merged cells and more, each with its id and range.
+  protected ranges, filters, conditional formats, merged cells and more, with the id and the range of each, where it
+  has one.
 - **`insert_text`, `delete_range` and `insert_slide_text` take a `revisionId`** (#588, #593). Google then refuses the edit if the document has changed
   since the position was read, instead of editing the wrong place.
+
+### Changed
+- An edit that Google refuses because the file has changed since it was read now says that nothing was changed and what to
+  do. It used to repeat Google's own error.
+- **For Python callers:** that refusal is a `ConflictError`, not an `ApiError`. A raw `replaceNamedRangeContent` needs
+  `content.delete`, because it can remove any text. A raw `insertRichLink` to a file outside a limited read list is refused, because
+  the link shows that file's title. New: `structure()` on all three types, `Doc.update`, `Slides.update` and `Sheet.edit`.
 
 ### Fixed
 - `list_protected_ranges` writes a whole column as `A:A` and a whole row as `3:3`, not `A` and `3`, and doubles an apostrophe in
