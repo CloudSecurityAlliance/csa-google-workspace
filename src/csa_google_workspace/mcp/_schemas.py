@@ -465,7 +465,7 @@ class MadeOut(TypedDict):
 
 class DocumentUpdateOut(TypedDict):
     file_id: str
-    applied: int
+    applied: int                         # how many edits Google accepted
     suggested: bool
     made: list[MadeOut]                  # only the edits Google had something to say about
     detail: str
@@ -1107,11 +1107,20 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
 
 
 def document_update_out(file_id: str, requests: list, replies: list, suggested: bool) -> DocumentUpdateOut:
-    made: list[MadeOut] = [{"request": i, "kind": next(iter(requests[i])), "result": next(iter(reply.values()))}
-                           for i, reply in enumerate(replies) if reply]
+    made: list[MadeOut] = []
+    unmatched = []
+    for i, request in enumerate(requests):
+        kind = next(iter(request))
+        result: dict[str, Any] = next(iter((replies[i] if i < len(replies) else {}).values()), {})
+        if kind == "replaceAllText" and not result.get("occurrencesChanged"):
+            result = {**result, "occurrencesChanged": 0}            # Google leaves out a 0
+            unmatched.append(f"request {i}")
+        if result:
+            made.append({"request": i, "kind": kind, "result": result})
+    missed = f" But {', '.join(unmatched)} matched nothing, so it changed nothing." if unmatched else ""
     return {"file_id": file_id, "applied": len(requests), "suggested": suggested, "made": made,
-            "detail": f"{'Suggested' if suggested else 'Made'} {len(requests)} edit(s). Positions have moved: read the "
-                      "structure again before the next one."}
+            "detail": f"Google accepted {len(requests)} edit(s){' as suggestions' if suggested else ''}.{missed} "
+                      "Positions may have moved: read the structure again before the next one."}
 
 
 def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:

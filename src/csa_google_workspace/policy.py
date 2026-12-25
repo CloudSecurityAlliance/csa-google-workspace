@@ -546,8 +546,10 @@ def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
     for request in kwargs["requests"] if "requests" in kwargs else args[1]:
         for kind, body in request.items():
             if _camel(kind) == "insertRichLink":
+                # Two spellings of one field, and we can't know which Google would use: not certain.
+                known = set(body or ()) <= {"location", "endOfSegmentLocation", "richLinkProperties"}
                 uri = ((body or {}).get("richLinkProperties") or {}).get("uri")
-                match = _FILE_LINK.fullmatch(uri) if isinstance(uri, str) else None
+                match = _FILE_LINK.fullmatch(uri) if known and isinstance(uri, str) else None
                 found.append(match[1] if match else None)
     return found
 

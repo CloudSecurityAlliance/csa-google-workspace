@@ -638,7 +638,7 @@ reviews the configuration and may name people or unannounced work.
 | **Write content** | `replace_text` · `update_document` · `append_text` · `insert_text` · `insert_slide_text` · `update_cells` · `append_rows` · `clear_cells` — all `content.write`, and **all destructive to what was there**; see above |
 | **Tabs** | `list_tabs` · `add_tab` (Sheets) · `list_document_tabs` · `add_document_tab` (Docs) — different resources, deliberately different names |
 | **Suggestions** (Docs) | `accept_suggestion` 🔒 · `reject_suggestion` — make one with `suggest=true` on `replace_text`, `insert_text`, `append_text`, `delete_range` or `update_document`. Accepting costs `content.delete`, because accepting a suggested deletion removes the text |
-| **Destroy structure** 🔒 | `delete_range` · `delete_tab` · `delete_document_tab` — `content.delete`. Separate from `content.write` because these reach what editing cannot: removing a tab or a Docs range. **Not a general "destruction" bound** — see the note below |
+| **Destroy structure** 🔒 | `delete_range` · `delete_tab` · `delete_document_tab`, and a deletion inside `update_document` — `content.delete`. Separate from `content.write` because these reach what editing cannot: removing a tab or a Docs range. **Not a general "destruction" bound** — see the note below |
 | **Create** | `create_file` · `copy_file` |
 | **File lifecycle** 🔒 | `update_file` · `trash_file` · `share_file` · `update_file_permission` · `unshare_file` — renaming, moving and trashing are on in Work mode, the default; sharing needs Admin. Each still needs its capability *and* the file in the modify allowlist |
 | **Access requests** | `list_access_proposals` · `resolve_access_proposal` 🔒 — answering "can I have access?"; approving is sharing, so it costs `file.share` |
@@ -1033,7 +1033,7 @@ any of the three servers touches, and how much of one capability lives in a sing
 | `list_document_tabs` · `add_document_tab` · `delete_document_tab` | `docs.documents.get(includeTabsContent)` · `batchUpdate` (`addDocumentTab` / `deleteTab`) |
 | `read_range` · `read_ranges` · `clear_cells` | `sheets.spreadsheets.values.get` · `.batchGet` · `.clear` |
 | `read_document_structure` | `docs.documents.get` |
-| `update_document` | `docs.documents.batchUpdate` (41 of its 53 kinds of edit) |
+| `update_document` | `docs.documents.batchUpdate` (40 of its 53 kinds of edit) |
 | `insert_text` · `delete_range` | `docs.documents.batchUpdate` (`insertText` / `deleteContentRange`) |
 | `resolve_access_proposal` | `drive.accessproposals.resolve` |
 | `trash_file` | `drive.files.update` (`trashed=true`) |

@@ -80,7 +80,7 @@ docs,deleteFooter,change,only people with the file,"by a person, from version hi
 docs,deleteHeader,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
 docs,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
 docs,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
-docs,deletePositionedObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,deletePositionedObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
 docs,deleteSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,,build later,#364
 docs,deleteTab,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,delete_document_tab,have,
 docs,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,

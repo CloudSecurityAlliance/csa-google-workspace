@@ -6,7 +6,7 @@ trashed. Version of the API document: Docs `20261217`.
 
 ## What we found
 
-- **A suggestion never became a direct edit.** Google either suggested the edit and left the document as it was, or refused the whole
+- **A suggestion never became a direct edit,** for any kind tried. Google either suggested the edit and left the document as it was, or refused the whole
   request with a 400: "Request does not support application as suggestion".
 - **An old revision is refused** with a 400, "does not match the latest revision", and nothing changes. So is one that never existed.
 - **The answer to an edit carries the document's new revision,** in `writeControl.requiredRevisionId`. `update_document` leaves it out on

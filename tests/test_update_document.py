@@ -82,7 +82,8 @@ def test_what_is_not_a_known_edit_is_refused_and_nothing_is_changed(bad, says):
     ("insertComment", "create_comment"), ("addCommentReply", "reply_comment"), ("deleteComment", "delete_comment"),
     ("acceptSuggestion", "accept_suggestion"), ("deleteSuggestion", "reject_suggestion"),
     ("deleteTab", "delete_document_tab"), ("insertInlineImage", "web address"), ("replaceImage", "web address"),
-    ("insertPerson", "email")])
+    ("insertPerson", "email"),
+    ("deletePositionedObject", "tried")])
 def test_a_kind_left_out_says_why_or_what_to_use(kind, use):
     backend = fake()
     with pytest.raises(ToolError, match=use):
@@ -160,6 +161,26 @@ def test_a_link_to_a_readable_file_is_fine():
         call(backend, [{"insertRichLink": {"rich_link_properties": {"uri": SECRET}}}], LIMITED)
     with pytest.raises(ToolError, match="title"):
         call(backend, [{"insertRichLink": {}}], LIMITED)
+    call(backend, [BOLD], LIMITED)
+
+
+@pytest.mark.parametrize("suggest", [False, True])
+def test_a_second_spelling_of_the_link_cannot_hide_behind_the_first(suggest):
+    backend = fake()
+    edit = link(f"https://docs.google.com/document/d/{OPEN}/edit")
+    edit["insertRichLink"]["rich_link_properties"] = {"uri": f"https://docs.google.com/document/d/{SECRET}/edit"}
+    with pytest.raises(ToolError, match="title"):
+        call(backend, [edit], LIMITED, suggest=suggest)
+    assert not backend._writes
+
+
+@pytest.mark.parametrize("suggest", [False, True])
+def test_a_replacement_that_matched_nothing_says_so(suggest):
+    swap = {"replaceAllText": {"containsText": {"text": "zebra"}, "replaceText": "x"}}
+    out = call(fake(), [BOLD, swap], suggest=suggest)
+    assert out["made"] == [{"request": 1, "kind": "replaceAllText", "result": {"occurrencesChanged": 0}}]
+    assert "request 1" in out["detail"] and "nothing" in out["detail"]
+    assert "nothing" not in call(fake(), [BOLD])["detail"]
 
 
 def test_the_library_needs_a_revision_too():

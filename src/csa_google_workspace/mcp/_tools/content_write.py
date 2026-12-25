@@ -525,8 +525,11 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         is `revisionId` here. Google refuses if the document has changed since.
 
         THE EDITS RUN IN ORDER, AND EACH MOVES WHAT COMES AFTER IT. Work from the end of the document to the
-        beginning, and the positions you read stay right. Name the `tabId` in every location, or the first tab is
-        used. A header, footer or footnote needs its `segmentId` too.
+        beginning, and the positions you read stay right.
+
+        WITHOUT A `tabId` THE FIRST TAB IS USED. It goes in every location and range, and directly in an edit that
+        has neither: updateDocumentStyle, updateNamedStyle, deleteHeader, deleteFooter and the dropdown ones. A
+        place in a header, footer or footnote needs its `segmentId` too.
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`), deleteContentRange, insertDate,
@@ -537,7 +540,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
                     mergeTableCells, unmergeTableCells, pinTableHeaderRows, updateTableCellStyle,
                     updateTableRowStyle, updateTableColumnProperties
           parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,
-                    deletePositionedObject (a floating image), addDocumentTab, updateDocumentTabProperties
+                    addDocumentTab, updateDocumentTabProperties
           fields    createNamedRange, deleteNamedRange and replaceNamedRangeContent (by `namedRangeId`
                     only, from `made`), createDropdownDefinition, updateDropdownDefinitionProperties,
                     deleteDropdownDefinition, insertDropdown, updateDropdownProperties
@@ -550,7 +553,9 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         `made` holds what Google returned, such as a new header's id.
 
-        Requires `content.write`, and `content.delete` for a kind that removes content, unless it is suggested."""
+        Requires `content.write`. When not suggested, also `content.delete` for deleteContentRange,
+        deleteTableRow, deleteTableColumn, deleteHeader, deleteFooter, deleteDropdownDefinition and
+        replaceNamedRangeContent. replaceAllText can blank text out without it, as `replace_text` can."""
         doc = get_workspace().open(fileId)
         if not isinstance(doc, Doc):
             raise exc.UnsupportedOperation(

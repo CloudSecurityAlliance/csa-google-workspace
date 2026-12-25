@@ -7,8 +7,7 @@ from . import exceptions as exc
 
 MAX_REQUESTS = 500
 
-# What each did on Google, direct and as a suggestion: experiments/docs-edits/RESULTS.md. Only
-# `deletePositionedObject` wasn't tried, because the API can't make a floating image to delete.
+# What each did on Google, direct and as a suggestion: experiments/docs-edits/RESULTS.md.
 # A kind Google adds later is refused until somebody has looked at it and put it here or below.
 KINDS = frozenset({
     "insertText", "replaceAllText", "deleteContentRange", "insertPageBreak", "insertSectionBreak", "insertDate",
@@ -18,7 +17,7 @@ KINDS = frozenset({
     "insertTable", "insertTableRow", "insertTableColumn", "deleteTableRow", "deleteTableColumn", "mergeTableCells",
     "unmergeTableCells", "pinTableHeaderRows", "updateTableCellStyle", "updateTableRowStyle",
     "updateTableColumnProperties",
-    "createHeader", "createFooter", "createFootnote", "deleteHeader", "deleteFooter", "deletePositionedObject",
+    "createHeader", "createFooter", "createFootnote", "deleteHeader", "deleteFooter",
     "createNamedRange", "deleteNamedRange", "replaceNamedRangeContent",
     "createDropdownDefinition", "updateDropdownDefinitionProperties", "deleteDropdownDefinition", "insertDropdown",
     "updateDropdownProperties",
@@ -33,6 +32,7 @@ LEFT_OUT = {
     "deleteComment": "use `delete_comment`", "deleteCommentReply": "use `delete_comment`",
     "acceptSuggestion": _SUGGESTION, "rejectSuggestion": _SUGGESTION, "deleteSuggestion": _SUGGESTION,
     "deleteTab": "use `delete_document_tab`", "insertInlineImage": _PICTURE, "replaceImage": _PICTURE,
+    "deletePositionedObject": "it hasn't been tried, because the API can't make a floating image to try it on",
     "insertPerson": "it isn't known yet whether Google sends that person an email",
 }
 
