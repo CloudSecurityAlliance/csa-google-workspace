@@ -44,7 +44,6 @@
   says to try again. Before, the message was only "Error executing tool". A sign-in that ends partway through says so, too.
 - **A tool that made its change and then failed says so.** Some tools change a file and then read it back. If the reading
   failed, the error could be taken to mean that nothing had happened.
-- Google's "too many requests" answer is recognised when it arrives as a 403. It was reported as a missing permission.
 - **`comments_by_cell` reports a lost connection** instead of answering that a cell has no comments.
 - **`apply_comment_actions` no longer says "nothing was changed" about a row whose answer was lost.** It says the row may
   have been done, and that running it again won't post the same reply twice.

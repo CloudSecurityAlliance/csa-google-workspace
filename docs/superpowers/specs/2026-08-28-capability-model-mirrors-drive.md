@@ -118,7 +118,8 @@ which is what a design document is for.*
 permissions is what Drive itself does, and a human `writer` can already do it through the UI — so
 splitting parent mutation into its own capability would make this model **diverge from Drive**,
 which is the one thing the mirroring design exists to avoid. Drive's folder ACLs are the control.
-Recorded as `risk_accepted` in `THREAT_MODEL.md` T38.)*
+Recorded as `risk_accepted` in `THREAT_MODEL.md` T38. Since 2026-12-24 (#571), a folder that would share the
+file widely does need `file.share`.)*
 
 More importantly, moving them would undo a decision made on evidence. v0.21.0 put `file.trash` in
 the default profile because **without it an agent that creates a working file cannot clean up

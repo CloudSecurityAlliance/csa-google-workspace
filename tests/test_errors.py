@@ -39,8 +39,6 @@ def _http_error_with_headers(status, reason, message, headers=None):
     (404, "notFound", exc.NotFoundError),
     (403, "insufficientPermissions", exc.AccessError),
     (429, "rateLimitExceeded", exc.RateLimitError),
-    (403, "rateLimitExceeded", exc.RateLimitError),
-    (403, "userRateLimitExceeded", exc.RateLimitError),
     (500, "backendError", exc.ApiError),
 ])
 def test_translate_maps_status_to_typed(status, reason, expected):

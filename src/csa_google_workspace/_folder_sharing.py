@@ -18,65 +18,102 @@ from .permissions import ROLES
 NOT_CHECKED = ("Who can open that folder couldn't be checked, so this may have given people access to "
                "the file. Look at the folder's sharing in Drive.")
 
-# Sharing one of these means nothing: their users are not one organisation.
-_PUBLIC_MAIL = frozenset({
-    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
-    "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net"})
+# What Google answers when this account may not see who a folder is shared with (measured 2026-12-24).
+_MAY_NOT_SEE = "insufficientFilePermissions"
+# Anyone can have an address here, so two people with one are not colleagues.
+_PUBLIC_MAIL = re.compile(
+    r"(gmail|googlemail|ymail|rocketmail|icloud|me|mac|aol|proton|protonmail|pm|fastmail|zoho|mail|web|qq|163|126)"
+    r"\.(com|me|de|ru)|(yahoo|hotmail|outlook|live|msn|gmx|yandex)\.(com?\.)?[a-z]{2,3}")
 _ONE_ID = re.compile(r"[A-Za-z0-9_-]+")
 
 
-def _rank(role: Any, unknown: int) -> int:
-    return ROLES.index(role) if role in ROLES else unknown
+def one_id(folder: Any) -> str:
+    """Drive accepts several ids separated by commas, and the check reads one folder at a time."""
+    if not isinstance(folder, str) or not _ONE_ID.fullmatch(folder):
+        raise ValueError("the folder must be one folder id")
+    return folder
 
 
-def _domain(address: str) -> str:
-    return address.rpartition("@")[2]
+def _domain(grant_or_address: Any) -> str:
+    return str(grant_or_address or "").lower().rpartition("@")[2]
 
 
-def _already_had(grant: dict, before: list[dict]) -> bool:
-    """A role we don't know counts as the most when gained and the least when already held."""
-    gained = _rank(grant.get("role"), len(ROLES))
-    return any(_rank(b.get("role"), -1) >= gained for b in before if not b.get("deleted")
-               and (b.get("type") == "anyone" or (b.get("id") and b.get("id") == grant.get("id"))))
+def _covers(held: dict, gained: dict) -> bool:
+    """Did whoever `gained` names already have this through `held`? A group may have members anywhere."""
+    if held.get("type") == "anyone" or (held.get("id") and held.get("id") == gained.get("id")):
+        return True
+    return bool(held.get("type") == "domain" and held.get("domain") and gained.get("type") == "user"
+                and _domain(held["domain"]) == _domain(gained.get("emailAddress")))
+
+
+def _already_had(gained: dict, before: list[dict]) -> bool:
+    """A role we don't know counts as the most when gained and as nothing when already held."""
+    role = gained.get("role")
+    # A folder's owner can edit what other people put in it, and no more.
+    need = ROLES.index("writer" if role == "owner" else role) if role in ROLES else len(ROLES)
+    return any(held.get("role") in ROLES and ROLES.index(held["role"]) >= need and _covers(held, gained)
+               for held in before)
 
 
 def _who(grant: dict, me: str) -> str | None:
     """Who this grant opens the file to, if that is wide; None if not. Never names a person."""
-    kind, mine = grant.get("type"), _domain(me)
-    organisation = "" if mine in _PUBLIC_MAIL else mine
+    organisation = "" if _PUBLIC_MAIL.fullmatch(_domain(me)) else _domain(me)
     outside = f"somebody outside {organisation}" if organisation else "somebody else"
-    if kind == "anyone":
+    if grant.get("type") == "anyone":
         return "anyone with the link"
-    if kind == "domain":
-        same = organisation and str(grant.get("domain") or "").lower() == organisation
+    if grant.get("type") == "domain":
+        same = organisation and _domain(grant.get("domain")) == organisation
         return f"everyone in {organisation}" if same else outside
     address = str(grant.get("emailAddress") or "").lower()
-    if address == me or (organisation and _domain(address) == organisation):
+    if address and (address == me or _domain(address) == organisation):
         return None
     return outside
 
 
-def check(backend: Any, folder_id: Any, source_id: str | None) -> tuple[str | None, str | None]:
-    """`(who would gain wide access, note)`. At most one of them is set."""
-    if not isinstance(folder_id, str) or not _ONE_ID.fullmatch(folder_id):
-        # Drive accepts several ids separated by commas, and the check reads one folder.
-        raise ValueError("the folder must be one folder id")
+def _grants(backend: Any, file_id: str) -> list[dict] | None:
+    """Who can open it, or None if Google won't tell this account. Any other failure is raised."""
     try:
-        grants = [g for g in backend.list_permissions(folder_id) if not g.get("deleted")]
-    except exc.AccessError:
-        return None, NOT_CHECKED
-    me = str(backend.get_about_user().get("emailAddress") or "").lower()
-    unnamed = [g for g in grants if g.get("type") in ("user", "group") and not g.get("emailAddress")]
-    wide = [(g, who) for g in grants if g not in unnamed and (who := _who(g, me))]
-    if not wide and not unnamed:
-        return None, None
-    before: list[dict] = []
-    if source_id is not None:
+        found = backend.list_permissions(file_id)
+    except exc.AccessError as error:
+        if error.reason != _MAY_NOT_SEE:
+            raise
+        return None
+    # `view: metadata` is somebody who can see that a restricted folder exists, and not open it.
+    return [g for g in found if not g.get("deleted") and g.get("view") != "metadata"]
+
+
+def check(backend: Any, folders: list[str], source_id: str | None, *,
+          named: bool) -> tuple[str | None, frozenset[str]]:
+    """`(who would gain wide access, the folders that couldn't be checked)`.
+
+    `named` is False when these are the folders the original is in: one that is gone, or that this
+    account can't see, is then not where a copy lands.
+    """
+    unchecked: set[str] = set()
+    before: list[dict] | None = None
+    me = ""
+    for folder in folders:
         try:
-            before = backend.list_permissions(source_id)
-        except exc.AccessError:
-            pass                            # not known to have had access, so they gain it
-    for grant, who in wide:
-        if not _already_had(grant, before):
-            return who, None
-    return None, NOT_CHECKED if any(not _already_had(g, before) for g in unnamed) else None
+            grants = _grants(backend, folder)
+        except exc.NotFoundError:
+            if named:
+                raise
+            continue
+        if grants is None:
+            unchecked.add(folder)
+            continue
+        me = me or str(backend.get_about_user().get("emailAddress") or "").lower()
+        for grant in grants:
+            unnamed = grant.get("type") in ("user", "group") and not grant.get("emailAddress")
+            who = _who(grant, me)
+            if who is None:
+                continue
+            if before is None:
+                # If it can't be read, nobody is known to have had access already.
+                before = (_grants(backend, source_id) if source_id is not None else None) or []
+            if _already_had(grant, before):
+                continue
+            if not unnamed:
+                return who, frozenset()
+            unchecked.add(folder)
+    return None, frozenset(unchecked)

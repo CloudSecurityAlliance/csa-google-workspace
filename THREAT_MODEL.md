@@ -40,7 +40,7 @@ below moved or gained evidence because of them. **Nothing here is a rescoring of
 | T39 | `partially_mitigated` | `mitigated` | The named bypass is closed. Exception **messages** are no longer logged anywhere: `_base.py` records the exception TYPE at both the refusal and the unexpected-failure paths (#313, v0.42.0), and `sheet.py`'s cell-map warning does the same (this release) — that site was BELOW the MCP boundary, so #313's fix did not reach it. `ConflictError` also joined the translated ladder, which the row noted was missing. What logs now is operation detail only: tool name, file id, timing, outcome, exception class. |
 | T40 | `unmitigated` | `mitigated` | The order is reversed: `comments.py` now refuses on `CSA_GW_LOCAL_READ` **before** touching the filesystem (#314, v0.42.0), and the refusal names no path, so it cannot vary with the probe. `tests/test_wave3_review_findings.py` asserts the refusal is byte-identical for `~/.ssh/id_rsa`, `/etc/hosts`, `/etc` and a path that does not exist. |
 
-### T37 and T38 are `risk_accepted`, not fixed — and that distinction is the point
+### T37 and T38 were `risk_accepted`, not fixed — and that distinction is the point
 
 Both were `unmitigated` because the audit found a **contradiction**: an artefact claiming a bound
 the code did not enforce. In each case the contradiction is real and has been resolved by deciding
@@ -76,8 +76,11 @@ the link, a whole organisation, or somebody outside the account's own. What rema
   seen, and may include outsiders.
 - If Google refuses to say who can open the folder, the file is put there and the result says so. In one account, none of
   the 94 folders like this accepted files from it.
+- The same goes for somebody on the folder whose address Google leaves out.
+- Moving a folder compares it with its new parent. A file inside it with tighter access of its own is not looked at.
 - The folder is checked just before the change. Somebody can share it more widely afterwards.
-- "Outside" is judged by the domain of the address, so a second domain of the same organisation counts as outside.
+- "Outside" is judged by the domain of the address, so a second domain of the same organisation counts as outside. For a
+  service account, which only the Python library can use, everybody is outside.
 
 ### What the v0.56 audit changed (2026-12-23)
 
@@ -183,7 +186,7 @@ surfaces that did not exist at `95c6afa`.
 | MCP comment-mutation tools | `create_comment`, `reply_comment`, `resolve_comment`, `reopen_comment`, `edit_comment`, `delete_comment`. Edit leaves no visible history; delete strips content **and** author. Both irreversible ops default-enabled since `f481733` | LLM inference → shared comment state under the user's name | Comment threads — content, resolution state, authorship |
 | MCP content-write tools | `replace_text`, `append_text`, `update_cells`, `append_rows`, `insert_slide_text`, `add_tab`, `add_document_tab`, `insert_text`. Recoverable via Drive revision history. `valueInputOption` was deleted in v0.30.13, so writes are `RAW` unconditionally | LLM inference → remote document content | Integrity of remote document content |
 | MCP content-destruction tools (clear_cells, delete_range, delete_tab, delete_document_tab) `(new)` | Added v0.36.0 behind the new `content.delete` capability. **No trash and no API undo** — a class the prior model did not contain. `clear_cells` is gated `content.write` instead (T37) | LLM inference → unrecoverable content loss | Integrity of remote document content |
-| MCP file-lifecycle tools (create_file, copy_file, update_file, trash_file) | `create_file` is `file_scoped=False` (`policy.py:365`) so no allowlist applies and any `parentId` is accepted; `copy_file` output lands in neither list; `update_file` renames **and re-parents** any object including folders, changing inherited ACLs (T38) | LLM inference → Drive topology, location, and inherited access | Existence and location of files in Drive, Drive permission-grant primitive |
+| MCP file-lifecycle tools (create_file, copy_file, update_file, trash_file) | `create_file` is `file_scoped=False` (`policy.py:365`) so no allowlist applies, and any `parentId` is accepted unless it is widely shared (#571); `copy_file` output lands in neither list; `update_file` renames **and re-parents** any object including folders, changing inherited ACLs (T38) | LLM inference → Drive topology, location, and inherited access | Existence and location of files in Drive, Drive permission-grant primitive |
 | MCP share_file (Drive permission grant) | Four actuators now: `share_file`, `update_file_permission`, `unshare_file` (v0.30.14, #235), `resolve_access_proposal`. `owner` refused everywhere; `type="anyone"` unreachable (`permissions.py:99-100`). The capability bounds it by default since #570 (Admin mode only); the allowlist does not | LLM inference → who else can read the user's documents | Drive permission-grant primitive, The user's entire Drive corpus (read surface) |
 | MCP stdio — access-proposal surface `(new)` | `list_access_proposals`, `resolve_access_proposal`. `request_message` is free text from a party with **no** access to the file, reaching a model deciding whether to grant them some (`access_proposals.py:37-45`) | unauthenticated third party → grant decision | Pending access-proposal queue, Drive permission-grant primitive, Integrity of the LLM's instruction stream |
 | MCP local-filesystem write (export_comments destination=file/xlsx/sheet) | Not behind `PolicyBackend`. Extension forced, never-overwrite, dirs never created, titles slugged, `csv_safe`, `to_xlsx` forces `data_type="s"`. Annotated WRITE since #184; switchable via `CSA_GW_LOCAL_WRITE` | process → operator's disk | The operator's local filesystem, Third-party content and collaborator PII |

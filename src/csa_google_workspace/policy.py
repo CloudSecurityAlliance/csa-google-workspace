@@ -97,7 +97,8 @@ CAPABILITY_NOTES: dict[str, tuple[str, str]] = {
     # produced irreversible litter in real Drives.
     CONTENT_WRITE:   ("edit content, INCLUDING blanking cells and overwriting what was there",
                       "yes - Drive revision history, which a human can restore from"),
-    FILE_CREATE:     ("create a new file", "n/a - nothing that exists is touched"),
+    FILE_CREATE:     ("create or copy a file. A widely shared folder needs `file.share` too",
+                      "n/a - nothing that exists is touched"),
     # MOVING A FILE CHANGES WHO CAN SEE IT, and an operator granting `writer` should not have to
     # derive that from Drive's documentation (#311, T38). `update_file_metadata` forwards
     # `addParents`/`removeParents`, and a file inherits the ACL of the folder it sits in - so a
@@ -663,10 +664,11 @@ class PolicyBackend:
                                 name, file_id, gate.access)
                     raise self._denied(name, file_id, gate.access, scope)
 
-            note = self._check_folder(name, args, kwargs)
+            unchecked = self._check_folder(name, args, kwargs)
             result = inner(*args, **kwargs)
-            if note:
-                result = {**result, "accessNote": note}
+            if unchecked and (kwargs.get(_PLACES[name]) or unchecked & set(result.get("parents") or [])):
+                # A copy with no folder named may have landed somewhere else.
+                result = {**result, "accessNote": _folder_sharing.NOT_CHECKED}
             if gate.file_scoped:
                 return result
             # A listing has no single file to check, so the *results* are filtered. Anything
@@ -677,20 +679,27 @@ class PolicyBackend:
         guarded.__name__ = name
         return guarded
 
-    def _check_folder(self, name: str, args: tuple, kwargs: dict) -> str | None:
-        """Refuse to share by putting a file in a widely shared folder (#571); a note if unknown."""
-        folder = kwargs.get(_PLACES.get(name, ""))
-        if not folder or self._policy.allows(FILE_SHARE):
-            return None
+    def _check_folder(self, name: str, args: tuple, kwargs: dict) -> frozenset[str]:
+        """Refuse to share by putting a file in a widely shared folder (#571). Returns what it couldn't check."""
+        if name not in _PLACES or self._policy.allows(FILE_SHARE):
+            return frozenset()
+        folder = kwargs.get(_PLACES[name])
         source = None if name == "create_file" else kwargs.get("file_id") or args[0]
-        who, note = _folder_sharing.check(self._inner, folder, source)
+        if folder:
+            where, folders = "that folder is", [_folder_sharing.one_id(folder)]
+        elif name == "copy_file":
+            where = "the folder the original is in is"
+            folders = self._inner.get_file_metadata(source).get("parents") or []
+        else:
+            return frozenset()              # a new file goes in My Drive, and a rename moves nothing
+        who, unchecked = _folder_sharing.check(self._inner, folders, source, named=bool(folder))
         if who:
             log.warning("policy denied %s: the folder is widely shared", name)
             raise exc.ReadOnlyError(
-                f"that folder is open to {who}, and a file put there would be too. {FILE_SHARE!r} is "
-                f"disabled for this server, so {name} is refused and nothing was changed. Use another "
-                f"folder. {_how_to_allow(FILE_SHARE)}")
-        return note
+                f"{where} open to {who}, and a file put there would be too. {FILE_SHARE!r} is disabled "
+                f"for this server, so {name} is refused and nothing was changed. Use another folder; "
+                f"'root' is My Drive. {_how_to_allow(FILE_SHARE)}")
+        return unchecked
 
     @staticmethod
     def _filter_listing(name: str, result: Any, scope: Scope) -> Any:

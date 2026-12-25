@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 
+import httplib2
 import pytest
+from googleapiclient.errors import HttpError
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import exceptions as exc
-from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace._errors import translate_http_error
+from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp._config import settings_from_env
 from csa_google_workspace.mcp.server import create_server
-from csa_google_workspace.policy import MODES, PROFILES, Policy, PolicyBackend
+from csa_google_workspace.policy import _PLACES, MODES, PROFILES, Policy, PolicyBackend
 from csa_google_workspace.workspace import Workspace
 
 DOC = "application/vnd.google-apps.document"
@@ -46,7 +50,7 @@ class Drive(FakeBackend):
     def list_permissions(self, file_id):
         self.looked.append(file_id)
         if file_id in self.hidden:
-            raise exc.AccessError("insufficient permission")
+            raise exc.AccessError("insufficient permission", reason="insufficientFilePermissions")
         return super().list_permissions(file_id)
 
     def create_file(self, *a, **k):
@@ -143,19 +147,109 @@ class TestEverydayFolders:
     def test_case_does_not_make_a_colleague_an_outsider(self):
         PLACE["create"](files(Drive(folder=[user("Colleague@Example.ORG")])))
 
-    def test_on_a_public_mail_service_other_people_are_outsiders(self):
+    @pytest.mark.parametrize("service", ["gmail.com", "yahoo.co.uk", "hotmail.fr", "web.de", "outlook.com"])
+    def test_on_a_public_mail_service_other_people_are_outsiders(self, service):
         """Two addresses at gmail.com are not colleagues."""
-        mine, other = user("me@gmail.com"), user("other@gmail.com")
+        mine, other = user(f"me@{service}"), user(f"other@{service}")
         with pytest.raises(exc.ReadOnlyError, match="somebody else"):
-            PLACE["create"](files(Drive(folder=[mine, other], me="me@gmail.com")))
+            PLACE["create"](files(Drive(folder=[mine, other], me=f"me@{service}")))
 
     @pytest.mark.parametrize("call", [
-        lambda f: f.create("New", "document"), lambda f: f.copy("src"), lambda f: f.update("src", name="Renamed"),
+        lambda f: f.create("New", "document"), lambda f: f.copy("src", parent_id="root"),
+        lambda f: f.update("src", name="Renamed"),
         lambda f: f.update("src", remove_parent_id="dst")])
     def test_no_folder_means_no_extra_request(self, call):
         drive = Drive()
+        drive._permissions["root"] = [ME]
+        drive._files["root"] = {"id": "root", "mimeType": FOLDER}
         call(files(drive))
+        assert drive.looked in ([], ["root"])
+
+
+class TestWhatTheyAlreadyHad:
+    READER, WRITER = {**OUTSIDER, "role": "reader"}, OUTSIDER
+
+    def allowed(self, folder, source):
+        drive = Drive(folder=[folder], source=[source])
+        try:
+            PLACE["move"](files(drive))
+        except exc.ReadOnlyError:
+            assert drive.changes == []
+            return False
+        return True
+
+    @pytest.mark.parametrize("folder, source, ok", [
+        (READER, WRITER, True),                                             # less than they had
+        (WRITER, READER, False),
+        ({**OUTSIDER, "role": "owner"}, WRITER, True),                      # the owner can edit what is in it
+        ({**OUTSIDER, "role": "owner"}, READER, False),
+        ({**OUTSIDER, "role": "new-role"}, {**OUTSIDER, "role": "owner"}, False),
+        (READER, {**OUTSIDER, "role": "new-role"}, False),
+        (READER, {**OUTSIDER, "deleted": True}, False),
+        ({**READER, "id": None}, {**user("b@third.example"), "id": None}, False),
+        (READER, {**OTHER_ORG, "role": "reader"}, True),                    # their whole organisation had it
+        (WRITER, {**OTHER_ORG, "role": "reader"}, False),
+        (OUTSIDE_GROUP, {**OTHER_ORG, "role": "reader"}, False),            # a group may have members from anywhere
+        (READER, {**OTHER_ORG, "domain": None}, False)])
+    def test_only_a_gain_counts(self, folder, source, ok):
+        assert self.allowed(folder, source) is ok
+
+    def test_seeing_that_a_restricted_folder_exists_is_not_opening_it(self):
+        """Google lists the parent's readers on a restricted folder, marked `view: metadata`."""
+        assert self.allowed({**LINK, "view": "metadata"}, ME)
+        assert not self.allowed(LINK, {**LINK, "view": "metadata"})
+
+
+class TestACopyWithNoFolderGoesWhereTheOriginalIs:
+    """Drive puts it there, so a file with tighter access than its folder would be opened up."""
+
+    def drive(self, **more):
+        drive = Drive(**more)
+        drive._files["src"]["parents"] = ["dst"]
+        return drive
+
+    def test_a_restricted_file_in_a_public_folder_is_refused(self):
+        drive = self.drive(folder=[LINK])
+        with pytest.raises(exc.ReadOnlyError, match="original is in .*'root'"):
+            files(drive).copy("src")
+        assert drive.changes == []
+
+    def test_a_file_with_its_folders_access_is_copied(self):
+        drive = self.drive(folder=[LINK], source=[LINK])
+        assert files(drive).copy("src").access_note is None
+
+    def test_a_folder_that_is_gone_is_not_where_it_goes(self):
+        drive = self.drive()
+        del drive._files["dst"]
+        assert files(drive).copy("src").access_note is None
+
+    @pytest.mark.parametrize("landed, noted", [(["dst"], True), (["my-drive"], False), (None, False)])
+    def test_a_folder_that_could_not_be_checked_matters_only_if_it_landed_there(self, landed, noted):
+        drive = self.drive(hidden=["dst"])
+        real = drive.copy_file
+        drive.copy_file = lambda *a, **k: {**real(*a, **k), **({"parents": landed} if landed else {})}
+        assert bool(files(drive).copy("src").access_note) is noted
+
+    def test_admin_is_not_checked(self):
+        drive = self.drive(folder=[LINK])
+        files(drive, MODES["admin"]).copy("src")
         assert drive.looked == []
+
+
+class TestTheRealBackend:
+    def test_google_is_asked_for_what_the_check_reads(self):
+        assert "view" in ApiBackend._PERM_FIELDS and "parents" in ApiBackend._FILE_FIELDS.split(",")
+
+    def test_googles_reason_reaches_the_check(self):
+        body = b'{"error": {"errors": [{"reason": "insufficientFilePermissions"}], "message": "no"}}'
+        error = translate_http_error(HttpError(httplib2.Response({"status": "403"}), body))
+        assert isinstance(error, exc.AccessError) and error.reason == "insufficientFilePermissions"
+
+    @pytest.mark.parametrize("backend", [ApiBackend, FakeBackend])
+    def test_the_folder_can_only_be_named_so_the_check_always_sees_it(self, backend):
+        for method, argument in _PLACES.items():
+            kind = inspect.signature(getattr(backend, method)).parameters[argument].kind
+            assert kind is inspect.Parameter.KEYWORD_ONLY
 
 
 class TestWhenGoogleWillNotSay:
@@ -179,12 +273,18 @@ class TestWhenGoogleWillNotSay:
         with pytest.raises(exc.ReadOnlyError):
             PLACE["copy"](files(Drive(folder=[LINK], source=[LINK], hidden=["src"])))
 
+    def test_a_kind_of_grant_nobody_has_heard_of_is_refused(self):
+        with pytest.raises(exc.ReadOnlyError):
+            PLACE["create"](files(Drive(folder=[{"id": "x", "type": "new-kind", "role": "reader"}], me="")))
+
     def test_an_account_google_does_not_name_treats_everybody_as_outside(self):
         with pytest.raises(exc.ReadOnlyError):
             PLACE["create"](files(Drive(folder=[COLLEAGUE], me="")))
 
     @every_way
     @pytest.mark.parametrize("error", [exc.ConnectionProblemError("lost"), exc.NotFoundError("no such file"),
+                                       exc.AccessError("slow down", reason="userRateLimitExceeded"),
+                                       exc.AccessError("no reason given"),
                                        exc.ApiError(status=500, reason="x", message="y")])
     def test_any_other_failure_stops_it(self, way, error):
         drive = Drive()

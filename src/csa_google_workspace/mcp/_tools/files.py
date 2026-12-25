@@ -284,7 +284,8 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
         The copy is a **new file with a new id**. Where the modify allowlist names files, the copy is not
         on it, even if the original was, and writing to it will be refused.
-        Defaults to Drive's own "Copy of …" name.
+        Defaults to Drive's own "Copy of …" name. With no `parentId` it goes in the original's folder
+        where Drive allows that; pass `root` for My Drive.
 
         A file takes on its folder's access. Unless this server may share, a folder open to anyone with
         the link, a whole organisation or somebody outside it is refused. If `access_note` is set, tell
