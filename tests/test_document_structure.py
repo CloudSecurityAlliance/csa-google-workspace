@@ -149,14 +149,31 @@ def test_a_common_letter_in_a_long_document_is_still_quick():
     assert time.monotonic() - began < 5
 
 
-def test_the_advice_for_replacing_finds_the_old_text_again():
+def test_the_advice_for_replacing_is_one_step():
+    """Every recipe made of an insert and a delete had a way to remove the wrong words."""
     settings = settings_from_env({"CSA_GW_CAPABILITIES": "default,content.delete"})
-    app = create_server(lambda: None, settings=settings)
-    text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "insert_text")
-    assert "read again with `find`" in text and "hasn't moved" not in text and "NOT WITH `suggest=true`" in text
-    assert "whole document" in text
-    text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "replace_text")
-    assert "EVERY TAB" in text
+    text = {t.name: t.description for t in
+            asyncio.run(create_server(lambda: None, settings=settings).list_tools())}
+    assert "DON'T COMBINE" in text["insert_text"] and "`replace_text`" in text["insert_text"]
+    assert "EVERY TAB" in text["replace_text"] and "long enough" in text["replace_text"]
+
+
+def test_losing_the_revision_between_pieces_is_not_called_a_change():
+    viewer = {k: v for k, v in DOCUMENT.items() if k != "revisionId"}
+    with pytest.raises(ToolError, match="gives no revision now"):
+        call(document=viewer, startAt=2, revisionId="rev-9")
+
+
+def test_a_suggestion_inside_a_phrase_is_named_as_a_reason_for_not_finding_it():
+    assert "suggested" in call(find="zebra")["detail"]
+    hidden = {**DOCUMENT, "suggestionsViewMode": "PREVIEW_WITHOUT_SUGGESTIONS"}
+    assert "may sit inside" not in call(document=hidden, find="zebra")["detail"]
+
+
+def test_the_output_contract_describes_its_text():
+    app = create_server(lambda: None, settings=settings_from_env({}))
+    out = asyncio.run(app.call_tool("describe_output_contract", {})).structured_content
+    assert "500" in out["renderings"]["read_document_structure"]
 
 
 def test_find_in_another_tab_or_a_child_tab_gives_only_that_tabs_places():

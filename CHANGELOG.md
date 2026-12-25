@@ -22,8 +22,8 @@
 ### Fixed
 - **A refusal always says why** (#589). A comment that was too long, too many requests, and a Google service that is
   switched off all came back as "Error executing tool", with the reason left out.
-- The advice for replacing a passage now inserts the new text before deleting the old, so that a failure half-way leaves
-  both texts, not neither (#588).
+- `insert_text` no longer advises replacing text with a deletion and an insertion, which could remove the wrong words.
+  `replace_text` does it in one step (#588).
 - `insert_text` on a slide deck is refused and points to `insert_slide_text`. It used to send its values to the wrong
   places (#588).
 - `replace_text` now says that in a Doc it changes every tab, header, footer and footnote (#588).

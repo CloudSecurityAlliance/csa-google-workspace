@@ -939,6 +939,9 @@ RENDERINGS = {
     "read_file_content":
         "docs-api-text: the Docs API's structured content walked and concatenated. No escaping, "
         "no emphasis markers.",
+    "read_document_structure":
+        "docs-api-text in parts: the same characters, at most 500 to a part, with headers, footers and footnotes. "
+        "Its `detail` says when suggested text is left out.",
     "export_comments.context / list_comments(context=true).context":
         "docs-api-text PLUS the selection markers - the SAME rendering as read_file_content. "
         "Strip the two markers and it is a literal substring of it, for the current version.",
@@ -1065,6 +1068,8 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
         says = [f"Found {len(s.matches)} time(s)." if s.matches else
                 "Found only in the table of contents." if s.in_contents else
                 "That text is not in the body of this tab. Spacing or a quote mark may differ."]
+        if not s.matches and not s.in_contents and s.counts_suggestions:
+            says.append("Or a suggested edit may sit inside it: try fewer words.")
         if len(s.matches) > MAX_MATCHES:
             says = [f"Showing the first {MAX_MATCHES} of {len(s.matches)} places. Give a longer phrase."]
         if s.in_contents:

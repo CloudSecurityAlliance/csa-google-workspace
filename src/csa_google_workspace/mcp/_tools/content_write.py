@@ -95,6 +95,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         """Replace every occurrence of `find` with `replace`, in a Doc or a Slides deck.
 
         IN A DOC THAT MEANS EVERY TAB, headers, footers and footnotes too, not only the tab you read.
+        To change one place, make `find` long enough to appear once in the whole document.
 
         The preferred way to edit: it needs no character offsets, so it cannot corrupt a
         document by being one index out. Returns how many occurrences changed — **zero is a
@@ -371,8 +372,10 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         doc = get_workspace().open(fileId)
         got = _require(doc, "structure", "reading the structure")(tabId, find=find)
         if _unchanged_since(revisionId) and revisionId != got.revision_id:
-            raise exc.ConflictError("the document has changed since that revision, so earlier positions may be "
-                                    "wrong. Read it again with startAt 0 and no revisionId.")
+            why = ("Google gives no revision now, so this can't be checked" if got.revision_id is None else
+                   "the revision no longer matches, usually because the document has changed since")
+            raise exc.ConflictError(f"{why}. Earlier positions may be wrong: read it again with startAt 0 and no "
+                                    "revisionId.")
         out = structure_out(doc.id, got, startAt, limit)
         if _sent_size(out) > MAX_ANSWER_BYTES:
             raise ValueError("the answer would be too big to send. Ask again with a smaller `limit`"
@@ -480,14 +483,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         multi-tab document is a silent wrong answer — `list_document_tabs` tells you whether
         the document has more than one.
 
-        **TO REPLACE A PASSAGE,** `replace_text` changes every match in EVERY TAB, and `find` looks in one
-        tab's body only. So use it only when the words appear once in the whole document. Otherwise insert the new text
-        at the passage's END (for a whole paragraph, `end - 1`, before its line break), then read again with `find`
-        for the old text, check `around`, and `delete_range` with the position and revision FROM THAT ANSWER.
-        Never reuse the first position: somebody may have typed above it. In that order a failure half-way
-        leaves both texts, not neither. Name the same `tabId` throughout.
-        NOT WITH `suggest=true`: Google merges a suggested insertion with a suggested deletion beside it, and
-        accepting can lose both. `replace_text` with `suggest=true` does it safely, in every place that matches.
+        **DON'T COMBINE THIS WITH `delete_range` TO REPLACE TEXT:** between the two calls the document is wrong,
+        and the second can hit the wrong words. Use `replace_text`, which does it in one step.
 
         `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
         accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
