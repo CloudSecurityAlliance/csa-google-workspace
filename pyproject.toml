@@ -56,8 +56,10 @@ dependencies = [
     # An older one refuses them itself, before Google sees the call, so suggestions could not be listed.
     "google-api-python-client>=2.201.0",
     "google-auth>=2.0",
-    # What google-api-python-client sends requests with. `_transport.py` stops it sending a change twice.
+    # What google-api-python-client sends requests with, and how it signs them. `_transport.py` stops the
+    # first from sending a change twice.
     "httplib2>=0.19",
+    "google-auth-httplib2>=0.1",
     "google-auth-oauthlib>=1.0",
     # No release since 2021, which is fine for a small finished library. Replace it if a flaw is published
     # and not fixed, or if Python's own parser refuses entity expansion by default.
@@ -147,7 +149,8 @@ check_untyped_defs = true
 # The google-api-python-client / google-auth stack ships no type stubs. Nor does openpyxl,
 # which is optional anyway - it is imported inside the one function that needs it.
 [[tool.mypy.overrides]]
-module = ["googleapiclient.*", "google.*", "google_auth_oauthlib.*", "httplib2.*", "defusedxml.*",
+module = ["googleapiclient.*", "google.*", "google_auth_oauthlib.*", "httplib2.*", "google_auth_httplib2.*",
+          "defusedxml.*",
           "openpyxl.*"]
 ignore_missing_imports = true
 

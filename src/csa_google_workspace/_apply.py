@@ -543,9 +543,10 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                     isinstance(error, exc.ApiError) and error.status >= 500):
                 # Google may have done it and lost the answer (#566).
                 text = text.rstrip(". ") + (
-                    ". This row may already be done in the document, and the register doesn't say so. "
-                    "Run it again without force: it checks the document first, so a reply that did "
-                    "arrive isn't posted twice.")
+                    ". This row may already be done in the document. " + (
+                        "Look there first, and use force again only if it isn't." if force else
+                        "Running it again is safe: that checks the document first, so a reply "
+                        "that did arrive isn't posted twice."))
             elif "nothing" not in text.lower():
                 text += " Nothing on this row was changed."
             notes.append(f"{type(error).__name__}: {text}")

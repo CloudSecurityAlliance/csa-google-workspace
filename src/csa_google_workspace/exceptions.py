@@ -110,8 +110,8 @@ class DetachedError(CsaWorkspaceError):
 
 
 class ConnectionProblemError(CsaWorkspaceError):
-    """Google could not be reached, or a read got no usable answer. Nothing was changed, so trying
-    again is safe."""
+    """Google could not be reached, or a read got no usable answer. That request changed nothing, so
+    trying it again is safe. An operation made of several requests may have finished an earlier one."""
 
 
 class OutcomeUnknownError(CsaWorkspaceError):

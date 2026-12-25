@@ -18,6 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from ... import exceptions as exc
+from ..._errors import watching_changes
 from ...workspace import Workspace, parse_file_id
 from .. import _untrusted
 
@@ -86,6 +87,25 @@ def _errors(fn):
     return wrapped
 
 
+class _LaterStepFailed(Exception):
+    """A change was made, and then something else in the same call failed."""
+
+
+@contextlib.contextmanager
+def _changes_kept_in_mind():
+    """Many tools change something and then read it back. If the reading fails, "try again" is wrong
+    advice: the change is made, and trying again makes it twice (#566)."""
+    with watching_changes() as done:
+        try:
+            yield
+        except (exc.CsaWorkspaceError, ValueError, ToolError) as e:
+            if not done:
+                raise
+            raise _LaterStepFailed(
+                "PARTLY DONE. Google confirmed a change, and then a later step failed. Look at the file "
+                f"before trying again, or the change could be made twice. The later step said: {e}") from e
+
+
 @contextlib.contextmanager
 def _recorded(fn, kwargs):
     """Run the body, turning our exceptions into `ToolError` and recording the outcome."""
@@ -96,10 +116,13 @@ def _recorded(fn, kwargs):
         file_id = ""
     log.debug("%s called%s", fn.__name__, f" on {file_id}" if file_id else "")
     try:
-        yield
+        with _changes_kept_in_mind():
+            yield
     except ToolError as e:
         # Already worded for the user. `authenticate` raises these itself.
         raise _refused(fn, started, e, e) from e.__cause__
+    except _LaterStepFailed as e:
+        raise _refused(fn, started, e.__cause__, ToolError(str(e))) from e.__cause__
     except exc.ReadOnlyError as e:
         raise _refused(fn, started, e, ToolError(f"server is read-only: {e}")) from e
     except exc.NotFoundError as e:

@@ -1,13 +1,15 @@
 """Translate googleapiclient HttpError into the typed hierarchy, with retry for transient errors."""
-import http.client
+import contextlib
 import json
 import time
+from contextvars import ContextVar
 
 import httplib2
 from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 
 from . import exceptions as exc
+from ._transport import NotSentError
 
 _RETRYABLE = {429, 500, 502, 503, 504}
 _MAX_ATTEMPTS = 4
@@ -26,12 +28,26 @@ _INPUT_REFUSED = frozenset({
 })
 
 
-# Failures from before anything was sent: no route to Google, or no fresh access token.
-_NEVER_SENT = (httplib2.ServerNotFoundError, ConnectionRefusedError, TransportError)
-# Failures after it: a lost connection, a timeout, a cut-off or unreadable answer. These libraries
-# share no base class. `OSError` covers lost connections, timeouts and TLS.
-_NO_ANSWER = (OSError, http.client.HTTPException, httplib2.HttpLib2Error, json.JSONDecodeError,
-              UnicodeDecodeError)
+# Failures from before anything was sent. `TransportError` is the sign-in being renewed, which
+# comes before the request, or after Google refused it.
+_NEVER_SENT = (NotSentError, TransportError)
+# The rest of `HttpLib2Error` is a read that was redirected badly: a change is never redirected.
+_NO_ANSWER = (httplib2.HttpLib2Error, json.JSONDecodeError, UnicodeDecodeError)
+
+# What this tool call has changed so far. A list, so that a worker thread adds to the same one.
+_done: ContextVar[list[bool] | None] = ContextVar("changes_done", default=None)
+
+
+@contextlib.contextmanager
+def watching_changes():
+    """Collects a mark for each change Google confirmed, so that a failure in a LATER step isn't
+    reported as if nothing had happened."""
+    done: list[bool] = []
+    token = _done.set(done)
+    try:
+        yield done
+    finally:
+        _done.reset(token)
 
 
 def _reason_and_message(err: HttpError):
@@ -107,7 +123,11 @@ def call(fn, *args, idempotent: bool = True, _sleep=time.sleep, **kwargs):
     while True:
         attempt += 1
         try:
-            return fn(*args, **kwargs)
+            answer = fn(*args, **kwargs)
+            done = _done.get()
+            if done is not None and not idempotent:
+                done.append(True)
+            return answer
         except HttpError as err:
             status = int(getattr(err.resp, "status", 0) or 0)
             retryable = status == 429 or (idempotent and status in _RETRYABLE)
@@ -116,18 +136,22 @@ def call(fn, *args, idempotent: bool = True, _sleep=time.sleep, **kwargs):
                 _sleep(min(retry_after, 60) if retry_after is not None else 0.5 * (2 ** (attempt - 1)))
                 continue
             raise translate_http_error(err) from err
-        # Only the type is named: these messages can hold part of a request or of a sign-in.
+        # Only the kind of failure is named: these messages can hold part of a request or a sign-in.
         except RefreshError as err:
-            raise exc.AuthError("the Google sign-in has expired or was withdrawn; nothing was changed. "
-                                "Please sign in again") from err
+            if getattr(err, "retryable", False):     # newer than the oldest google-auth we accept
+                raise exc.ConnectionProblemError(
+                    "Google's sign-in service had a problem, so this request was not carried out. "
+                    "Try again in a minute") from err
+            raise exc.AuthError("the Google sign-in has expired or was withdrawn, so this request was "
+                                "not carried out. Please sign in again") from err
         except _NEVER_SENT as err:
             raise exc.ConnectionProblemError(
-                f"could not reach Google ({type(err).__name__}); nothing was changed. "
-                f"Check the connection, then try again") from err
+                "could not reach Google, so this request was not carried out. Check the "
+                "connection, then try again") from err
         except _NO_ANSWER as err:
-            what = f"no usable answer came back from Google ({type(err).__name__})"
             if idempotent:
-                raise exc.ConnectionProblemError(f"{what}. Trying again may work") from err
+                raise exc.ConnectionProblemError(
+                    "no usable answer came back from Google. Trying again may work") from err
             raise exc.OutcomeUnknownError(
-                f"{what}. The change may have been made. Look first, and repeat it only if it "
-                f"wasn't, or it could be made twice") from err
+                "no usable answer came back from Google, so the change may have been made. Look "
+                "before repeating it, or it could be made twice") from err
