@@ -515,11 +515,12 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                     elif not force and _mine_already_said(comment, reply_text):
                         # The crash case: posted, then died before the tick.
                         notes.append("an identical reply from you is already on this thread; "
-                                     "skipped (pass force to post it anyway)")
+                                     "skipped (to post it anyway, use force with a register that has only this row)")
                         row["reply_comment_completed"] = DONE
                     elif not force and _said_since(comment, reply_text, listed, exported):
                         notes.append("somebody else posted this same reply after the register was made, probably "
-                                     "by applying it too; skipped (pass force to post it anyway)")
+                                     "by applying it too; skipped (to post it anyway, use force with a register "
+                                     "that has only this row)")
                         row["reply_comment_completed"] = DONE
                     elif apply:
                         comment.reply(reply_text)

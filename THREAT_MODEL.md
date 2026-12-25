@@ -94,7 +94,7 @@ No new threat; the statuses stand. Its record is in `docs/security-audits/`.
 - **T13.** A file without the register's columns is refused, a network path is refused, and nothing is written back
   unless something was done. Two people applying the same register could post a reply twice. Each thread is now read again just
   before posting to it, and a reply that anybody posted since the register was made is not repeated (#560). It can still
-  happen if both post within the same moment, or if the register's `created_time` column is missing or was reformatted
+  happen, to several rows, if two runs overlap, or if the register's `created_time` column is missing or was reformatted
   and the other person had already posted when this run began.
 - **T24.** `copy_file(includeComments=true)` extends it: open review comments can be placed in a folder more people can
   read, with only `file.create`. A widely shared folder is refused (#571). For others, the tool tells the model to ask

@@ -155,6 +155,14 @@ class TestTwoRows:
         assert report.rows[0].resolved and report.rows[1].reopened
         assert not backend._comments[(DOC, "t1")]["resolved"]
 
+    def test_a_later_row_sees_what_an_earlier_one_did(self):
+        """The second row reads nothing itself: its resolve is already marked done."""
+        backend = Busy()
+        rows = [{"thread_id": "t1", "resolve_comment": "TRUE"},
+                {"thread_id": "t1", "resolve_comment": "TRUE", "resolve_comment_completed": "TRUE"}]
+        report = _apply.apply_rows(Workspace(backend).open(DOC), rows, apply=True, force=False)
+        assert report.rows[1].detail == "already resolved" and backend.reads == 1
+
 
 @pytest.mark.parametrize("start, decision, outcome", [(False, "FALSE", "reopened"), (True, "TRUE", "resolved")])
 def test_the_opposite_done_meanwhile_is_put_right(start, decision, outcome):
