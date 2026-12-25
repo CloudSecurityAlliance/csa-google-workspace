@@ -57,6 +57,8 @@ class TestTheUnitsOfTheScrub:
             out = neutralise(chr(code))
             if code in kept:
                 assert out == chr(code), f"0x{code:02x} should be preserved"
+            elif code == 0x0B:
+                assert out == "\n"          # Google Docs' own line break, from Shift+Enter
             else:
                 assert out != chr(code), f"0x{code:02x} reached the renderer unchanged"
                 assert len(out) == 1 and out.isprintable(), f"0x{code:02x} -> {out!r}"
