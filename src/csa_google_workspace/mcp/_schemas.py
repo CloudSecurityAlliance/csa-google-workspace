@@ -1037,6 +1037,9 @@ RENDERINGS = {
     "read_document_structure":
         "docs-api-text in parts: the same characters, at most 500 to a part, with headers, footers and footnotes. "
         "Its `detail` says when suggested text is left out.",
+    "read_presentation_structure":
+        "slides-api-text in parts: at most 500 characters to a box or cell. Unlike read_file_content and list_slides, "
+        "it includes slide numbers and word art, and keeps each box and cell apart.",
     "export_comments.context / list_comments(context=true).context":
         "docs-api-text PLUS the selection markers - the SAME rendering as read_file_content. "
         "Strip the two markers and it is a literal substring of it, for the current version.",

@@ -114,7 +114,8 @@ def read(deck: dict, slide_id: str | None = None, find: str | None = None) -> De
         raw = [(n, s) for n, s in raw if s.get("objectId") in having]
     names = {i: name for i, name, _ in layouts}
     size = deck.get("pageSize") or {}
-    return DeckStructure(deck.get("revisionId"), _points(size.get("width")), _points(size.get("height")),
+    width, height = (None if (n := _points(size.get(side))) is None else _tidy(n) for side in ("width", "height"))
+    return DeckStructure(deck.get("revisionId"), width, height,
                          tuple(_page(n, slide, names) for n, slide in raw), layouts, len(deck.get("slides", [])),
                          matches)
 
@@ -122,8 +123,8 @@ def read(deck: dict, slide_id: str | None = None, find: str | None = None) -> De
 def _page(number: int, slide: dict, layouts: dict[str | None, str | None]) -> Page:
     about = slide.get("slideProperties") or {}
     layout = about.get("layoutObjectId")
-    notes_id, runs = _notes(slide)
-    notes, cut = _short(_join(runs))
+    notes_id, said = _notes(slide)
+    notes, cut = _short(_join(_runs(said)))
     return Page(number, slide.get("objectId"), layout, layouts.get(layout), bool(about.get("isSkipped")), notes_id,
                 notes, cut, tuple(_item(*found) for found in _elements(slide)))
 
@@ -162,16 +163,19 @@ def _role(el: dict) -> str | None:
     return ((el.get("shape") or el.get("image") or {}).get("placeholder") or {}).get("type")
 
 
-def _notes(slide: dict) -> tuple[str | None, _Runs]:
+def _notes(slide: dict) -> tuple[str | None, dict | None]:
     page = (slide.get("slideProperties") or {}).get("notesPage") or {}
     wanted = (page.get("notesProperties") or {}).get("speakerNotesObjectId")
-    return wanted, [run for el, _, _ in _elements(page) if el.get("objectId") == wanted
-                    for run in _runs((el.get("shape") or {}).get("text"))]
+    return wanted, next(((el.get("shape") or {}).get("text") for el, _, _ in _elements(page)
+                         if el.get("objectId") == wanted), None)
 
 
-def _runs(text: dict | None) -> _Runs:
-    return [(p.get("startIndex", 0), (p.get("textRun") or p.get("autoText") or {}).get("content", ""))
-            for p in (text or {}).get("textElements", []) if "textRun" in p or "autoText" in p]
+def _runs(text: dict | None, only_sure: bool = False) -> _Runs:
+    """`only_sure` leaves out what Google may count differently: a slide number shown as "12" can be one place."""
+    return [(start, content) for p in (text or {}).get("textElements", [])
+            if (run := p.get("textRun") or p.get("autoText"))
+            for start, content in [(p.get("startIndex", 0), run.get("content", ""))]
+            if not only_sure or p.get("endIndex", 0) - start == _anchoring._units(content)]
 
 
 def _join(runs: _Runs) -> str:
@@ -186,14 +190,14 @@ def _find(slide: dict, find: str) -> Iterator[Place]:
     holders: list[tuple[str | None, tuple[int, int] | None, _Runs]] = []
     for el, _, _ in _elements(slide):
         if "shape" in el:
-            holders.append((el.get("objectId"), None, _runs(el["shape"].get("text"))))
+            holders.append((el.get("objectId"), None, _runs(el["shape"].get("text"), True)))
         for r, row in enumerate((el.get("table") or {}).get("tableRows", [])):
             for c, cell in enumerate(row.get("tableCells", [])):
                 place = cell.get("location") or {"rowIndex": r, "columnIndex": c}
                 holders.append((el.get("objectId"), (place.get("rowIndex", 0), place.get("columnIndex", 0)),
-                                _runs(cell.get("text"))))
+                                _runs(cell.get("text"), True)))
     notes_id, notes = _notes(slide)
-    for object_id, where, runs in [*holders, (notes_id, None, notes)]:
+    for object_id, where, runs in [*holders, (notes_id, None, _runs(notes, True))]:
         last = 0
         for start, end in _anchoring._matches(runs, find):
             if start >= last:                   # not one that overlaps the one before
@@ -205,7 +209,7 @@ def _find(slide: dict, find: str) -> Iterator[Place]:
 def _points(length: dict | None) -> float | None:
     if not length:
         return None
-    return _tidy(length.get("magnitude", 0) / (1 if length.get("unit") == "PT" else _POINT))
+    return length.get("magnitude", 0) / (1 if length.get("unit") == "PT" else _POINT)
 
 
 def _tidy(value: float) -> float:

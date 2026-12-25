@@ -163,6 +163,57 @@ def test_many_places_are_cut_and_overlaps_count_once():
     assert [m["start"] for m in call(deck=boxed("aaaa"), find="aa")["matches"]] == [0, 2]
 
 
+def test_a_slide_number_counted_as_one_place_is_not_searched_across():
+    pieces = [{"startIndex": 0, "endIndex": 5, "textRun": {"content": "Page "}},
+              {"startIndex": 5, "endIndex": 6, "autoText": {"type": "SLIDE_NUMBER", "content": "12"}},
+              {"startIndex": 6, "endIndex": 11, "textRun": {"content": " next"}}]
+    deck = {"slides": [{"objectId": "s", "pageElements": [
+        {"objectId": "b", "shape": {"text": {"textElements": pieces}}}]}]}
+    assert call(deck=deck)["slides"][0]["objects"][0]["text"] == "Page 12 next"
+    assert call(deck=deck, find="Page 12")["matches"] == [] and call(deck=deck, find="next")["matches"][0]["start"] == 7
+    pieces[1]["endIndex"], pieces[2]["startIndex"] = 7, 7
+    assert call(deck=deck, find="Page 12")["matches"][0]["end"] == 7
+
+
+def test_sizes_are_rounded_once_at_the_end():
+    columns = [{"columnWidth": {"magnitude": 33.07, "unit": "PT"}}] * 20
+    wide = {"objectId": "t", **at(0, 0, 1, 1, 10), "table": {"tableColumns": columns}}
+    box = call(deck={"slides": [{"objectId": "s", "pageElements": [wide]}]})["slides"][0]["objects"][0]["box"]
+    assert box["width"] == 6614
+
+
+def test_a_group_in_a_group():
+    outer = {"objectId": "outer", "transform": {"scaleX": 1, "scaleY": 1, "translateY": 7, "unit": "PT"},
+             "elementGroup": {"children": [GROUP]}}
+    seen = {o["object_id"]: o for o in call(deck={"slides": [{"objectId": "s", "pageElements": [outer]}]}
+                                            )["slides"][0]["objects"]}
+    assert seen["inner"]["group_id"] == "group" and seen["group"]["group_id"] == "outer"
+    assert seen["inner"]["box"] == {"x": 110, "y": 17, "width": 20, "height": 20} == seen["outer"]["box"]
+
+
+def test_a_merged_cell_is_listed_once_and_the_next_keeps_its_place():
+    row = [{"location": {}, "columnSpan": 2, "text": text("wide\n")},
+           {"location": {"columnIndex": 2}, "text": text("last\n")}]
+    table = {"objectId": "t", "table": {"tableRows": [{"tableCells": row}]}}
+    deck = {"slides": [{"objectId": "s", "pageElements": [table]}]}
+    assert [(c["column"], c["column_span"]) for c in call(deck=deck)["slides"][0]["objects"][0]["cells"]] == [
+        (0, 2), (2, 1)]
+    assert call(deck=deck, find="last")["matches"][0]["cell"] == {"row": 0, "column": 2}
+
+
+def test_find_and_pieces_together():
+    one = call(find="Total", limit=1)
+    assert (one["match_count"], one["count"], one["next"], len(one["matches"])) == (3, 2, 1, 3)
+    two = call(find="Total", limit=1, startAt=1)
+    assert [s["slide_id"] for s in two["slides"]] == ["s2"] and two["next"] is None and two["match_count"] == 3
+
+
+def test_the_contract_says_which_text_this_is():
+    app = create_server(lambda: None, settings=settings_from_env({}))
+    out = asyncio.run(app.call_tool("describe_output_contract", {})).structured_content
+    assert "slide numbers" in out["renderings"]["read_presentation_structure"]
+
+
 def test_an_answer_too_big_to_send_is_refused():
     cells = [{"text": text("x" * 500)}] * 2500
     deck = {"slides": [{"objectId": "s", "pageElements": [{"objectId": "t", "table": {

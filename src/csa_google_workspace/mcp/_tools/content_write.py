@@ -213,8 +213,9 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         `objectId` identifies the **shape**, not the slide — get one from `list_slides` or
         `read_presentation_structure`. It can't be a table.
-        `index` is the character offset within that shape, so 0 prepends and omitting it is
-        usually what you want for an empty placeholder. To insert at a place you read, pass the `revision_id` FROM
+        `index` is a place in that shape as Google counts it, where an emoji is two: take it from `find` in
+        `read_presentation_structure`, and never count it yourself. 0 is the start, usually what you want for
+        an empty placeholder. To insert at a place you read, pass the `revision_id` FROM
         THE SAME ANSWER as `revisionId`, so that Google refuses if the deck has changed since.
 
         Requires `content.write` and the file in the modify allowlist."""
