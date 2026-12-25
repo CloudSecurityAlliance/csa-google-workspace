@@ -407,6 +407,51 @@ class RangeOut(TypedDict):
     rows: int
 
 
+class CellPlaceOut(TypedDict):
+    table_start: int
+    row: int                             # from 0
+    column: int                          # from 0
+
+
+class ObjectOut(TypedDict):
+    kind: str                            # image | person | file_link | date | footnote | page_break | ...
+    start: int
+
+
+class BlockOut(TypedDict):
+    kind: str                            # paragraph | table | section_break | table_of_contents | other
+    start: int
+    end: int                             # one past the last character
+    segment: str                         # body | header | footer | footnote. Each counts from its own start
+    segment_id: str | None               # null for the body
+    text: str | None
+    shortened: bool                      # `text` was cut; `start` and `end` still cover all of it
+    style: str | None                    # Google's name: NORMAL_TEXT, TITLE, HEADING_1 ...
+    list_level: int | None               # 0 is the outermost; null when it isn't a list item
+    suggested: bool                      # part of it is a suggestion nobody has decided on
+    rows: int | None
+    columns: int | None
+    cell: CellPlaceOut | None
+    objects: list[ObjectOut]
+
+
+class PlaceOut(TypedDict):
+    start: int
+    end: int
+
+
+class StructureOut(TypedDict):
+    file_id: str
+    revision_id: str | None              # what the positions belong to; null when this person can't edit
+    tab_id: str | None
+    tab_ids: list[str]
+    matches: list[PlaceOut] | None       # null when `find` wasn't given
+    blocks: list[BlockOut]
+    count: int                           # how many blocks there are in all
+    next: int | None                     # give as `startAt` to carry on; null at the end
+    detail: str
+
+
 class RangeValuesOut(TypedDict):
     asked: str
     a1_range: str                                    # what was read: Google stops at the sheet's real edge
@@ -1000,6 +1045,27 @@ def shared_drive_out(d: Any) -> SharedDriveOut:
             "admin_managed_restrictions": d.admin_managed_restrictions,
             "download_restricted_for_readers": d.download_restricted_for_readers,
             "download_restricted_for_writers": d.download_restricted_for_writers}
+
+
+def _block_out(b: Any) -> BlockOut:
+    return {"kind": b.kind, "start": b.start, "end": b.end, "segment": b.segment, "segment_id": b.segment_id,
+            "text": b.text, "shortened": b.shortened, "style": b.style, "list_level": b.list_level,
+            "suggested": b.suggested, "rows": b.rows, "columns": b.columns, "cell": b.cell,
+            "objects": list(b.objects)}
+
+
+def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureOut:
+    shown, end = s.blocks[start_at:start_at + limit], start_at + limit
+    says = [f"{len(shown)} of {len(s.blocks)} part(s)."]
+    if s.matches is not None:
+        says = [f"Found {len(s.matches)} time(s)." if s.matches else
+                "That text is not in the body of this tab. Spacing or a quote mark may differ."]
+    if s.revision_id is None:
+        says.append("Google gave no revision, which means this person can't edit the document.")
+    return {"file_id": file_id, "revision_id": s.revision_id, "tab_id": s.tab_id, "tab_ids": list(s.tab_ids),
+            "matches": None if s.matches is None else [{"start": a, "end": b} for a, b in s.matches],
+            "blocks": [_block_out(b) for b in shown],
+            "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
 
 
 def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:

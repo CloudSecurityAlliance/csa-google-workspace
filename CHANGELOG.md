@@ -10,6 +10,13 @@
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
+## Unreleased
+
+### Added
+- **`read_document_structure` shows how a Google Doc is built and where each part is** (#588): headings, lists, tables and
+  cells, headers, footers and footnotes. `find` gives the exact position of a phrase. `insert_text` and `delete_range` ask
+  for a position, and until now nothing here could give one.
+
 ## 2026-12-25 — v0.58.0 (formulas, what changed, shared drives by name, older versions)
 
 Four new things to read. Every mode has them, no existing tool loses anything, and nobody needs to sign in again.

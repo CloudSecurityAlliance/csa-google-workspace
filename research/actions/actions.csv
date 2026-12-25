@@ -118,7 +118,7 @@ docs,updateTableRowStyle,change,only people with the file,yes,edit,edit,work,,,u
 docs,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
 docs,documents.batchUpdate,change,whatever is in the batch,no,dangerous,whatever is in the batch,,,,update_doc,through the update types below,have,
 docs,documents.create,change,only people with the file,yes,edit,create new,safe,,,,,build later,#567
-docs,documents.get,read,no,nothing to undo,read,find and read,safe,,"the answer's contentUri links open for anyone for about 30 minutes: leave them out, or say so",read_doc,"read_file_content, list_suggestions, list_document_tabs",have,
+docs,documents.get,read,no,nothing to undo,read,find and read,safe,,"the answer's contentUri links open for anyone for about 30 minutes: leave them out, or say so",read_doc,"read_file_content, read_document_structure, list_suggestions, list_document_tabs",have,
 sheets,addBanding,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
 sheets,addChart,change,only people with the file,yes,edit,edit,work,,,update_spreadsheet,,build later,"#550: one general update tool per file type, gated by this rating"
 sheets,addCommentReply,change,can notify people,yes,reaches others,review,safe,,"assigneeEmail emails a person; commentAction (resolve, reopen) needs Work",update_spreadsheet,,have,"done through the Drive API, which works on every comment; not reassigning it"

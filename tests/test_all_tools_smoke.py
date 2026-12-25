@@ -117,6 +117,7 @@ ARGS: dict[str, dict] = {
     "delete_tab":            {"fileId": SHEET, "name": "Smoke"},
     "read_range":            {"fileId": SHEET, "a1Range": "Tab1"},
     "read_ranges":           {"fileId": SHEET, "a1Ranges": ["Tab1"]},
+    "read_document_structure": {"fileId": DOC},
     "clear_cells":           {"fileId": SHEET, "a1Range": "Tab1"},
     "list_document_tabs":    {"fileId": DOC},
     "add_document_tab":      {"fileId": DOC, "title": "Smoke"},

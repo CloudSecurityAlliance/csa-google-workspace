@@ -171,6 +171,9 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                  "its own request, and this is its own tool - gated by `content.delete` rather "
                  "than `content.write`, because destroying content is not editing it and an "
                  "operator may permit one and refuse the other.", group=kind),
+            Step("read_document_structure", lambda s: {"fileId": s["document_id"], "limit": 5},
+                 "See how the document is built, and where each part is",
+                 "Editing at a position needs one. This gives it, so that nobody counts characters.", group=kind),
             Step("list_document_tabs", lambda s: {"fileId": s["document_id"]},
                  "List the Doc's TABS",
                  "Google Docs have tabs, and they nest. Expect one here. Reading only the "

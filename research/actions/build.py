@@ -154,7 +154,7 @@ HAVE = {  # action -> tool(s) here
     "comments.create": "create_comment", "comments.update": "edit_comment", "comments.delete": "delete_comment",
     "replies.create": "reply_comment, resolve_comment, reopen_comment, apply_comment_actions",
     "replies.update": "edit_comment", "replies.delete": "delete_comment",
-    "documents.get": "read_file_content, list_suggestions, list_document_tabs",
+    "documents.get": "read_file_content, read_document_structure, list_suggestions, list_document_tabs",
     "documents.batchUpdate": "through the update types below",
     "spreadsheets.batchUpdate": "through the update types below",
     "presentations.batchUpdate": "through the update types below",

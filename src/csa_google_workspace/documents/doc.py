@@ -1,5 +1,6 @@
 from .. import _anchoring, _content, _context, _formats
 from .. import exceptions as exc
+from .. import structure as _structure
 from .. import suggestions as _suggestions
 from ..base import Document, occurrences_changed
 from ..comments import Comment
@@ -24,6 +25,11 @@ class Doc(Document):
         tab, start, end = _anchoring.only(_anchoring.find_in_doc(doc, quote), quote, "the document's body")
         return self.comments._wrap(self._backend.docs_insert_comment(
             self.id, content, start=start, end=end, tab_id=tab, revision_id=doc.get("revisionId")))
+
+    def structure(self, tab_id: str | None = None, *, find: str | None = None) -> _structure.Structure:
+        """What one tab is made of, and where each part is. The first tab when none is named. `find` gives the
+        place of a phrase in the body, and only the parts that hold it."""
+        return _structure.read(self._backend.get_document(self.id, "SUGGESTIONS_INLINE"), tab_id, find)
 
     def accept_suggestion(self, suggestion_id: str, fingerprint: str) -> None:
         """Apply a suggestion. Needs `content.delete`: accepting a suggested deletion removes the text.
