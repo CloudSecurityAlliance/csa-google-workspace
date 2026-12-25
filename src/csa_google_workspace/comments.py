@@ -314,7 +314,7 @@ class CommentCollection:
         self._read_only = read_only
         self._locate = locate
 
-    def _wrap(self, d: dict) -> Comment:
+    def _wrap(self, d: dict, *, locate: bool = True) -> Comment:
         c = Comment.from_api(d)
         c._backend = self._backend
         c._file_id = self._file_id
@@ -322,9 +322,14 @@ class CommentCollection:
         for r in c.replies:
             r._backend = self._backend; r._file_id = self._file_id
             r._comment_id = c.id; r._read_only = self._read_only
-        if self._locate is not None:
+        if locate and self._locate is not None:
             c.location = self._locate(d)
         return c
+
+    def reread(self, comment_id: str) -> Comment:
+        """The thread as it is now, WITHOUT its cell. Finding the cell can mean exporting the whole
+        workbook, which is too slow between looking at a thread and posting to it (#560)."""
+        return self._wrap(self._backend.get_comment(self._file_id, comment_id), locate=False)
 
     def all(self, include_deleted: bool = False) -> list[Comment]:
         return [self._wrap(d) for d in self._backend.list_comments(

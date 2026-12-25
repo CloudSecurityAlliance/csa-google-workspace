@@ -92,9 +92,13 @@ No new threat; the statuses stand. Its record is in `docs/security-audits/`.
   `O_NOFOLLOW` and rewritten. A link in its place is still refused. If the new file can't be made private and the old one
   was, the old one stays. A first login is still saved, with a warning.
 - **T13.** A file without the register's columns is refused, a network path is refused, and nothing is written back
-  unless something was done. Two people applying the same register at the same moment can still post a reply twice.
+  unless something was done. Two people applying the same register could post a reply twice. Each thread is now read again just
+  before posting to it, and a reply that anybody posted since the register was made is not repeated (#560). It can still
+  happen, to several rows, if two runs overlap, or if the register's `created_time` column is missing or was reformatted
+  and the other person had already posted when this run began.
 - **T24.** `copy_file(includeComments=true)` extends it: open review comments can be placed in a folder more people can
-  read, with only `file.create`. The tool tells the model to ask first; nothing enforces that. To rule it out, switch
+  read, with only `file.create`. A widely shared folder is refused (#571). For others, the tool tells the model to ask
+  first; nothing enforces that. To rule it out, switch
   `file.create` off.
 - **T44.** `read_file_content(includeComments=true)` called a comment "anchored" when it had only matched its quoted words.
   It now says that.

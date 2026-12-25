@@ -33,6 +33,7 @@ import tempfile
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -304,6 +305,26 @@ def _mine_already_said(comment: Any, text: str) -> bool:
     return False
 
 
+def _when(value: Any) -> datetime | None:
+    """A `created_time` from the register, or None if a spreadsheet program has reformatted it."""
+    try:
+        found = datetime.fromisoformat(str(value or "").strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return found if found.tzinfo else found.replace(tzinfo=UTC)
+
+
+def _said_since(comment: Any, text: str, listed: set[str], exported: datetime | None) -> bool:
+    """Has ANYBODY posted this exact reply since the register was made? Then they are applying it too (#560).
+
+    A register lists every reply on its threads, so one it doesn't list, newer than all it does, came
+    later. An older one from somebody else may be their own "Fixed.", and doesn't stop mine."""
+    wanted = _norm(text)
+    return any(reply.id not in listed and _norm(reply.content) == wanted
+               and (exported is None or (reply.created_time is not None and reply.created_time > exported))
+               for reply in (comment.replies or []))
+
+
 def _find_reply(comment: Any, reply_id: str) -> Any:
     """The reply object on a thread, or None. Replies obtained through a `Workspace` carry the
     backend, so `.delete()` works on them; a hand-built one would raise `DetachedError`."""
@@ -318,6 +339,11 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
     not cost the other 204."""
     report = Report(applied=apply)
     by_id = {c.id: c for c in document.comments.all()}
+    # What was there when the register was made, or when this run began if it doesn't say (#560).
+    listed = {_norm(row.get("thread_id")) for row in rows}
+    exported = max((t for row in rows if (t := _when(row.get("created_time")))), default=None)
+    if exported is None:
+        listed |= {reply.id for comment in by_id.values() for reply in (comment.replies or [])}
     missing: list[int] = []
 
     for number, row in enumerate(rows, start=2):     # row 1 is the header
@@ -462,6 +488,20 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                     report.rows.append(_finish(result, notes))
                     continue
 
+                # Somebody else may be applying the same register right now (#560), and the comments were
+                # read before the first row. So read this thread again just before posting to it.
+                to_reply = reply_text and (force or not truthy(row.get("reply_comment_completed")))
+                to_resolve = resolve is REVERSE or (
+                    resolve is ACT and not truthy(row.get("resolve_comment_completed")))
+                if apply and (to_reply or to_resolve):
+                    try:
+                        comment = by_id[thread] = document.comments.reread(thread)
+                    except exc.ApiError as error:
+                        # Only a read failed, so this must not be reported as a post that may have landed.
+                        raise exc.ConnectionProblemError(
+                            f"Google failed while this thread was being read again before posting "
+                            f"({error}). Nothing on this row was changed.") from error
+
                 # Reply BEFORE resolve: resolving posts its own visible action-reply, so the
                 # substantive one has to land first or the thread reads backwards.
                 if reply_text:
@@ -475,7 +515,12 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                     elif not force and _mine_already_said(comment, reply_text):
                         # The crash case: posted, then died before the tick.
                         notes.append("an identical reply from you is already on this thread; "
-                                     "skipped (pass force to post it anyway)")
+                                     "skipped (to post it anyway, use force with a register that has only this row)")
+                        row["reply_comment_completed"] = DONE
+                    elif not force and _said_since(comment, reply_text, listed, exported):
+                        notes.append("somebody else posted this same reply after the register was made, probably "
+                                     "by applying it too; skipped (to post it anyway, use force with a register "
+                                     "that has only this row)")
                         row["reply_comment_completed"] = DONE
                     elif apply:
                         comment.reply(reply_text)

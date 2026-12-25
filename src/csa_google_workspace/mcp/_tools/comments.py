@@ -470,8 +470,10 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
         SAFE TO RE-RUN. Beyond the completed markers it checks the document itself, so a run
         that posted a reply and then died before ticking the box will NOT post it twice: an
-        identical reply already there from this user is treated as work already done. `force`
-        overrides that for the rare case somebody means to say the same thing twice. Resolving
+        identical reply already there from this user is treated as work already done. So is one
+        that anybody posted after the register was made: they are probably applying it too. Two
+        runs that overlap can still repeat replies, so only one person should apply at a time. `force`
+        overrides that for EVERY row, so use it only with a register holding just the rows meant. Resolving
         needs no such check - an already-resolved thread is simply skipped.
 
         Replies and resolves belong on a THREAD's row. A row with `reply_to` set is a reply:
