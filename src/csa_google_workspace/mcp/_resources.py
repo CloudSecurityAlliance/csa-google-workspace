@@ -171,7 +171,7 @@ def render_config(settings: Settings) -> str:
         *([f"`CSA_GW_MODE` is set to **{settings.mode}** and is being **IGNORED**: "
            f"{ignored.split(' — ', 1)[1]}", ""] if ignored else
           [f"Mode: **{settings.mode}** (`CSA_GW_MODE`) — {MODE_NOTES[settings.mode]}.", ""]
-          if settings.mode and not settings.read_only else []),
+          if settings.mode else []),
         # Renders the profile as ACTIVE only when it actually decided the capability set. With
         # both CSA_GW_PROFILE and CSA_GW_CAPABILITIES set the explicit list wins and the profile
         # is ignored - and this line used to say "Profile: **reader**" directly above

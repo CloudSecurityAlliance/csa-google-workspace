@@ -250,9 +250,8 @@ def _scope_from_env(env: Mapping[str, str], variable: str) -> Scope:
     README itself told operators to set `*`, so the default produced a setup step rather than a
     control. Somebody installing a Google Workspace server intends to do Google Workspace
     things, and a bound every operator removes during setup teaches people to paste `*` without
-    reading — worse than defaulting to it honestly. See `policy.DEFAULT_ENABLED` for the whole
-    argument, including the part that makes it coherent: a capability enabled here is not a
-    permission granted, because Drive's ACLs still decide.
+    reading — worse than defaulting to it honestly. A capability enabled here is not a permission
+    granted, because Drive's ACLs still decide.
 
     **Malformed is still refused**, and that distinction is the point. An unset variable is an
     operator who has not narrowed anything; a *malformed* one is an operator who tried and
@@ -320,12 +319,16 @@ def _mode_from_env(env: Mapping[str, str]) -> str | None:
 
 
 def mode_ignored(settings: Settings) -> str | None:
-    """What to say when a mode was set and an older setting decided instead."""
-    if settings.mode is None or settings.capability_source in ("mode", "default"):
+    """What to say when a mode was set and another setting decided instead."""
+    first = []
+    if settings.read_only:
+        first.append("CSA_GW_READ_ONLY")
+    if settings.capability_source in ("explicit", "profile"):
+        first.append("CSA_GW_CAPABILITIES" if settings.capability_source == "explicit" else PROFILE_VAR)
+    if settings.mode is None or not first:
         return None
-    winner = PROFILE_VAR if settings.capability_source == "profile" else "CSA_GW_CAPABILITIES"
-    return (f"{MODE_VAR}={settings.mode} is IGNORED — {winner} is also set, and it comes first. "
-            f"Remove {winner} to use the mode.")
+    return (f"{MODE_VAR}={settings.mode} is IGNORED — {' and '.join(first)} also set, and the mode comes "
+            f"last. Remove {' and '.join(first)} to use the mode.")
 
 
 def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
@@ -340,7 +343,7 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
         CSA_GW_CAPABILITIES=comment.create,comment.reply   # exactly these two
         CSA_GW_CAPABILITIES=none                      # read-only, reached from this side
 
-    Unset returns `None`, which the `Workspace` constructors read as `Policy.default()`.
+    Unset returns `None`: the profile or the mode decides, and with neither, Work mode does.
     """
     raw = (env.get("CSA_GW_CAPABILITIES") or "").strip()
     if not raw:
@@ -374,10 +377,11 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
 def settings_from_env(env: Mapping[str, str]) -> Settings:
     # Resolved once, so the policy and the record of WHICH control produced it cannot disagree.
     policy, capability_source = _policy_and_source(env)
-    mode = _mode_from_env(env) or (DEFAULT_MODE if capability_source == "default" else None)
+    read_only = _switch(env, "CSA_GW_READ_ONLY", unset=False)
+    mode = _mode_from_env(env) or (DEFAULT_MODE if capability_source == "default" and not read_only else None)
     return Settings(
         token_path=env.get("CSA_GW_TOKEN") or DEFAULT_TOKEN_PATH,
-        read_only=_switch(env, "CSA_GW_READ_ONLY", unset=False),
+        read_only=read_only,
         client_secrets=env.get("CSA_GW_CLIENT_SECRETS") or None,
         policy=policy,
         capability_source=capability_source,
@@ -432,7 +436,7 @@ def startup_warnings(settings: Settings) -> list[str]:
     ignored = mode_ignored(settings)
     if ignored:
         out.append(ignored)
-    elif settings.mode and not settings.read_only:
+    elif settings.mode:
         # Said on a default install too: somebody who set nothing still needs to know what is on (#315).
         chosen = " (the default)" if settings.capability_source == "default" else ""
         out.append(f"mode: {settings.mode}{chosen} — {MODE_NOTES[settings.mode].replace('`', '')}. "

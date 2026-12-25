@@ -219,8 +219,7 @@ MODE_NOTES = {
     "safe": "read, and add: a new file, a copy, a comment or a reply. Nothing that exists is changed",
     "work": "everything `safe` may, plus edit content, delete tabs and ranges, resolve, edit and delete "
             "comments, and rename, move and trash files",
-    "admin": "everything `work` may, plus share files, change or remove access, answer access requests and "
-             "protect ranges",
+    "admin": "everything `work` may, plus share files, change or remove access and answer access requests",
 }
 DEFAULT_MODE = "work"
 
@@ -637,8 +636,8 @@ class PolicyBackend:
                     log.warning("policy denied %s: capability %r is disabled", name, capability)
                     raise exc.ReadOnlyError(
                         f"the {capability!r} capability is disabled for this server, so {name} "
-                        f"is refused. It cannot be turned on from here. An operator can allow it "
-                        f"with CSA_GW_MODE={mode_for(capability)}, unless CSA_GW_READ_ONLY, "
+                        f"is refused. It cannot be turned on from here. On the MCP server, an operator can "
+                        f"allow it with CSA_GW_MODE={mode_for(capability)}, unless CSA_GW_READ_ONLY, "
                         f"CSA_GW_CAPABILITIES or CSA_GW_PROFILE is set, because those come first.")
 
             scope = self._policy.scope_for(gate.access)

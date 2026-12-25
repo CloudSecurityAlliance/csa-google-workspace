@@ -46,6 +46,11 @@ CARRIED_PREFIX = "CSA_GW_"
 # outlives it. `CSA_GW_DEMO_SHARE` is a share recipient, which makes it the one that matters
 # (CODX-2026-09-01-02). The server path never reads either.
 NOT_CARRIED = frozenset({"CSA_GW_CLIENT_SECRETS", "CSA_GW_DEMO_SHARE", "CSA_GW_DEMO_REPO"})
+# Settings already saved for this server are KEPT when the shell doesn't set them. Replacing the block dropped
+# somebody's file limits, or their read-only switch, when all they had asked for was a mode (#570).
+NOT_KEPT = frozenset({"CSA_GW_DEMO_SHARE", "CSA_GW_DEMO_REPO"})
+# Each of these comes before the mode, so choosing a mode and leaving one in place would change nothing.
+OLDER_THAN_MODE = ("CSA_GW_PROFILE", "CSA_GW_CAPABILITIES")
 
 
 @dataclass
@@ -55,6 +60,9 @@ class Result:
     created: bool
     backup: Path | None
     changed: bool
+    env: dict[str, str]         # the whole env block written, or that would be
+    kept: tuple[str, ...]       # names already saved there, and left as they were
+    removed: tuple[str, ...]    # older permission settings that a chosen mode replaced
 
 
 def config_path(env: Mapping[str, str] | None = None) -> Path:
@@ -112,14 +120,17 @@ def carried_env(env: Mapping[str, str]) -> dict[str, str]:
             if k.startswith(CARRIED_PREFIX) and k not in NOT_CARRIED}
 
 
-def entry(env: Mapping[str, str]) -> dict:
+def entry(env: Mapping[str, str], saved: Mapping[str, str] | None = None, mode: str | None = None) -> dict:
     command, _ = launch_command()
     out: dict = {"command": command[0]}
     if len(command) > 1:
         out["args"] = command[1:]
-    carried = carried_env(env)
-    if carried:
-        out["env"] = carried
+    block = {**{k: v for k, v in (saved or {}).items() if k not in NOT_KEPT}, **carried_env(env)}
+    if mode:
+        block = {k: v for k, v in block.items() if k not in OLDER_THAN_MODE}
+        block["CSA_GW_MODE"] = mode
+    if block:
+        out["env"] = block
     return out
 
 
@@ -129,7 +140,7 @@ KEEP_BACKUPS = 3
 
 
 def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
-              dry_run: bool = False) -> Result:
+              mode: str | None = None, dry_run: bool = False) -> Result:
     """Merge this server into Claude Desktop's config, preserving everything else.
 
     Raises `ValueError` on unreadable JSON rather than replacing it: a file that does not parse
@@ -153,14 +164,22 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
             raise ValueError(f"{path} could not be read as a JSON object, so it was left alone")
 
     servers = dict(existing.get("mcpServers") or {})
-    wanted = entry(env)
+    before = servers.get(SERVER_KEY)
+    saved = before.get("env") if isinstance(before, dict) else None
+    saved = saved if isinstance(saved, dict) else {}
+    wanted = entry(env, saved, mode)
+    block = wanted.get("env", {})
+    told = {"env": block,
+            "kept": tuple(sorted(k for k in block if k in saved and k not in carried_env(env)
+                                 and not (mode and k == "CSA_GW_MODE"))),
+            "removed": tuple(k for k in OLDER_THAN_MODE if mode and (k in saved or k in carried_env(env)))}
     changed = servers.get(SERVER_KEY) != wanted
     servers[SERVER_KEY] = wanted
     merged = {**existing, "mcpServers": servers}
     rendered = json.dumps(merged, indent=2) + "\n"
 
     if dry_run:
-        return Result(path=path, rendered=rendered, created=created, backup=None, changed=changed)
+        return Result(path=path, rendered=rendered, created=created, backup=None, changed=changed, **told)
 
     backup = None
     if not created and changed:
@@ -175,7 +194,7 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
     # full-Drive token, and rewriting is the only chance to tighten a file an older version left at 0644
     # (#192). `realpath`, so a config that is a link into somebody's dotfiles stays one.
     write_private(os.path.realpath(path), rendered.encode("utf-8"))
-    return Result(path=path, rendered=rendered, created=created, backup=backup, changed=changed)
+    return Result(path=path, rendered=rendered, created=created, backup=backup, changed=changed, **told)
 
 
 def _prune_backups(path: Path, newest: Path) -> None:

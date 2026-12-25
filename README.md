@@ -331,8 +331,8 @@ knobs because it does not need them.
 
 The claude.ai connector is the one that differs in substance: full `drive` access, plus
 `update_file`, `trash_file` and `share_file`, with no way to narrow any of it. This server has
-those three as well — the difference is that each is off until an operator names it, and refuses
-for any file the modify allowlist does not list.
+those three as well — the difference is that sharing is off until an operator turns it on, the other
+two can be switched off, and all three refuse a file outside the modify allowlist when one is set.
 
 This library needs full `drive` scope by design — it opens arbitrary files the user names, which
 `drive.file` cannot reach (`SECURITY.md`, *Scope breadth*). Having given up Google's upstream
@@ -385,12 +385,13 @@ Pick one when you install. Each includes the one before it:
 |---|---|
 | `safe` | read, and add: a new file, a copy, a comment or a reply. Nothing that exists is changed |
 | **`work`** (the default) | the above, plus edit content, delete tabs and ranges, resolve, edit and delete comments, and rename, move and trash files |
-| `admin` | the above, plus share files, change or remove access, answer access requests and protect ranges |
+| `admin` | the above, plus share files, change or remove access, and answer access requests |
 
-For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it for you. In other clients, set
+For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it for you and keeps the limits already saved there. In other clients, set
 `CSA_GW_MODE` in the server's `env` block. A refused action says which mode allows it.
 
-**Moving a file can change who sees it**, because it takes on its new folder's access. Work mode can move files.
+**Putting a file in a folder can share it**, because it takes on that folder's access. Safe mode can put a new file or
+a copy in a folder, and Work mode can also move one.
 
 If `CSA_GW_CAPABILITIES` or `CSA_GW_PROFILE` is also set, it comes first and the mode is ignored; the server says
 so. `CSA_GW_READ_ONLY=1` comes before all of them.

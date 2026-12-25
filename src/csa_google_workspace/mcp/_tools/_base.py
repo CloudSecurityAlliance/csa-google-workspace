@@ -127,7 +127,7 @@ def _recorded(fn, kwargs):
     except _LaterStepFailed as e:
         raise _refused(fn, started, e.__cause__, ToolError(str(e))) from e.__cause__
     except exc.ReadOnlyError as e:
-        raise _refused(fn, started, e, ToolError(f"server is read-only: {e}")) from e
+        raise _refused(fn, started, e, ToolError(f"not allowed: {e}")) from e
     except exc.NotFoundError as e:
         raise _refused(fn, started, e, ToolError(f"not found: {e}")) from e
     except exc.AccessError as e:

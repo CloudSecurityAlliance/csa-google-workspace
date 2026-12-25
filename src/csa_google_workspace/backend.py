@@ -1014,7 +1014,7 @@ class ApiBackend:
 
     def create_permission(self, file_id, *, email, role, permission_type="user", notify=True):
         # The one call in this backend that can move data OUT of the organisation, so it is
-        # gated by its own capability - on by default since v0.31.0 - and file-scoped.
+        # gated by its own capability, which the MCP server's default mode leaves out, and file-scoped.
         # See policy._GATES.
         #
         # sendNotificationEmail defaults to True on purpose: a share the recipient is told

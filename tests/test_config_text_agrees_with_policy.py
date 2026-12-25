@@ -55,7 +55,7 @@ class TestTheDefaultSentence:
     def test_the_excluded_ones_are_exactly_the_disabled_ones(self):
         assert DEFAULT_DISABLED, "an empty set would make the loop below check nothing"
         text = rendered()
-        excludes = text.split("which excludes", 1)[1].split("\n", 1)[0]
+        excludes = text.split("which excludes", 1)[1].split(". Of what", 1)[0]
         for capability in DEFAULT_DISABLED:
             assert f"`{capability}`" in excludes, f"{capability} is off by default, unmentioned"
 

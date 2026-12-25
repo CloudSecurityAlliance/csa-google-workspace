@@ -39,7 +39,7 @@ class CommentsMixin:
 
     def create_comment(self, content: str) -> Comment:
         if self.read_only:
-            raise exc.ReadOnlyError("workspace is read_only; cannot create a comment")
+            raise exc.ReadOnlyError("workspace is read-only; cannot create a comment")
         d = self._backend.create_comment(self.id, content)
         # Without the locate hook: a comment made this way belongs to no cell, and in a Sheet the hook
         # would download the workbook to find that out. If that failed, a posted comment would look failed.
@@ -101,7 +101,7 @@ class Document(CommentsMixin, PermissionsMixin, AccessProposalsMixin, LabelsMixi
 
     def _require_writable(self) -> None:
         if self.read_only:
-            raise exc.ReadOnlyError("workspace is read_only; content writes are disabled")
+            raise exc.ReadOnlyError("workspace is read-only; content writes are disabled")
 
     # ── File lifecycle ────────────────────────────────────────────────────────────────
     #

@@ -1,14 +1,18 @@
 """Safe, Work and Admin: what an install is for, in one setting (#570)."""
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import exceptions as exc
+from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import cli
 from csa_google_workspace.mcp._config import settings_from_env, startup_warnings
 from csa_google_workspace.mcp._resources import render_config, render_help
+from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import (
     ALL_CAPABILITIES,
     COMMENT_CREATE,
@@ -20,6 +24,7 @@ from csa_google_workspace.policy import (
     Policy,
     PolicyBackend,
 )
+from csa_google_workspace.workspace import Workspace
 
 SAFE = {COMMENT_CREATE, COMMENT_REPLY, FILE_CREATE}
 
@@ -28,6 +33,11 @@ def enabled(**env: str) -> frozenset[str]:
     policy = settings_from_env(env).policy
     assert policy is not None
     return policy.enabled
+
+
+def described(settings) -> dict:
+    result = asyncio.run(create_server(lambda: None, settings=settings).call_tool("describe_configuration", {}))
+    return result.structured_content if hasattr(result, "structured_content") else result[1]
 
 
 class TestWhatEachModeAllows:
@@ -87,6 +97,23 @@ class TestWhichSettingDecides:
     def test_read_only_still_wins(self):
         assert enabled(CSA_GW_MODE="admin", CSA_GW_READ_ONLY="1") == frozenset()
 
+    @pytest.mark.parametrize("also", [{}, {"CSA_GW_PROFILE": "full"}, {"CSA_GW_CAPABILITIES": "all"}])
+    def test_read_only_is_named_as_the_reason_a_mode_is_not_used(self, also):
+        settings = settings_from_env({"CSA_GW_MODE": "admin", "CSA_GW_READ_ONLY": "1", **also})
+        for text in (" ".join(startup_warnings(settings)), render_config(settings)):
+            assert "IGNORED" in text and "Remove CSA_GW_READ_ONLY" in text
+        out = described(settings)
+        assert (out["mode"], out["mode_ignored"], out["capabilities_enabled"]) == ("admin", True, [])
+
+    def test_read_only_alone_is_not_in_a_mode(self):
+        settings = settings_from_env({"CSA_GW_READ_ONLY": "1"})
+        assert settings.mode is None and described(settings)["mode_ignored"] is False
+        assert "mode: work" not in " ".join(startup_warnings(settings))
+
+    def test_default_in_a_list_means_work(self):
+        assert enabled(CSA_GW_CAPABILITIES="default") == MODES["work"]
+        assert enabled(CSA_GW_CAPABILITIES="default,file.share") == MODES["admin"]
+
     def test_the_library_keeps_its_own_default(self):
         """A developer passes the policy in code; the mode is for an install handed to a model."""
         assert Policy.default().enabled == set(ALL_CAPABILITIES)
@@ -96,7 +123,8 @@ class TestTheServerSaysWhichModeItIsIn:
     @pytest.mark.parametrize("env, mode", [({}, "work"), ({"CSA_GW_MODE": "safe"}, "safe")])
     def test_at_startup_and_in_the_configuration(self, env, mode):
         settings = settings_from_env(env)
-        assert f"mode: {mode}" in " ".join(startup_warnings(settings))
+        said = " ".join(startup_warnings(settings))
+        assert f"mode: {mode}" in said and ("(the default)" in said) == (not env)
         assert f"Mode: **{mode}**" in render_config(settings)
 
     def test_the_help_page_lists_every_mode(self):
@@ -120,6 +148,14 @@ class TestTheServerSaysWhichModeItIsIn:
         # Setting the mode does nothing while one of these is set, so the advice has to say so.
         for first in ("CSA_GW_READ_ONLY", "CSA_GW_CAPABILITIES", "CSA_GW_PROFILE"):
             assert first in str(refused.value)
+
+    def test_a_client_is_not_told_the_server_is_read_only_when_it_is_not(self):
+        files = {"f": {"id": "f", "name": "Doc", "mimeType": "application/vnd.google-apps.document"}}
+        settings = settings_from_env({})
+        server = create_server(lambda: Workspace(PolicyBackend(FakeBackend(files), settings.policy)), settings=settings)
+        with pytest.raises(ToolError) as refused:
+            asyncio.run(server.call_tool("share_file", {"fileId": "f", "emailAddress": "a@example.com"}))
+        assert "CSA_GW_MODE=admin" in str(refused.value) and "server is read-only" not in str(refused.value)
 
     def test_work_mode_and_the_content_manager_role_are_the_same_set(self):
         assert MODES["work"] == PROFILES["fileOrganizer"]
@@ -158,9 +194,57 @@ class TestConfigure:
         assert says in capsys.readouterr().err
         assert not config.exists()
 
-    def test_it_says_when_the_mode_it_wrote_will_not_be_used(self, config, capsys):
-        assert cli.main(["configure", "--mode", "safe"], {"CSA_GW_PROFILE": "full"}) == 0
-        assert "CSA_GW_MODE=safe is IGNORED" in capsys.readouterr().err
+    def saved(self, path, **env):
+        path.write_text(json.dumps({"mcpServers": {"csa-google-workspace": {"command": "x", "env": env}}}))
+
+    LIMITS = {"CSA_GW_ALLOWLIST_MODIFY": "https://docs.google.com/document/d/1oW1BM5UpGCiwuk8jLJWuou4BECe5INjI8T6rGnAj8x8/edit",
+              "HTTPS_PROXY": "http://proxy.example"}
+
+    @pytest.mark.parametrize("argv", [["--mode", "safe"], []])
+    def test_limits_already_saved_are_kept_and_named(self, config, argv, capsys):
+        self.saved(config, CSA_GW_MODE="safe", **self.LIMITS)
+        assert cli.main(["configure", *argv], {}) == 0
+        assert self.env_in(config) == {"CSA_GW_MODE": "safe", **self.LIMITS}
+        said = capsys.readouterr().err
+        assert "kept" in said and "CSA_GW_ALLOWLIST_MODIFY" in said and "Work mode" not in said
+
+    @pytest.mark.parametrize("older", [{"CSA_GW_PROFILE": "editor"}, {"CSA_GW_CAPABILITIES": "comment.create"}])
+    @pytest.mark.parametrize("where", ["saved", "shell"])
+    def test_choosing_a_mode_replaces_an_older_setting_and_says_so(self, config, older, where, capsys):
+        self.saved(config, **(older if where == "saved" else {}))
+        assert cli.main(["configure", "--mode", "work"], older if where == "shell" else {}) == 0
+        assert self.env_in(config) == {"CSA_GW_MODE": "work"}
+        said = capsys.readouterr().err
+        assert "removed" in said and next(iter(older)) in said
+
+    def test_read_only_is_kept_and_it_says_the_mode_is_not_used(self, config, capsys):
+        self.saved(config, CSA_GW_READ_ONLY="1")
+        assert cli.main(["configure", "--mode", "admin"], {}) == 0
+        assert self.env_in(config) == {"CSA_GW_MODE": "admin", "CSA_GW_READ_ONLY": "1"}
+        assert "CSA_GW_MODE=admin is IGNORED" in capsys.readouterr().err
+
+    def test_print_names_a_kept_value_that_is_not_ours_without_showing_it(self, config, capsys):
+        """`--print` output gets pasted into tickets, and a proxy address can hold a password."""
+        self.saved(config, HTTPS_PROXY="http://user:secret@proxy.example")
+        assert cli.main(["configure", "--print", "--mode", "safe"], {}) == 0
+        said = capsys.readouterr().err
+        assert "HTTPS_PROXY" in said and "secret" not in said
+
+    def test_a_demo_recipient_is_not_kept(self, config):
+        self.saved(config, CSA_GW_DEMO_SHARE="someone@example.com")
+        assert cli.main(["configure", "--mode", "safe"], {}) == 0
+        assert self.env_in(config) == {"CSA_GW_MODE": "safe"}
+
+    def test_a_mistyped_mode_in_the_shell_can_be_put_right(self, config):
+        assert cli.main(["configure", "--mode", "safe"], {"CSA_GW_MODE": "sfae"}) == 0
+        assert self.env_in(config) == {"CSA_GW_MODE": "safe"}
+
+    def test_a_setting_that_would_stop_the_server_is_not_written(self, config, capsys):
+        assert cli.main(["configure"], {"CSA_GW_MODE": "sfae"}) == 1
+        assert "CSA_GW_MODE" in capsys.readouterr().err and not config.exists()
+
+    def test_help_works_whatever_is_set(self):
+        assert cli.main(["--help"], {"CSA_GW_MODE": "sfae"}) == 0
 
     def test_with_nothing_set_it_says_work_mode(self, config, capsys):
         assert cli.main(["configure"], {}) == 0
