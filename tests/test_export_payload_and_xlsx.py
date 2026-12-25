@@ -120,9 +120,9 @@ class TestExcel:
         assert (tmp_path / "r.xlsx").read_text() == "mine"
         assert "already existed" in out["detail"]
 
-    def test_control_characters_are_stripped_not_fatal(self, tmp_path):
+    def test_control_characters_are_not_fatal(self, tmp_path):
         """Reviewer text is arbitrary human input. openpyxl raises IllegalCharacterError on
-        control characters, so the tool strips them - a register that refuses to be written
+        control characters, so none may reach it - a register that refuses to be written
         because somebody pasted from a terminal is no register at all."""
         out = call(build(HOSTILE), destination="xlsx", path=str(tmp_path / "h.xlsx"))
         openpyxl = pytest.importorskip("openpyxl")

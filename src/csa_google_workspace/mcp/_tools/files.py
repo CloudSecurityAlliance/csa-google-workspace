@@ -174,7 +174,7 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             query=query, file_ids=fileIds, subject=subject, limit=limit,
             include_comments=includeComments, order_by=orderBy)
         # Here as well as on the way out, because a file or a Sheet never goes back through there (#501).
-        inv.rows = _untrusted.scrub(inv.rows)
+        inv.rows = _untrusted.for_a_file(inv.rows)
         out = inventory_out(inv, destination=destination)
         out["detail"] = (f"{inv.reached} file(s) reached, {len(inv.unreachable)} unreachable, "
                          f"as of {inv.generated_at}.")

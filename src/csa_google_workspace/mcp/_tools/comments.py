@@ -289,8 +289,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                    user. The register arrives FORMATTED - header fill, frozen top row,
                    autofilter, column widths, and dropdowns on the decision columns.
                    `sheetName` names the file, `tabName` the tab inside it (default
-                   "Comments"). Needs `file.create` and `content.write`, and
-                   the new sheet must be reachable by the modify allowlist.
+                   "Comments"). Needs `file.create`. The modify allowlist doesn't
+                   limit new files.
           "file"   writes a .csv on this machine and returns `written_path`.
           "xlsx"   writes a formatted .xlsx REGISTER on this machine - frozen header, filter,
                    sized and wrapped columns, and the columns that are empty for this file
@@ -352,7 +352,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                 contexts = getter(comments, paragraphs=contextParagraphs)
         columns, rows, caveats = _export.comment_rows(doc, comments, contexts)
         # Here as well as on the way out, because a file or a Sheet never goes back through there (#501).
-        rows = _untrusted.scrub(rows)
+        rows = _untrusted.for_a_file(rows)
 
         # `rows` ONLY for destination="rows". A file or sheet destination that also
         # returned every row blew the response limit on a 205-comment document - 171,707
@@ -374,7 +374,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, rows)
         elif destination == "sheet":
-            name = sheetName or _untrusted.neutralise(f"Comments on {doc.name}")
+            name = sheetName or _export.one_line(f"Comments on {doc.name}")
             tab = tabName or "Comments"
             if _export.xlsx_supported():
                 # Upload a formatted workbook and let Drive convert it. Sheets accepts neither

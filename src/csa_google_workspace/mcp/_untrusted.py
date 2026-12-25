@@ -42,6 +42,8 @@ stopped matching the code.
 So it runs once, in `_tools._base._errors`, which every tool passes through, walking the returned
 structure. `tests/test_sign_in_tools_explain_themselves.py` asks the running server whether that is
 still true: three modules were outside it until v0.56, while this paragraph said none could be (#516).
+Rows written to a file or a Sheet never come back through there, so the two export tools also call
+`for_a_file` before writing (#501).
 
 ## Why `\\t`, `\\n` and `\\r` are kept, and the residual that leaves
 
@@ -73,6 +75,7 @@ from typing import Any
 # which is not something a person writing "can I have access please" does by accident.
 _CONTROLS: dict[int, str] = {code: chr(0x2400 + code) for code in range(0x20) if code not in (0x09, 0x0A, 0x0D)}
 _CONTROLS[0x7F] = "\N{SYMBOL FOR DELETE}"
+_CONTROLS[0x0B] = "\n"       # how Google Docs stores a line break made with Shift+Enter
 # Each of these is ESC and a letter in one character, so show it as that. Not 0x85: it is a line break.
 _CONTROLS |= {code: "\N{SYMBOL FOR ESCAPE}" + chr(code - 0x40) for code in range(0x80, 0xA0) if code != 0x85}
 
@@ -100,6 +103,20 @@ def capped(text: str, limit: int = MAX_REQUEST_MESSAGE) -> str:
     if len(text) <= limit:
         return text
     return text[:limit] + f"… [truncated: {len(text)} characters total, {limit} shown]"
+
+
+def for_a_file(rows: list[dict]) -> list[dict]:
+    """`scrub`, for rows about to be written to a file or a Sheet, which never pass the boundary (#501).
+
+    A lone carriage return is shown too. The reason for keeping it in a tool result is the CSV's own
+    line endings, and those are added after this."""
+    def one(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.replace("\r\n", "\n").replace("\r", "\N{SYMBOL FOR CARRIAGE RETURN}")
+        if isinstance(value, dict):
+            return {one(key): one(item) for key, item in value.items()}
+        return [one(item) for item in value] if isinstance(value, (list, tuple)) else value
+    return [one(row) for row in scrub(rows)]
 
 
 def scrub(value: Any) -> Any:

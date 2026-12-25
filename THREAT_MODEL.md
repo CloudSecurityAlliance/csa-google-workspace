@@ -344,7 +344,7 @@ patching one instance. Ordered by value per unit of effort.
 | Bound exception messages at the raise site (count plus one example, not the full list) and add `ConflictError` to the translated ladder | T39 | yes | S |
 | Assert granted OAuth scopes are a **subset** of the read-only set rather than excluding four known write scopes | T9 | yes | S |
 | Decide T38 explicitly: gate `addParents`/`removeParents` as a sharing operation, or correct the ladder claim in the spec | T4,T38 | yes | M |
-| Make `create_file` file-scoped, so the modify allowlist bounds where content can be staged | T24 | partial | M |
+| ~~Make `create_file` file-scoped, so the modify allowlist bounds where content can be staged~~ Decided against in #491: neither a new file nor a copy changes an existing one. A widely shared folder is refused instead (#571) | T24 | partial | M |
 | Test security properties against fixtures that can actually produce the failing value; `FakeBackend` cannot carry tab titles, so `test_logging_level.py` covers nothing | T8,T39 | partial | M |
 | Prefer removing a surface to configuring it — the two strongest controls in this codebase (deleting `valueInputOption`, never requesting the label write scope) cannot drift because nothing is left to describe | T15,T2 | partial | M |
 | Ship the structured allow/deny model (`TODO.md:460-524`) with rules resolved deepest-first from a flat committed id list, not live folder traversal | T1,T12,T14 | partial | L |

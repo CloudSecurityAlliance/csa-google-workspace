@@ -50,7 +50,8 @@
   register's `created_time` column was removed or reformatted.
 - **Exported comments and inventories are cleaned like everything else a tool returns** (#501). Hidden terminal codes are made
   visible in a file or a Google Sheet too. They were already in the replies you see. A formatted register now has a note on
-  its `text` heading saying who wrote it.
+  its `text` and `quoted_text` headings saying who wrote them.
+- A line break made with Shift+Enter in a Google Doc arrives as a line break. It was shown as `␋`.
 - **A document title holding a hidden control character no longer makes an `.xlsx` that won't open.**
 - **`comments_by_cell` reports a lost connection** instead of answering that a cell has no comments.
 - **`apply_comment_actions` no longer says "nothing was changed" about a row whose answer was lost.** It says the row may

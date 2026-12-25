@@ -7,7 +7,7 @@ import io
 import openpyxl
 import pytest
 
-from csa_google_workspace import Workspace
+from csa_google_workspace import Workspace, _export
 from csa_google_workspace.backend import FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
@@ -25,6 +25,8 @@ def server(tmp_path):
                          "quotedFileContent": {"value": HIDDEN}, "createdTime": "2026-08-20T10:00:00Z",
                          "modifiedTime": "2026-08-20T10:00:00Z",
                          "replies": [{"id": "r1", "content": "Two\nlines\tand a tab",
+                                      "author": {"displayName": "Them"}},
+                                     {"id": "r2", "content": "Shift\x0bEnter, Windows\r\nbreak, real\rfake",
                                       "author": {"displayName": "Them"}}]}]})
     settings = settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path)})
     return create_server(lambda: Workspace(backend), settings=settings), backend
@@ -57,6 +59,21 @@ def test_hidden_terminal_codes_are_made_visible(tmp_path, tool, destination, arg
     assert SHOWN in text and not any(c in text for c in "\x1b\x9b\x07")
 
 
+@pytest.mark.parametrize("destination", ["file", "xlsx", "sheet"])
+def test_line_breaks_survive_and_a_lone_return_cannot_overwrite_its_line(tmp_path, destination):
+    text = exported(tmp_path, "export_comments", destination, fileId=DOC)
+    assert "Shift\nEnter, Windows\nbreak, real␍fake" in text
+
+
+def test_names_made_from_the_title_hold_no_control_characters(tmp_path):
+    app, backend = server(tmp_path)
+    out = call(app, "export_comments", fileId=DOC, destination="sheet")
+    assert backend._files[out["sheet_id"]]["name"] == "Comments on Draft Looks fine[2K[1A2J"
+    out = call(app, "export_comments", fileId=DOC, destination="xlsx")
+    assert openpyxl.load_workbook(out["written_path"]).active.title == "Draft Looks fine2K1A2J"
+    assert _export.one_line("a\tb\nc\x85d") == "a b cd"
+
+
 def test_ordinary_text_is_left_alone(tmp_path):
     assert "Two\nlines\tand a tab" in exported(tmp_path, "export_comments", "file", fileId=DOC)
 
@@ -75,5 +92,6 @@ def test_a_formatted_register_says_who_wrote_the_text(tmp_path):
     """It is passed on to people who weren't there when it was exported."""
     app, _ = server(tmp_path)
     out = call(app, "export_comments", fileId=DOC, destination="xlsx")
-    heading = next(c for c in openpyxl.load_workbook(out["written_path"]).active[1] if c.value == "text")
-    assert "people who commented" in heading.comment.text
+    notes = {c.value for c in openpyxl.load_workbook(out["written_path"]).active[1]
+             if c.comment and "people who commented" in c.comment.text}
+    assert notes == {"text", "quoted_text"}
