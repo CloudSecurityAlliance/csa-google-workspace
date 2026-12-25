@@ -114,7 +114,7 @@ def _recorded(fn, kwargs):
         # caller who asked for a tab name that already exists saw "Error executing tool
         # add_tab" and never learned the name had clashed. Both halves fixed by one line.
         raise _refused(fn, started, e, ToolError(f"conflict: {e}")) from e
-    except exc.UnsupportedOperation as e:
+    except (exc.UnsupportedOperation, exc.ConnectionProblemError, exc.OutcomeUnknownError) as e:
         raise _refused(fn, started, e, ToolError(str(e))) from e
     except exc.ApiError as e:
         # A Google 4xx that is not one of the typed cases above - most often a malformed

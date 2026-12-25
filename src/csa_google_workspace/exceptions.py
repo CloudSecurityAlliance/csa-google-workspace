@@ -109,6 +109,17 @@ class DetachedError(CsaWorkspaceError):
     backend attached and cannot be mutated. Fetch it via `Workspace.open(...).comments`."""
 
 
+class ConnectionProblemError(CsaWorkspaceError):
+    """Google could not be reached, or a read got no usable answer. Nothing was changed, so trying
+    again is safe."""
+
+
+class OutcomeUnknownError(CsaWorkspaceError):
+    """A change was sent and no usable answer came back, so it may have been made.
+
+    Never repeat it without looking first: a second comment, row or file, or a second sharing email."""
+
+
 class ApiError(CsaWorkspaceError):
     """Catch-all wrapper for an unclassified googleapiclient HttpError."""
 

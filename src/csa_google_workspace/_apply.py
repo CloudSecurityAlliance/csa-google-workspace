@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import exceptions as exc
 from ._export import ACTIONS, COLUMNS, COMPLETED, XLSX_SUFFIX
 from .auth import cache_version
 
@@ -538,6 +539,13 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                     f". ALREADY APPLIED on this row: {', '.join(did)} - that work is done and "
                     f"recorded in the register. Re-run to finish what is left; work already "
                     f"done is skipped, not repeated.")
+            elif isinstance(error, exc.OutcomeUnknownError) or (
+                    isinstance(error, exc.ApiError) and error.status >= 500):
+                # Google may have done it and lost the answer (#566).
+                text = text.rstrip(". ") + (
+                    ". This row may already be done in the document, and the register doesn't say so. "
+                    "Run it again without force: it checks the document first, so a reply that did "
+                    "arrive isn't posted twice.")
             elif "nothing" not in text.lower():
                 text += " Nothing on this row was changed."
             notes.append(f"{type(error).__name__}: {text}")

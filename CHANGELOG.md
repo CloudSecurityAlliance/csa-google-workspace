@@ -10,6 +10,17 @@
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
+## Unreleased
+
+### Fixed
+- **A change is sent to Google only once** (#566). If the connection dropped before Google answered, the network library
+  sent the request again by itself, so a comment, row, file or sharing email could be made twice while the tool reported
+  one. A read is still repeated, because that is harmless.
+- **A lost connection is explained.** For a change, the tool says it may have been made and to look first. For a read, it
+  says to try again. Before, the message was only "Error executing tool". A sign-in that ends partway through says so, too.
+- **`apply_comment_actions` no longer says "nothing was changed" about a row whose answer was lost.** It says the row may
+  have been done, and that running it again won't post the same reply twice.
+
 ## 2026-12-23 — v0.56.0 (attached comments, suggestions, and a security audit)
 
 ### Security

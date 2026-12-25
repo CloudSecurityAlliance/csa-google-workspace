@@ -6,10 +6,22 @@ tells you WHICH labels are on a file, as opaque ids; only this API can say what 
 called. Laziness matters more here than elsewhere - a deployment that never asks about labels
 never builds the client and never notices the API is switched off.
 """
-from googleapiclient.discovery import build as _default_build
+import httplib2
+from googleapiclient.discovery import build
+
+from ._transport import SendOnceHttp
 
 _SPECS = {"drive": "v3", "docs": "v1", "sheets": "v4", "slides": "v1",
           "drivelabels": "v2"}
+
+
+def _default_build(name, version, credentials=None):
+    """Google's own client, sending each change once. Replacing only the part that sends keeps
+    everything Google does with the credentials, and fails loudly if that part is ever renamed."""
+    client = build(name, version, credentials=credentials)
+    assert isinstance(client._http.http, httplib2.Http)  # nosec B101
+    client._http.http = SendOnceHttp()
+    return client
 
 
 class ServiceRegistry:
