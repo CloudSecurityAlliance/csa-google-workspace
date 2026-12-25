@@ -21,6 +21,7 @@ import pytest
 
 from csa_google_workspace import Workspace
 from csa_google_workspace.backend import ApiBackend, FakeBackend
+from csa_google_workspace.mcp._schemas import protected_ranges_out
 from csa_google_workspace.restrictions import FileRestrictions, SharedDrive
 
 DOC = "application/vnd.google-apps.document"
@@ -80,6 +81,24 @@ class TestProtectedRanges:
             protectedRangeId=1, range={"sheetId": 0})}).open(S)
         assert doc.protected_ranges[0].enforced is True
 
+    def test_a_range_or_a_hole_without_an_end_is_still_told(self):
+        """Google gives "from row 3 on" with no end. A1 needs the tab's size to say it, and a hole that
+        isn't told makes the tab look locked."""
+        raw = self.grid(protectedRangeId=1, range={"startRowIndex": 20},
+                        unprotectedRanges=[{"startRowIndex": 30}, {"startColumnIndex": 1}])
+        about = raw["sheets"][0]["properties"]
+        about["gridProperties"] = {"rowCount": 100, "columnCount": 4}
+        got = ws(spreadsheets={S: raw}).open(S).protected_ranges
+        assert got[0].a1_range == "'Budget'!21:100"
+        assert got[0].unprotected == ("'Budget'!31:100", "'Budget'!B:D")
+        out = protected_ranges_out(S, got)
+        assert out["ranges"][0]["unprotected"] == ["'Budget'!31:100", "'Budget'!B:D"]
+        assert "`unprotected`" in out["detail"]
+        # Without the size it can't be said, and that is not the same as "nothing is open".
+        del about["gridProperties"]
+        got = ws(spreadsheets={S: raw}).open(S).protected_ranges
+        assert got[0].unprotected == ("part of 'Budget' that can't be written as a range",) * 2
+
     def test_a_sheet_with_no_protection_reports_an_empty_list(self):
         doc = ws(spreadsheets={S: {"sheets": [
             {"properties": {"sheetId": 0, "title": "Budget"}}]}}).open(S)
@@ -105,6 +124,8 @@ class TestProtectedRanges:
         "warningOnly",
         "requestingUserCanEdit",
         "editors(",
+        "unprotectedRanges,",
+        "gridProperties(rowCount,columnCount)",      # to say how far a range without an end goes
     ])
     def test_the_field_mask_actually_requests_them(self, fragment):
         """`FakeBackend` never sees a mask, so nothing above would catch the real backend

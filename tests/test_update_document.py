@@ -173,7 +173,7 @@ def test_the_ids_in_a_dropdown_change_are_not_field_names():
 
 
 def test_every_field_an_edit_can_carry_is_either_offered_or_held_back():
-    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text("utf-8"))["schemas"]
     types, names = set(), set()
 
     def follow(node):
@@ -403,7 +403,7 @@ def test_everything_missing_is_named_at_once():
 
 def test_every_field_is_asked_for_or_known_to_be_safe_to_leave_out():
     """Compared with Google's own description, so a field it adds is looked at before it can be sent."""
-    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text("utf-8"))["schemas"]
     given = {kind: set(api[api["Request"]["properties"][kind]["$ref"]]["properties"]) for kind in docs_edits.KINDS}
     for part, name in {"range": "Range", "location": "Location", "endOfSegmentLocation": "EndOfSegmentLocation",
                        "tableStartLocation": "Location", "sectionBreakLocation": "Location", "tableRange": "TableRange",
@@ -433,7 +433,7 @@ def test_every_field_is_asked_for_or_known_to_be_safe_to_leave_out():
     ("Location", "segmentId", "An empty segment ID signifies the document's body")])
 def test_the_defaults_we_state_are_the_ones_google_describes(schema, field, words):
     """The rest were measured: `test_google_fills_in_what_an_edit_leaves_out_live`."""
-    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text("utf-8"))["schemas"]
     assert words in api[schema]["properties"][field]["description"]
 
 
@@ -468,7 +468,7 @@ def test_only_documents(kind):
 
 
 def test_every_kind_google_has_is_either_offered_or_left_out_for_a_reason():
-    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text("utf-8"))["schemas"]
     ours, out = set(docs_edits.KINDS), set(docs_edits.LEFT_OUT)
     assert not ours & out and ours | out == set(api["Request"]["properties"])
 

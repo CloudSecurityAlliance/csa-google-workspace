@@ -95,14 +95,14 @@ class TestNamingAProtectedRange:
         no row or column indices. Rendering it `A1:A1` would report a whole-sheet lock as a
         single cell, which is the difference between "you cannot edit this" and "you cannot
         edit one cell"."""
-        from csa_google_workspace.documents.sheet import _grid_to_a1
+        from csa_google_workspace.sheet_structure import grid_to_a1
 
-        assert _grid_to_a1({}, "Sheet1") != "Sheet1!A1:A1"
+        assert grid_to_a1({}, "Sheet1") == "'Sheet1'"
 
     def test_nothing_at_all_is_none(self):
-        from csa_google_workspace.documents.sheet import _grid_to_a1
+        from csa_google_workspace.sheet_structure import grid_to_a1
 
-        assert _grid_to_a1({}, None) is None
+        assert grid_to_a1({}, None) is None
 
 
 class TestTwoBlanksThatMeanDifferentThings:

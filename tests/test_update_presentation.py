@@ -16,7 +16,7 @@ from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import PolicyBackend
 
 DECK, DOC, G = "p" * 30, "d" * 30, "application/vnd.google-apps."
-API = json.loads((Path(__file__).parents[1] / "specs/slides-v1-discovery.json").read_text())["schemas"]
+API = json.loads((Path(__file__).parents[1] / "specs/slides-v1-discovery.json").read_text("utf-8"))["schemas"]
 ALL = {"type": "ALL"}
 CELL = {"rowIndex": 0, "columnIndex": 0}
 RANGE = {"location": CELL, "rowSpan": 1, "columnSpan": 2}

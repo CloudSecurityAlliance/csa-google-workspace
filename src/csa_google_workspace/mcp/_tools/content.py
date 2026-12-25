@@ -183,6 +183,9 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         and then goes through, so it is not protection — report it as a caution, never as a
         block. `enforced` is the field to branch on, and it is the inverse, precomputed.
 
+        `unprotected` lists the parts INSIDE a protected range that it leaves open. A write there
+        goes through unless another protected range covers it. Say so when you say what is locked.
+
         `requesting_user_can_edit` is the effective answer for the signed-in user and is not
         derivable from `editors`: a range may permit a domain, a group, or nobody.
 

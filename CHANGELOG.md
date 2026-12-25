@@ -24,10 +24,14 @@
 - **`update_presentation` builds and edits slides** (#595): add, copy, move and delete slides; text boxes, shapes, tables and lines;
   text and its style; places, groups and alt text. Google makes all of the list or none. Pictures, charts and videos are refused,
   because Google fetches them from outside the deck. A picture already in the deck can be copied.
+- **`read_spreadsheet_structure` shows what a spreadsheet is made of** (#597): each tab's size, and its tables, charts, named and
+  protected ranges, filters, conditional formats, merged cells and more, each with its id and range.
 - **`insert_text`, `delete_range` and `insert_slide_text` take a `revisionId`** (#588, #593). Google then refuses the edit if the document has changed
   since the position was read, instead of editing the wrong place.
 
 ### Fixed
+- `list_protected_ranges` writes a whole column as `A:A` and a whole row as `3:3`, not `A` and `3`, and doubles an apostrophe in
+  a tab's name, as a spreadsheet does. It also says what in a protected range is left open, in `unprotected` (#597).
 - **A refusal always says why** (#589). A comment that was too long, too many requests, and a Google service that is
   switched off all came back as "Error executing tool", with the reason left out.
 - `insert_text` no longer advises replacing text with a deletion and an insertion, which could remove the wrong words.

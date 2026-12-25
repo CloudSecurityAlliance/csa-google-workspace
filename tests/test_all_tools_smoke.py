@@ -119,6 +119,7 @@ ARGS: dict[str, dict] = {
     "read_ranges":           {"fileId": SHEET, "a1Ranges": ["Tab1"]},
     "read_document_structure": {"fileId": DOC},
     "read_presentation_structure": {"fileId": DECK},
+    "read_spreadsheet_structure": {"fileId": SHEET},
     "update_presentation":   {"fileId": DECK, "revisionId": "r1", "requests": [
         {"deleteObject": {"objectId": "nothing"}}]},
     "update_document":       {"fileId": DOC, "revisionId": "r1", "requests": [

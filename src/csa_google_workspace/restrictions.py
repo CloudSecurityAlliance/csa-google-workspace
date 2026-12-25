@@ -57,6 +57,7 @@ class ProtectedRange:
     editor_users: tuple[str, ...] = ()
     editor_groups: tuple[str, ...] = ()
     domain_users_can_edit: bool | None = None
+    unprotected: tuple[str, ...] = ()           # what in it anybody may still edit
 
     @property
     def enforced(self) -> bool:
@@ -72,7 +73,8 @@ class ProtectedRange:
 
     @classmethod
     def from_api(cls, raw: dict, *, tab_id: int | None = None,
-                 tab_title: str | None = None, a1_range: str | None = None) -> ProtectedRange:
+                 tab_title: str | None = None, a1_range: str | None = None,
+                 unprotected: tuple[str, ...] = ()) -> ProtectedRange:
         editors = raw.get("editors") or {}
         return cls(
             protected_range_id=raw.get("protectedRangeId"),
@@ -85,7 +87,7 @@ class ProtectedRange:
             named_range_id=raw.get("namedRangeId"),
             editor_users=tuple(editors.get("users") or ()),
             editor_groups=tuple(editors.get("groups") or ()),
-            domain_users_can_edit=editors.get("domainUsersCanEdit"),
+            domain_users_can_edit=editors.get("domainUsersCanEdit"), unprotected=unprotected,
         )
 
 

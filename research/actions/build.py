@@ -164,7 +164,7 @@ HAVE = {  # action -> tool(s) here
     "documents.batchUpdate": "through the update types below",
     "spreadsheets.batchUpdate": "through the update types below",
     "presentations.batchUpdate": "through the update types below",
-    "spreadsheets.get": "list_tabs, list_notes, list_protected_ranges", "spreadsheets.values.get": "read_range",
+    "spreadsheets.get": "list_tabs, list_notes, list_protected_ranges, read_spreadsheet_structure", "spreadsheets.values.get": "read_range",
     "spreadsheets.values.batchGet": "read_ranges",
     "spreadsheets.values.update": "update_cells", "spreadsheets.values.append": "append_rows",
     "spreadsheets.values.clear": "clear_cells", "presentations.get": "list_slides, read_presentation_structure, read_file_content",

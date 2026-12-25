@@ -570,6 +570,61 @@ def test_update_presentation_builds_and_changes_slides_live():
         assert [s.object_id for s in d.slides] == [first]
 
 
+def test_spreadsheet_structure_live():
+    """One of most kinds of part, and a revision that moves with every edit, at once."""
+    ws = _ws()
+    with _throwaway(ws, "spreadsheet", "E2E-SheetStructure-THROWAWAY") as fid:
+        s = ws.open(fid)
+
+        def grid(r1, r2, c1, c2):
+            return {"sheetId": s.structure().tabs[0].sheet_id, "startRowIndex": r1, "endRowIndex": r2,
+                    "startColumnIndex": c1, "endColumnIndex": c2}
+
+        s.update("A1", [["Name", "Cost"], ["a", 1], ["b", 2]])
+        before = s.structure().revision_id
+        table, merged, rule = grid(0, 3, 0, 2), grid(6, 8, 0, 2), grid(1, 3, 1, 2)
+        s.batch_update([
+            {"addTable": {"table": {"name": "Budget", "range": table, "rowsProperties": {
+                "footerColorStyle": {"themeColor": "ACCENT1"}}}}},
+            {"mergeCells": {"range": merged, "mergeType": "MERGE_ALL"}},
+            {"addNamedRange": {"namedRange": {"name": "costs", "range": rule}}},
+            {"addConditionalFormatRule": {"index": 0, "rule": {"ranges": [rule], "booleanRule": {
+                "condition": {"type": "NUMBER_GREATER", "values": [{"userEnteredValue": "1"}]},
+                "format": {"textFormat": {"bold": True}}}}}},
+            {"addChart": {"chart": {
+                "spec": {"title": "Costs", "basicChart": {
+                    "chartType": "COLUMN", "series": [{"series": {"sourceRange": {"sources": [grid(0, 3, 1, 2)]}}}]}},
+                "position": {"overlayPosition": {"anchorCell": {
+                    "sheetId": table["sheetId"], "rowIndex": 2, "columnIndex": 4}}}}}}])
+        got = s.structure()
+        parts = {p.kind: p for p in got.tabs[0].parts}
+        assert parts["table"].name == "Budget" and parts["table"].ranges[0].grid == table
+        assert [c.name for c in parts["table"].columns] == ["Name", "Cost"]
+        assert parts["table"].about == "its last row is a footer"
+        assert parts["merge"].ranges[0].grid == merged and parts["named_range"].ranges[0].grid == rule
+        assert parts["conditional_format"].about == "NUMBER_GREATER 1"
+        assert parts["chart"].about == "COLUMN" and parts["chart"].anchor == "'Sheet1'!E3"
+        seen = [before, got.revision_id]
+        for n in range(3):
+            s.update("D1", [[str(n)]])
+            seen.append(s.structure().revision_id)
+        assert None not in seen and len(set(seen)) == len(seen)
+        assert s.structure().revision_id == seen[-1]                            # and not without one
+        s.create_comment("a comment is not an edit")
+        assert s.structure().revision_id == seen[-1]
+        # A tab whose number isn't 0, and a hole in its protection.
+        s.batch_update([
+            {"addSheet": {"properties": {"sheetId": 42, "title": "Kim's"}}},
+            {"mergeCells": {"range": {**merged, "sheetId": 42}, "mergeType": "MERGE_ALL"}},
+            {"addProtectedRange": {"protectedRange": {"range": {"sheetId": 42}, "unprotectedRanges": [
+                {**rule, "sheetId": 42}]}}}])
+        parts = {p.kind: p for p in s.structure("Kim's").tabs[0].parts}
+        assert parts["merge"].ranges[0].grid == {**merged, "sheetId": 42}
+        assert parts["merge"].ranges[0].a1 == "'Kim''s'!A7:B8"
+        assert parts["protected_range"].ranges[0].a1 == "'Kim''s'"
+        assert parts["protected_range"].except_ranges[0].grid == {**rule, "sheetId": 42}
+
+
 def test_update_document_builds_a_page_live():
     """One list with an edit of most kinds, then the ones that need an id Google gave."""
     ws = _ws()
