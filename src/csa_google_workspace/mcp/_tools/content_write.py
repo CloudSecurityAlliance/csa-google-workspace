@@ -6,9 +6,10 @@ Shipped in the library since v0.2, and until now not exposed here, which is how
 Three tools rather than one per method, because the model does not need the whole surface:
 `replace_text` covers most real edits and is the safest shape (find/replace rather than
 character offsets), `append_text` covers "add to the end", and the per-type grid/slide writers
-cover what replace cannot express. Raw `batch_update` stays library-only on purpose — it is an
-arbitrary-mutation primitive, and SECURITY.md's advice to prefer the surgical form over raw
-index edits applies most to a caller that is a language model.
+cover what replace cannot express. For a Doc, `update_document` takes Google's own list of edits, but only
+the kinds named in `docs_edits.py`, and only against the revision that was read. Raw `batch_update` stays
+library-only on purpose: it is an arbitrary-mutation primitive, and SECURITY.md's advice to prefer the
+surgical form over raw index edits applies most to a caller that is a language model.
 
 Everything here needs the `content.write` capability *and* the file in the modify allowlist,
 both enforced below this layer by `PolicyBackend`.
@@ -529,7 +530,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`), deleteContentRange, insertDate,
-                    insertRichLink (to a Drive file), insertPageBreak, insertSectionBreak
+                    insertRichLink (to a Drive file; shows its title), insertPageBreak, insertSectionBreak
           style     updateTextStyle, updateParagraphStyle, updateNamedStyle, updateDocumentStyle,
                     updateSectionStyle, createParagraphBullets, deleteParagraphBullets
           table     insertTable, insertTableRow, insertTableColumn, deleteTableRow, deleteTableColumn,
@@ -537,9 +538,9 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
                     updateTableRowStyle, updateTableColumnProperties
           parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,
                     deletePositionedObject (a floating image), addDocumentTab, updateDocumentTabProperties
-          fields    createNamedRange, deleteNamedRange, replaceNamedRangeContent, createDropdownDefinition,
-                    updateDropdownDefinitionProperties, deleteDropdownDefinition, insertDropdown,
-                    updateDropdownProperties
+          fields    createNamedRange, deleteNamedRange and replaceNamedRangeContent (by `namedRangeId`
+                    only, from `made`), createDropdownDefinition, updateDropdownDefinitionProperties,
+                    deleteDropdownDefinition, insertDropdown, updateDropdownProperties
         Pictures, comments, suggestion decisions and deleting a tab are refused, and the refusal says why.
 
         TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text.

@@ -46,7 +46,10 @@ def check(requests: list[dict[str, Any]]) -> None:
     for i, request in enumerate(requests):
         if len(request) != 1 or not isinstance(next(iter(request.values())), dict):
             raise ValueError(f'request {i} must be one edit, such as {{"insertText": {{...}}}}')
-        kind = next(iter(request))
+        kind, body = next(iter(request.items()))
         if kind not in KINDS:
             why = LEFT_OUT.get(kind, "it isn't a kind of edit this server knows. Names are exact, such as insertText")
             raise exc.UnsupportedOperation(f"nothing was changed: request {i} is {kind}, and {why}.")
+        if kind in ("replaceNamedRangeContent", "deleteNamedRange") and not set(body) <= {"namedRangeId", "text"}:
+            raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
+                             "`tabsCriteria`. A name reaches every range that has it, in every tab.")

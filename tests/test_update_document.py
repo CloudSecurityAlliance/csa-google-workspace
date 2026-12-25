@@ -8,6 +8,7 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace, docs_edits
+from csa_google_workspace import exceptions as exc
 from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
@@ -98,6 +99,72 @@ def test_removing_needs_the_permission_to_delete_unless_only_suggested():
     call(backend, [DROP_ROW], writer, suggest=True)
     call(backend, [BOLD, DROP_ROW])
     assert len(backend._writes) == 2
+
+
+SWAP = {"replaceNamedRangeContent": {"namedRangeId": "n", "text": ""}}
+
+
+def test_emptying_a_named_range_is_deleting():
+    writer = {"CSA_GW_CAPABILITIES": "content.write"}
+    backend = fake()
+    policed = PolicyBackend(backend, settings_from_env(writer).policy)
+    mark = {"createNamedRange": {"name": "all", "range": {"startIndex": 1, "endIndex": 99}}}
+    with pytest.raises(ToolError, match="content.delete"):
+        call(backend, [mark, SWAP], writer)
+    with pytest.raises(exc.ReadOnlyError, match="content.delete"):
+        policed.docs_batch_update(DOC, [{"replace_named_range_content": {}}])
+    assert not backend._writes
+    call(backend, [SWAP], writer, suggest=True)
+    call(backend, [SWAP])
+    assert len(backend._writes) == 2
+
+
+@pytest.mark.parametrize("edit", [
+    {"replaceNamedRangeContent": {"namedRangeName": "all", "text": "x"}}, {"deleteNamedRange": {"name": "all"}},
+    {"replaceNamedRangeContent": {"namedRangeId": "n", "namedRangeName": "all", "text": "x"}},
+    {"replaceNamedRangeContent": {"namedRangeId": "n", "named_range_name": "all", "text": "x"}}])
+def test_a_named_range_is_changed_by_its_id_never_by_name(edit):
+    backend = fake()
+    with pytest.raises(ToolError, match="namedRangeId.*every tab"):
+        call(backend, [edit])
+    assert not backend._writes
+
+
+OPEN, SECRET = "o" * 30, "x" * 30
+LIMITED = {"CSA_GW_ALLOWLIST_READ": f"https://docs.google.com/document/d/{DOC}/edit\n"
+                                    f"https://docs.google.com/document/d/{OPEN}/edit"}
+
+
+def link(uri, **more):
+    return {"insertRichLink": {"location": {"index": 1}, "richLinkProperties": {"uri": uri, **more}}}
+
+
+@pytest.mark.parametrize("suggest", [False, True])
+@pytest.mark.parametrize("uri", [
+    f"https://docs.google.com/document/d/{SECRET}/edit", f"https://drive.google.com/open?id={SECRET}",
+    f"https://docs.google.com/document/d/{OPEN}/../{SECRET}/edit",
+    f"https://docs.google.com/document/d/{OPEN}/edit?id={SECRET}", "https://example.com/", "", None])
+def test_a_link_shows_the_files_title_so_the_file_must_be_readable(uri, suggest):
+    backend = fake()
+    with pytest.raises(ToolError, match="title"):
+        call(backend, [link(uri)], LIMITED, suggest=suggest)
+    assert not backend._writes
+
+
+def test_a_link_to_a_readable_file_is_fine():
+    backend = fake()
+    call(backend, [link(f"https://docs.google.com/document/d/{OPEN}/edit")], LIMITED)
+    call(backend, [link(f"https://drive.google.com/open?id={SECRET}")])
+    assert len(backend._writes) == 2
+    with pytest.raises(ToolError, match="title"):
+        call(backend, [{"insertRichLink": {"rich_link_properties": {"uri": SECRET}}}], LIMITED)
+    with pytest.raises(ToolError, match="title"):
+        call(backend, [{"insertRichLink": {}}], LIMITED)
+
+
+def test_the_library_needs_a_revision_too():
+    with pytest.raises(ValueError, match="revision_id"):
+        Workspace(fake()).open(DOC).update([BOLD], " ")
 
 
 def test_reading_only_refuses_it():

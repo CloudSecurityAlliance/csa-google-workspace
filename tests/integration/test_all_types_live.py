@@ -474,7 +474,8 @@ def test_update_document_builds_a_page_live():
         assert blocks["Title"].style == "HEADING_1" and blocks["First"].list_level == 0
         assert any(b.kind == "table" and (b.rows, b.columns) == (2, 2) for b in now.blocks)
         header = next(r["createHeader"]["headerId"] for r in replies if "createHeader" in r)
-        made = next(r["createDropdownDefinition"] for r in replies if "createDropdownDefinition" in r)["dropdownDefinition"]
+        made = next(r["createDropdownDefinition"] for r in replies if "createDropdownDefinition" in r)
+        made = made["dropdownDefinition"]
         place = {"index": blocks["Last"].start, "tabId": now.tab_id}
         yes, no = (o["optionId"] for o in made["dropdownDefinitionProperties"]["options"])
         d.update([{"insertText": {"text": "Draft", "location": {"segmentId": header, "index": 0, "tabId": now.tab_id}}},

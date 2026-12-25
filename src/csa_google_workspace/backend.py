@@ -403,7 +403,7 @@ class FakeBackend:
         # Seed an empty body too. A created file that cannot then be opened or written to is
         # not a useful double — the whole point of creating one is to use it next.
         if mime_type.endswith(".document"):
-            self._documents[file_id] = {"body": {"content": []}}
+            self._documents[file_id] = {"revisionId": "rev-1", "body": {"content": []}}
         elif mime_type.endswith(".spreadsheet"):
             self._spreadsheets[file_id] = {"sheets": [
                 {"properties": {"sheetId": 0, "title": "Sheet1"}}]}
