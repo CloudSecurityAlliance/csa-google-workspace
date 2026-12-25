@@ -391,8 +391,10 @@ For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it f
 saved there; it replaces a saved `CSA_GW_PROFILE` or `CSA_GW_CAPABILITIES`. In other clients, set
 `CSA_GW_MODE` in the server's `env` block. A refused action says which mode allows it.
 
-**Putting a file in a folder can share it**, because it takes on that folder's access. Safe mode can put a new file or
-a copy in a folder, and Work mode can also move one.
+**Putting a file in a folder can share it**, because it takes on that folder's access. So Safe and Work refuse a folder
+that would open the file to anyone with the link, a whole organisation, or somebody outside yours. Folders shared with
+named colleagues or a group in your organisation are allowed. If Google won't say who can open the folder, the file is
+put there and the result says it couldn't be checked.
 
 If `CSA_GW_CAPABILITIES` or `CSA_GW_PROFILE` is also set, it comes first and the mode is ignored; the server says
 so. `CSA_GW_READ_ONLY=1` comes before all of them.

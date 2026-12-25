@@ -34,6 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import _folder_sharing
 from . import exceptions as exc
 from .allowlist import Entry, Listing
 
@@ -103,14 +104,14 @@ CAPABILITY_NOTES: dict[str, tuple[str, str]] = {
     # move grants or revokes access with no `file.share` and no permission change visible on the
     # file itself.
     #
-    # Accepted rather than gated separately, because it is what Drive does and a human `writer`
-    # can already do it through the UI; splitting it out would make this ladder diverge from the
-    # Drive roles it deliberately mirrors. Drive's folder ACLs are the control.
+    # Not a capability of its own, because a human `writer` can already do it through the UI and
+    # this ladder mirrors Drive's roles. But without `file.share`, a folder that would open the
+    # file WIDELY is refused (#571, `_folder_sharing`). A folder shared with colleagues is not.
     #
     # The reversibility answer is qualified for the same reason: moving it back restores the
     # parent, but it does not un-happen the access somebody had while it sat elsewhere.
     FILE_UPDATE:     ("rename or move a file - and MOVING IT CHANGES WHICH FOLDER'S SHARING IT "
-                      "INHERITS, so it can grant or revoke access without touching permissions",
+                      "INHERITS, so it can grant or revoke access. A widely shared folder needs `file.share` too",
                       "the move, yes - move it back. The access it granted meanwhile, no"),
     FILE_TRASH:      ("put a file in the trash", "yes, 30 days - the owner can restore it"),
     COMMENT_EDIT:    ("edit an existing comment", "NO - Google keeps no visible edit history"),
@@ -601,6 +602,16 @@ class Policy:
                       modify=self.modify)
 
 
+# The calls that put a file in a folder, and the argument that names it.
+_PLACES = {"create_file": "parent_id", "copy_file": "parent_id", "update_file_metadata": "add_parent"}
+
+
+def _how_to_allow(capability: str) -> str:
+    return (f"It cannot be turned on from here. On the MCP server, an operator can allow it with "
+            f"CSA_GW_MODE={mode_for(capability)}, unless CSA_GW_READ_ONLY, CSA_GW_CAPABILITIES or "
+            f"CSA_GW_PROFILE is set, because those come first.")
+
+
 class PolicyBackend:
     """A `Backend` that refuses operations its `Policy` does not permit.
 
@@ -636,9 +647,7 @@ class PolicyBackend:
                     log.warning("policy denied %s: capability %r is disabled", name, capability)
                     raise exc.ReadOnlyError(
                         f"the {capability!r} capability is disabled for this server, so {name} "
-                        f"is refused. It cannot be turned on from here. On the MCP server, an operator can "
-                        f"allow it with CSA_GW_MODE={mode_for(capability)}, unless CSA_GW_READ_ONLY, "
-                        f"CSA_GW_CAPABILITIES or CSA_GW_PROFILE is set, because those come first.")
+                        f"is refused. {_how_to_allow(capability)}")
 
             scope = self._policy.scope_for(gate.access)
             if gate.file_scoped:
@@ -653,9 +662,13 @@ class PolicyBackend:
                     log.warning("policy denied %s on %s: outside the %s allowlist",
                                 name, file_id, gate.access)
                     raise self._denied(name, file_id, gate.access, scope)
-                return inner(*args, **kwargs)
 
+            note = self._check_folder(name, args, kwargs)
             result = inner(*args, **kwargs)
+            if note:
+                result = {**result, "accessNote": note}
+            if gate.file_scoped:
+                return result
             # A listing has no single file to check, so the *results* are filtered. Anything
             # outside the read scope is not merely unreadable — it must not be named either,
             # or search becomes a way to enumerate files the policy excludes.
@@ -663,6 +676,21 @@ class PolicyBackend:
 
         guarded.__name__ = name
         return guarded
+
+    def _check_folder(self, name: str, args: tuple, kwargs: dict) -> str | None:
+        """Refuse to share by putting a file in a widely shared folder (#571); a note if unknown."""
+        folder = kwargs.get(_PLACES.get(name, ""))
+        if not folder or self._policy.allows(FILE_SHARE):
+            return None
+        source = None if name == "create_file" else kwargs.get("file_id") or args[0]
+        who, note = _folder_sharing.check(self._inner, folder, source)
+        if who:
+            log.warning("policy denied %s: the folder is widely shared", name)
+            raise exc.ReadOnlyError(
+                f"that folder is open to {who}, and a file put there would be too. {FILE_SHARE!r} is "
+                f"disabled for this server, so {name} is refused and nothing was changed. Use another "
+                f"folder. {_how_to_allow(FILE_SHARE)}")
+        return note
 
     @staticmethod
     def _filter_listing(name: str, result: Any, scope: Scope) -> Any:

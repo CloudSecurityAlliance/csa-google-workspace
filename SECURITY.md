@@ -102,9 +102,11 @@ What it does about it, and what it does not:
   against Drive's own permissions.
   **What that leaves open.** Prompt injection is the case where the model does what you *could* do and did
   not intend, and Drive's permissions cannot tell the two apart. In Work mode an injected instruction cannot
-  use the sharing tools, but it can still edit, trash, and delete tabs and comments. It can also move a file into
-  a folder that more people can see. `safe` stops the edits, but not all sharing: a new file or a copy can still be
-  put in such a folder, and the modify list does not cover either. To protect documents you care about, limit what
+  use the sharing tools, but it can still edit, trash, and delete tabs and comments. `safe` stops
+  the edits. **A file also takes on its folder's access.** In both modes, a folder is refused if it would open the
+  file to anyone with the link, a whole organisation, or somebody outside yours (#571). Still possible: a folder
+  shared with named colleagues or with a group, whose members can't be seen, and a folder whose access Google
+  won't show, in which case the result says it couldn't be checked. To protect documents you care about, limit what
   it can read with `CSA_GW_ALLOWLIST_READ` and what it can change with `CSA_GW_ALLOWLIST_MODIFY`.
   Enforced as a **`Backend` wrapper** (`PolicyBackend`), not a check in the tool layer, so an
   embedder using the library directly gets the same guarantee, and there is one place to audit.

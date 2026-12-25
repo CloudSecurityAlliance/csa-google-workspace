@@ -28,6 +28,10 @@ _INPUT_REFUSED = frozenset({
 })
 
 
+# Drive documents these as a 403 as well as a 429. They say nothing about permission, and the folder
+# check (#571) goes ahead when Google says "you may not see this", so they must not look like it.
+_TOO_FAST = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
+
 # Failures from before anything was sent. `TransportError` is the sign-in being renewed, which
 # comes before the request, or after Google refused it.
 _NEVER_SENT = (NotSentError, TransportError)
@@ -105,6 +109,8 @@ def translate_http_error(err: HttpError) -> exc.CsaWorkspaceError:
         if reason == "SERVICE_DISABLED":
             # legacy format: message contains an activation URL; surface it whole.
             return exc.ServiceDisabledError(service="(see message)", activation_url=message)
+        if reason in _TOO_FAST:
+            return exc.RateLimitError(retry_after=_retry_after(err))
         if reason in _INPUT_REFUSED:
             return exc.InvalidInputError(message or reason)
         return exc.AccessError(message or "insufficient permission")

@@ -24,6 +24,10 @@
 - **`configure` keeps what is already saved.** It used to replace this server's whole settings block, which dropped file
   limits or read-only mode when they weren't also set in the shell. It now says what it kept. To remove a saved setting,
   edit the file. (The demo's two settings are still not kept.)
+- **A widely shared folder needs `file.share`** (#571). A file takes on its folder's access, so creating, copying or moving
+  one could share it even where sharing was off. That is now refused if it opens the file to anyone with the link, a whole
+  organisation, or somebody outside yours. Folders shared with named colleagues still work. If Google won't say who can
+  open the folder, it goes ahead and `access_note` in the result says so. `CSA_GW_MODE=admin` is not checked.
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.
 
 ### Added
@@ -40,6 +44,7 @@
   says to try again. Before, the message was only "Error executing tool". A sign-in that ends partway through says so, too.
 - **A tool that made its change and then failed says so.** Some tools change a file and then read it back. If the reading
   failed, the error could be taken to mean that nothing had happened.
+- Google's "too many requests" answer is recognised when it arrives as a 403. It was reported as a missing permission.
 - **`comments_by_cell` reports a lost connection** instead of answering that a cell has no comments.
 - **`apply_comment_actions` no longer says "nothing was changed" about a row whose answer was lost.** It says the row may
   have been done, and that running it again won't post the same reply twice.
