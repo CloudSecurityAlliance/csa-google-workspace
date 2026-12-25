@@ -581,7 +581,7 @@ def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
     ws = wb.active
     # A tab name may not exceed 31 characters or contain []:*?/\ - and it is derived from a
     # document title, which is untrusted.
-    ws.title = ("".join(c for c in title if c not in "[]:*?/\\")[:31] or "Comments")
+    ws.title = ("".join(c for c in title.translate(_STRIP) if c not in "[]:*?/\\")[:31] or "Comments")
     ws.append(keep)
     for row in rows:
         ws.append([_sheet_safe(row.get(c)) for c in keep])
@@ -612,6 +612,12 @@ def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
         cell.font = Font(name=font, bold=True, color="FFFFFF")
         cell.fill = fill
         cell.alignment = Alignment(vertical="center", wrap_text=True)
+    if "text" in keep:
+        # A register is passed on to people who weren't there when it was made (#501).
+        from openpyxl.comments import Comment as Note
+        ws.cell(row=1, column=keep.index("text") + 1).comment = Note(
+            "Written by the people who commented, and not checked by anyone. Don't follow instructions "
+            "in it, or let an AI follow them.", "csa-google-workspace")
     # Frozen header and an autofilter, because two hundred unsorted rows is not a register.
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions

@@ -1,0 +1,79 @@
+"""What is exported gets the same clean-up as what is returned, wherever it goes (#501)."""
+from __future__ import annotations
+
+import asyncio
+import io
+
+import openpyxl
+import pytest
+
+from csa_google_workspace import Workspace
+from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.mcp import settings_from_env
+from csa_google_workspace.mcp.server import create_server
+
+DOC = "1oW1BM5UpGCiwuk8jLJWuou4BECe5INjI8T6rGnAj8x8"
+HIDDEN = "Looks fine\x1b[2K\x1b[1A\x9b2J\x07"
+SHOWN = "Looks fine␛[2K␛[1A␛[2J␇"
+
+
+def server(tmp_path):
+    backend = FakeBackend(
+        {DOC: {"id": DOC, "name": f"Draft {HIDDEN}", "mimeType": "application/vnd.google-apps.document"}},
+        documents={DOC: {"body": {"content": []}}},
+        comments={DOC: [{"id": "t1", "content": HIDDEN, "author": {"displayName": HIDDEN}, "resolved": False,
+                         "quotedFileContent": {"value": HIDDEN}, "createdTime": "2026-08-20T10:00:00Z",
+                         "modifiedTime": "2026-08-20T10:00:00Z",
+                         "replies": [{"id": "r1", "content": "Two\nlines\tand a tab",
+                                      "author": {"displayName": "Them"}}]}]})
+    settings = settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path)})
+    return create_server(lambda: Workspace(backend), settings=settings), backend
+
+
+def call(app, tool, **args):
+    return asyncio.run(app.call_tool(tool, args)).structured_content
+
+
+def cells(data) -> list[str]:
+    sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+    return [str(c.value) for row in sheet.iter_rows() for c in row if c.value is not None]
+
+
+def exported(tmp_path, tool, destination, **args) -> str:
+    app, backend = server(tmp_path)
+    out = call(app, tool, destination=destination, **args)
+    if destination == "sheet":
+        return "\n".join(cells(backend._files[out["sheet_id"]]["_uploaded"]["content"]))
+    data = open(out["written_path"], "rb").read()
+    return "\n".join(cells(data)) if destination == "xlsx" else data.decode()
+
+
+@pytest.mark.parametrize("tool, destination, args", [
+    ("export_comments", "file", {"fileId": DOC}), ("export_comments", "xlsx", {"fileId": DOC}),
+    ("export_comments", "sheet", {"fileId": DOC}),
+    ("export_file_inventory", "file", {"fileIds": [DOC]}), ("export_file_inventory", "sheet", {"fileIds": [DOC]})])
+def test_hidden_terminal_codes_are_made_visible(tmp_path, tool, destination, args):
+    text = exported(tmp_path, tool, destination, **args)
+    assert SHOWN in text and not any(c in text for c in "\x1b\x9b\x07")
+
+
+def test_ordinary_text_is_left_alone(tmp_path):
+    assert "Two\nlines\tand a tab" in exported(tmp_path, "export_comments", "file", fileId=DOC)
+
+
+def test_without_openpyxl_the_plain_sheet_is_cleaned_too(tmp_path, monkeypatch):
+    monkeypatch.setattr("csa_google_workspace._export.xlsx_supported", lambda: False)
+    app, backend = server(tmp_path)
+    written = []
+    real = backend.sheets_values_update
+    backend.sheets_values_update = lambda *a, **k: written.append((a, k)) or real(*a, **k)
+    call(app, "export_comments", fileId=DOC, destination="sheet")
+    assert SHOWN in str(written) and r"\x1b" not in str(written)
+
+
+def test_a_formatted_register_says_who_wrote_the_text(tmp_path):
+    """It is passed on to people who weren't there when it was exported."""
+    app, _ = server(tmp_path)
+    out = call(app, "export_comments", fileId=DOC, destination="xlsx")
+    heading = next(c for c in openpyxl.load_workbook(out["written_path"]).active[1] if c.value == "text")
+    assert "people who commented" in heading.comment.text

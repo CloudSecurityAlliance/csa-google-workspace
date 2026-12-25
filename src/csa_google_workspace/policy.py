@@ -426,6 +426,8 @@ _GATES: dict[str, Gate] = {
     # it reads a source, so that source must be in the READ scope. The copy it produces is a
     # new file and therefore not in the modify allowlist either, so copying cannot be used to
     # obtain a writable duplicate of something unwritable.
+    # The modify list answers "which existing files may be changed?", and neither call changes one.
+    # So it does not limit copying (#491); switching `file.create` off does.
     "create_file": Gate(FILE_CREATE, MODIFY, file_scoped=False),
     "copy_file": Gate(FILE_CREATE, READ, file_scoped=True),
     # file lifecycle: all three are MODIFY and file-scoped. Sharing needs Admin mode; the other

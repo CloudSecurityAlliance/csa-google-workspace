@@ -819,9 +819,9 @@ READ_CALLS = {
 # CHECKED against is the source, which it only reads.
 #
 # That asymmetry with `create_file` (`access="modify"`, `file_scoped=False`) is deliberate as
-# far as the allowlist goes, and it is noted in #491 for the security-audit pass rather than
-# changed here: under READ=* with a narrow MODIFY list, `copy_file` can duplicate any readable
-# file, which is a creation the modify allowlist does not bound.
+# far as the allowlist goes, and was decided so in #491: under READ=* with a narrow MODIFY list,
+# `copy_file` can duplicate any readable file, which the modify allowlist does not bound.
+# `SECURITY.md` tells operators so.
 CREATES_WITHOUT_A_MODIFY_GATE = {
     "copy_file": lambda b: b.copy_file("f"),
 }

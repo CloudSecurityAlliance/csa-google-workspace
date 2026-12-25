@@ -18,6 +18,7 @@ from ...auth import cache_version
 from ...documents.doc import Doc
 from ...documents.sheet import Sheet
 from ...documents.slides import Slides
+from .. import _untrusted
 from .._schemas import (
     ActionRowOut,
     ApplyActionsOut,
@@ -350,6 +351,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             if getter is not None:
                 contexts = getter(comments, paragraphs=contextParagraphs)
         columns, rows, caveats = _export.comment_rows(doc, comments, contexts)
+        # Here as well as on the way out, because a file or a Sheet never goes back through there (#501).
+        rows = _untrusted.scrub(rows)
 
         # `rows` ONLY for destination="rows". A file or sheet destination that also
         # returned every row blew the response limit on a 205-comment document - 171,707
@@ -371,7 +374,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, rows)
         elif destination == "sheet":
-            name = sheetName or f"Comments on {doc.name}"
+            name = sheetName or _untrusted.neutralise(f"Comments on {doc.name}")
             tab = tabName or "Comments"
             if _export.xlsx_supported():
                 # Upload a formatted workbook and let Drive convert it. Sheets accepts neither
