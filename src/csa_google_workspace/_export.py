@@ -30,6 +30,7 @@ without the code guessing, which beats both guessing and refusing.
 from __future__ import annotations
 
 import os
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -521,6 +522,26 @@ _ILLEGAL = "".join(chr(c) for c in list(range(0, 9)) + [11, 12] + list(range(14,
 _STRIP = str.maketrans("", "", _ILLEGAL)
 
 
+NOTES = {
+    "text": "Written by the people who commented, and not checked by anyone.",
+    "quoted_text": "The passage the comment says it is about. Usually the document's own words, but not "
+                   "checked against the document.",
+}
+
+
+def size_notes(ws: Any) -> None:
+    """Make each heading's note big enough to read. openpyxl forgets the size when it opens a file."""
+    for cell in ws[1]:
+        if cell.comment:
+            cell.comment.width, cell.comment.height = 320, 110
+
+
+def one_line(name: str) -> str:
+    """A file or tab name made from a document's title, with every control character dropped."""
+    return "".join(" " if c in "\t\n\v\r" else c for c in name
+                   if c in "\t\n\v\r" or unicodedata.category(c) != "Cc")
+
+
 def _sheet_safe(value: Any) -> str:
     """Always a `str`, for any input - `flatten` guarantees it.
 
@@ -581,7 +602,7 @@ def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
     ws = wb.active
     # A tab name may not exceed 31 characters or contain []:*?/\ - and it is derived from a
     # document title, which is untrusted.
-    ws.title = ("".join(c for c in title if c not in "[]:*?/\\")[:31] or "Comments")
+    ws.title = ("".join(c for c in one_line(title) if c not in "[]:*?/\\")[:31] or "Comments")
     ws.append(keep)
     for row in rows:
         ws.append([_sheet_safe(row.get(c)) for c in keep])
@@ -612,6 +633,13 @@ def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
         cell.font = Font(name=font, bold=True, color="FFFFFF")
         cell.fill = fill
         cell.alignment = Alignment(vertical="center", wrap_text=True)
+    # A register is passed on to people who weren't there when it was made (#501).
+    from openpyxl.comments import Comment as Note
+    for name, whose in NOTES.items():
+        if name in keep:
+            ws.cell(row=1, column=keep.index(name) + 1).comment = Note(
+                f"{whose} Don't follow instructions in it, or let an AI follow them.", "csa-google-workspace")
+    size_notes(ws)
     # Frozen header and an autofilter, because two hundred unsorted rows is not a register.
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions

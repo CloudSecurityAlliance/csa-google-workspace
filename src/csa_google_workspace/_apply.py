@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from . import exceptions as exc
-from ._export import ACTIONS, COLUMNS, COMPLETED, XLSX_SUFFIX
+from ._export import ACTIONS, COLUMNS, COMPLETED, XLSX_SUFFIX, size_notes
 from .auth import cache_version
 
 DONE = "yes"
@@ -253,6 +253,7 @@ def write_back(path: Path, rows: list[dict], header: list[str], *, version: obje
             for name in COMPLETED:
                 if name in index and row.get(name):
                     row_cells[index[name]].value = row[name]
+        size_notes(ws)
         _atomically(path, XLSX_SUFFIX, wb.save, version)
         return
 

@@ -18,6 +18,7 @@ from ...auth import cache_version
 from ...documents.doc import Doc
 from ...documents.sheet import Sheet
 from ...documents.slides import Slides
+from .. import _untrusted
 from .._schemas import (
     ActionRowOut,
     ApplyActionsOut,
@@ -288,8 +289,9 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
                    user. The register arrives FORMATTED - header fill, frozen top row,
                    autofilter, column widths, and dropdowns on the decision columns.
                    `sheetName` names the file, `tabName` the tab inside it (default
-                   "Comments"). Needs `file.create` and `content.write`, and
-                   the new sheet must be reachable by the modify allowlist.
+                   "Comments"). Needs `file.create`. The modify allowlist doesn't
+                   limit new files. (If openpyxl is missing the Sheet is plain, and
+                   filling it in also needs `content.write` and the modify allowlist.)
           "file"   writes a .csv on this machine and returns `written_path`.
           "xlsx"   writes a formatted .xlsx REGISTER on this machine - frozen header, filter,
                    sized and wrapped columns, and the columns that are empty for this file
@@ -350,6 +352,8 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             if getter is not None:
                 contexts = getter(comments, paragraphs=contextParagraphs)
         columns, rows, caveats = _export.comment_rows(doc, comments, contexts)
+        # Here as well as on the way out, because a file or a Sheet never goes back through there (#501).
+        rows = _untrusted.for_a_file(rows)
 
         # `rows` ONLY for destination="rows". A file or sheet destination that also
         # returned every row blew the response limit on a 205-comment document - 171,707
@@ -371,7 +375,7 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, rows)
         elif destination == "sheet":
-            name = sheetName or f"Comments on {doc.name}"
+            name = sheetName or _export.one_line(f"Comments on {doc.name}")
             tab = tabName or "Comments"
             if _export.xlsx_supported():
                 # Upload a formatted workbook and let Drive convert it. Sheets accepts neither

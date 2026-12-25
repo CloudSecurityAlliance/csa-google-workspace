@@ -106,7 +106,9 @@ What it does about it, and what it does not:
   the edits. **A file also takes on its folder's access.** In both modes, a folder is refused if it would open the
   file to anyone with the link, a whole organisation, or somebody outside yours (#571). Still possible: a folder
   shared with named colleagues or with a group, whose members can't be seen, and a folder whose access Google
-  won't show, in which case the result says it couldn't be checked. To protect documents you care about, limit what
+  won't show, in which case the result says it couldn't be checked. **The modify list doesn't limit
+  new files or copies**, because neither changes a file that exists: anything the server may read, it may copy. Switch
+  `file.create` off to stop that. To protect documents you care about, limit what
   it can read with `CSA_GW_ALLOWLIST_READ` and what it can change with `CSA_GW_ALLOWLIST_MODIFY`.
   Enforced as a **`Backend` wrapper** (`PolicyBackend`), not a check in the tool layer, so an
   embedder using the library directly gets the same guarantee, and there is one place to audit.

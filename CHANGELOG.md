@@ -48,6 +48,12 @@
   `apply_comment_actions` reads each thread again just before posting, and skips a reply that anybody has posted since the
   register was made. It can still repeat some if two runs overlap, so only one person should apply at a time, or if the
   register's `created_time` column was removed or reformatted.
+- **Exported comments and inventories are cleaned like everything else a tool returns** (#501). Hidden terminal codes are made
+  visible in a file or a Google Sheet too. They were already in the replies you see. A formatted register now has a note on
+  its `text` and `quoted_text` headings saying where the words come from.
+- A line break made with Shift+Enter in a Google Doc arrives as a line break. It was shown as `␋`. A comment can now be
+  attached to a passage that holds one.
+- **A document title holding a hidden control character no longer makes an `.xlsx` that won't open.**
 - **`comments_by_cell` reports a lost connection** instead of answering that a cell has no comments.
 - **`apply_comment_actions` no longer says "nothing was changed" about a row whose answer was lost.** It says the row may
   have been done, and that running it again won't post the same reply twice.
