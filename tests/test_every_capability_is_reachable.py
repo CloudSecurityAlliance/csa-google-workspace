@@ -96,6 +96,8 @@ NO_TOOL_NEEDED: dict[str, str] = {
     "Slides.find_access_proposal": "SERVED: list_access_proposals, then match locally",
     "Sheet.tab_details":      "SERVED: list_tabs returns exactly this",
     "Sheet.values":           "SERVED: read_range",
+    "FileCollection.revision":      "SERVED: list_revisions, and `revisionId` on the reading tools",
+    "FileCollection.read_revision": "SERVED: `revisionId` on read_file_content, download_file_content, save_file",
     "FileCollection.recent":  "SERVED: list_recent_files",
     # -- not a tool shape -----------------------------------------------------------------
     "Doc.reload":             "NOT A TOOL: accessors re-fetch per call, so a tool would be a "

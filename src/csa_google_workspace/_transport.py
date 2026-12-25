@@ -6,6 +6,7 @@ a change it is a second comment, row, file or sharing email, reported as one suc
 """
 from __future__ import annotations
 
+import http.client
 import socket
 from typing import Any
 
@@ -51,8 +52,35 @@ class _Once:
         return getattr(self._conn, name)
 
 
+class _Capped:
+    """A connection whose answers stop at a number of bytes, instead of filling the memory."""
+
+    def __init__(self, conn: Any, limit: int) -> None:
+        self._conn, self._limit = conn, limit
+
+    def getresponse(self) -> Any:
+        response = self._conn.getresponse()
+        whole = response.read
+
+        def read() -> bytes:
+            data = whole(self._limit)
+            # Reading everything notices a connection that closed early. Reading an amount doesn't, and
+            # half a file would be handed over as the whole one.
+            if len(data) < self._limit and response.length:
+                raise http.client.IncompleteRead(data, response.length)
+            return data
+        response.read = read
+        return response
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._conn, name)
+
+
 class SendOnceHttp(httplib2.Http):
-    def __init__(self) -> None:
+    def __init__(self, limit: int | None = None) -> None:
+        """With `limit`, an answer is cut off after that many bytes. Ask for one more than you accept, so a
+        longer answer shows. Use it for one request: what was not read is still waiting on the connection."""
+        self._limit = limit
         # The same timeout and redirects as Google's own `build_http`. There, 308 means "send the
         # rest of the upload", not "go elsewhere".
         timeout = socket.getdefaulttimeout()
@@ -62,6 +90,8 @@ class SendOnceHttp(httplib2.Http):
     def _conn_request(self, conn: Any, request_uri: str, method: str, body: Any,
                       headers: Any) -> Any:
         once = None
+        if self._limit is not None:
+            conn = _Capped(conn, self._limit)
         if method not in _READS:
             # Start fresh, so an idle connection Google has dropped can't be the reason a
             # change ends with "not known whether this was done".

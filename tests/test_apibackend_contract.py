@@ -808,6 +808,9 @@ READ_CALLS = {
     "get_sheet_notes":         lambda b: b.get_sheet_notes("f"),
     "export_file":             lambda b: b.export_file("f", "text/plain"),
     "download_file":           lambda b: b.download_file("f"),
+    "list_revisions":          lambda b: b.list_revisions("f"),
+    "get_revision":            lambda b: b.get_revision("f", "1"),
+    "read_revision":           lambda b: b.read_revision("f", "1"),
 }
 
 # `copy_file` belongs to neither list, and finding that out is the point of the census.

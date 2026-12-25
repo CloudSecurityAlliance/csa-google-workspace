@@ -165,12 +165,14 @@ HAVE = {  # action -> tool(s) here
     "docs:deleteTab": "delete_document_tab", "sheets:addSheet": "add_tab", "sheets:deleteSheet": "delete_tab",
     "slides:insertText": "insert_slide_text",
     "slides:replaceAllText": "replace_text",
+    "revisions.list": "list_revisions",
+    "revisions.get": "read_file_content, download_file_content, save_file (with revisionId)",
     "docs:insertComment": "create_comment", "sheets:insertComment": "create_comment",
     "slides:insertComment": "create_comment",
     "docs:acceptSuggestion": "accept_suggestion", "docs:rejectSuggestion": "reject_suggestion",
 }
 NEXT = {
-    "revisions.list": "#389", "revisions.get": "#389", "approvals.list": "#413", "approvals.get": "#413",
+    "approvals.list": "#413", "approvals.get": "#413",
     "slides:createSlide": "#522", "slides:duplicateObject": "#522", "slides:deleteObject": "#522",
     "slides:updateSlidesPosition": "#522", "docs:addCommentReply": "#364: reply to a suggestion",
     "docs:deleteSuggestion": "#364",

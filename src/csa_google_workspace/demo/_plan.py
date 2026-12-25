@@ -130,6 +130,12 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
              "second - `can_share=false` means Google will refuse however this server is set "
              "up, so trying it wastes a turn on a predictable failure.",
              group=kind),
+        Step("list_revisions", lambda s, key=key: {"fileId": s[key]},
+             f"See which versions of the {label} Google lists",
+             "When each was saved and by whom. The first is the current one. Google merges edits, so "
+             "this is not every change. "
+             "Any of them can be read, downloaded or saved.",
+             group=kind),
     ]
 
     # ── Content: add, edit, remove — spelled out per type, because they are three APIs ──

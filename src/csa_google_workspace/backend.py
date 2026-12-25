@@ -4,8 +4,9 @@ message says whose limit it is."""
 import copy
 import io
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
-from googleapiclient.http import MediaIoBaseDownload
+from googleapiclient.http import HttpRequest, MediaIoBaseDownload
 
 from . import _anchoring, _errors
 from . import exceptions as exc
@@ -13,6 +14,10 @@ from . import exceptions as exc
 # A decoded Google API JSON object. Parameterizes the bare `dict` the Backend once used,
 # so embedders reading the typed surface see intent rather than an opaque mapping.
 JsonDict = dict[str, Any]
+
+
+# The most of an old version that is read when nobody set a limit.
+MAX_EXPORT_BYTES = 100 * 1024 * 1024
 
 
 class Backend(Protocol):
@@ -45,6 +50,10 @@ class Backend(Protocol):
     def delete_reply(self, file_id: str, comment_id: str, reply_id: str) -> None: ...
     def export_file(self, file_id: str, mime_type: str) -> bytes: ...
     def download_file(self, file_id: str, max_bytes: int | None = None) -> bytes: ...
+    def list_revisions(self, file_id: str) -> list[JsonDict]: ...
+    def get_revision(self, file_id: str, revision_id: str) -> JsonDict: ...
+    def read_revision(self, file_id: str, revision_id: str, mime_type: str | None = None,
+                      max_bytes: int | None = None) -> bytes: ...
     # -- the account axis: no file_id, because there is no file yet ---------
     def search_files(self, query: str, *, page_size: int = 25, order_by: str | None = None,
                      page_token: str | None = None) -> JsonDict: ...
@@ -102,7 +111,7 @@ class FakeBackend:
                  values=None, presentations=None, exports=None, media=None, comments=None,
                  permissions=None, access_proposals=None, file_labels=None,
                  label_definitions=None, drives=None, about_user=None,
-                 suggestion_threads=None):
+                 suggestion_threads=None, revisions=None):
         # `None` is distinct from `{}`: a fixture that never sets this gets a usable default
         # identity, while `about_user={}` models the real and separately-interesting case of
         # Drive answering `about.get` with no `user` node at all - which `whoami` must report as
@@ -137,6 +146,8 @@ class FakeBackend:
         self._file_labels = {fid: list(ls) for fid, ls in (file_labels or {}).items()}
         self._label_definitions = dict(label_definitions or {})
         self._suggestion_threads = suggestion_threads or {}
+        # Each is a raw Drive revision plus `content`: {export mime type, or None for an upload: bytes}.
+        self._revisions = revisions or {}
         self._writes = []
 
     def get_about_user(self) -> dict:
@@ -292,6 +303,27 @@ class FakeBackend:
         if file_id in self._media:
             return self._media[file_id]
         raise exc.NotFoundError(f"no uploaded bytes for {file_id}")
+
+    def list_revisions(self, file_id):
+        self.get_file_metadata(file_id)
+        out = []
+        for raw in self._revisions.get(file_id, []):
+            links = {mime: "https://docs.google.com/export" for mime in raw["content"] if mime}
+            out.append({k: v for k, v in raw.items() if k != "content"} | ({"exportLinks": links} if links else {}))
+        return out
+
+    def get_revision(self, file_id, revision_id):
+        for raw in self.list_revisions(file_id):
+            if raw["id"] == revision_id:
+                return raw
+        raise exc.NotFoundError(f"version '{revision_id}' not found")
+
+    def read_revision(self, file_id, revision_id, mime_type=None, max_bytes=None):
+        offered = self.get_revision(file_id, revision_id).get("exportLinks") or {None}
+        if mime_type not in offered:
+            raise ValueError(f"Google doesn't offer that version as {mime_type}. It offers: {', '.join(offered)}.")
+        return next(r for r in self._revisions[file_id] if r["id"] == revision_id)["content"][mime_type][
+            :None if max_bytes is None else max_bytes + 1]
 
     def export_file(self, file_id, mime_type):
         """A seeded export if there is one, otherwise render what this fake holds.
@@ -909,7 +941,65 @@ class ApiBackend:
         since the download tool shipped; the code did not exist until v0.29.0, so a .docx could
         not be fetched at all.
         """
-        request = self._services.drive.files().get_media(fileId=file_id, supportsAllDrives=True)
+        return self._bytes(self._services.drive.files().get_media(fileId=file_id, supportsAllDrives=True), max_bytes)
+
+    _REVISION_FIELDS = ("id,modifiedTime,mimeType,size,keepForever,exportLinks,"
+                        "lastModifyingUser(displayName,emailAddress,me)")
+
+    def list_revisions(self, file_id):
+        out, page = [], None
+        while True:
+            kw = {"fileId": file_id, "pageSize": 1000, "fields": f"nextPageToken,revisions({self._REVISION_FIELDS})"}
+            if page:
+                kw["pageToken"] = page
+            resp = _errors.call(self._services.drive.revisions().list(**kw).execute)
+            out.extend(resp.get("revisions", []))
+            page = resp.get("nextPageToken")
+            if not page:
+                return out
+
+    def get_revision(self, file_id, revision_id):
+        return _errors.call(self._services.drive.revisions().get(
+            fileId=file_id, revisionId=revision_id, fields=self._REVISION_FIELDS).execute)
+
+    def read_revision(self, file_id, revision_id, mime_type=None, max_bytes=None):
+        if mime_type is None:
+            media = self._services.drive.revisions().get_media(fileId=file_id, revisionId=revision_id)
+            return self._bytes(media, max_bytes)
+        links = self.get_revision(file_id, revision_id).get("exportLinks") or {}
+        if mime_type not in links:
+            raise ValueError(f"Google doesn't offer that version as {mime_type}. It offers: "
+                             f"{', '.join(sorted(links)) or 'nothing'}.")
+        # The request carries the sign-in, so it goes to Google's own address and nowhere else.
+        address = urlsplit(links[mime_type])
+        if (address.scheme, address.netloc) != ("https", "docs.google.com"):
+            raise exc.ConnectionProblemError(
+                "Google gave an unexpected address for that version, so it was not opened.")
+        # Google caps an ordinary export at 10 MB. This link has no such cap, so ours is all there is.
+        wanted = (MAX_EXPORT_BYTES if max_bytes is None else max_bytes) + 1
+        # Renewing the sign-in and Google's own error messages come through here too, so leave them room.
+        http = self._services.capped_http(max(wanted, 64 * 1024))
+
+        def contents(resp, content):
+            got = resp.get("content-type", "").partition(";")[0].strip().lower()
+            ended_at = urlsplit(resp.get("content-location", "")).hostname or ""
+            # Where every export ended, measured 2026-12-24. A sign-in page is somewhere else.
+            expected = ended_at == "docs.google.com" or ended_at.endswith(".googleusercontent.com")
+            if not expected or got == "text/html" != mime_type:
+                raise exc.ConnectionProblemError("Google sent a web page instead of that version, so it was not used.")
+            return content[:wanted]
+        # Compressed, a cut-off answer could not be read at all.
+        request = HttpRequest(http, contents, links[mime_type], headers={"accept-encoding": "identity"})
+        try:
+            data = _errors.call(request.execute)
+        finally:
+            http.http.close()
+        if max_bytes is None and len(data) > MAX_EXPORT_BYTES:
+            raise ValueError(f"that version is over {MAX_EXPORT_BYTES // 2**20} MiB as {mime_type}. Pass max_bytes to "
+                             "accept more.")
+        return data
+
+    def _bytes(self, request, max_bytes):
         if max_bytes is None:
             return _errors.call(request.execute)
         # Ask for one byte past the limit, so a file bigger than it said is noticed and not read whole.
