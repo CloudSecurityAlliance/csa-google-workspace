@@ -102,7 +102,7 @@ docs,pinTableHeaderRows,change,only people with the file,yes,edit,edit,work,,,up
 docs,rejectSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,reject_suggestion,have,
 docs,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,"replace_text, update_document",have,
 docs,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,replaceNamedRangeContent,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,replaceNamedRangeContent,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
 docs,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
 docs,updateCommentPost,change,can notify people,no,dangerous,handle review,work,,,update_doc,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
 docs,updateDocumentStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,

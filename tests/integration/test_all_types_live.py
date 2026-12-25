@@ -486,6 +486,12 @@ def test_update_document_builds_a_page_live():
         drop = next(o["id"] for b in now.blocks for o in b.objects if o["kind"] == "dropdown")
         d.update([{"updateDropdownProperties": {"dropdownId": drop, "tabId": now.tab_id, "fields": "selectedOptionId",
                                                 "dropdownProperties": {"selectedOptionId": no}}}], now.revision_id)
+        d.add_tab("Second")
+        now = d.structure()
+        second = now.tab_ids[1]
+        d.update([{"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": second}}}],
+                 now.revision_id)
+        assert "header" in {b.segment for b in d.structure(second).blocks}
         now, before = d.structure(), d.as_text()
         with pytest.raises(exceptions.ApiError):        # the second can't work, so neither may happen
             d.update([{"insertText": {"text": "NO", "location": {"index": 1}}},

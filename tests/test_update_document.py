@@ -83,7 +83,8 @@ def test_what_is_not_a_known_edit_is_refused_and_nothing_is_changed(bad, says):
     ("acceptSuggestion", "accept_suggestion"), ("deleteSuggestion", "reject_suggestion"),
     ("deleteTab", "delete_document_tab"), ("insertInlineImage", "web address"), ("replaceImage", "web address"),
     ("insertPerson", "email"),
-    ("deletePositionedObject", "tried")])
+    ("deletePositionedObject", "tried"),
+    ("replaceNamedRangeContent", "deleteContentRange")])
 def test_a_kind_left_out_says_why_or_what_to_use(kind, use):
     backend = fake()
     with pytest.raises(ToolError, match=use):
@@ -102,33 +103,58 @@ def test_removing_needs_the_permission_to_delete_unless_only_suggested():
     assert len(backend._writes) == 2
 
 
-SWAP = {"replaceNamedRangeContent": {"namedRangeId": "n", "text": ""}}
-
-
-def test_emptying_a_named_range_is_deleting():
-    writer = {"CSA_GW_CAPABILITIES": "content.write"}
+def test_emptying_a_named_range_is_deleting_for_a_library_user_too():
     backend = fake()
-    policed = PolicyBackend(backend, settings_from_env(writer).policy)
-    mark = {"createNamedRange": {"name": "all", "range": {"startIndex": 1, "endIndex": 99}}}
-    with pytest.raises(ToolError, match="content.delete"):
-        call(backend, [mark, SWAP], writer)
-    with pytest.raises(exc.ReadOnlyError, match="content.delete"):
-        policed.docs_batch_update(DOC, [{"replace_named_range_content": {}}])
-    assert not backend._writes
-    call(backend, [SWAP], writer, suggest=True)
-    call(backend, [SWAP])
+    policed = PolicyBackend(backend, settings_from_env({"CSA_GW_CAPABILITIES": "content.write"}).policy)
+    for kind in ("replaceNamedRangeContent", "replace_named_range_content"):
+        with pytest.raises(exc.ReadOnlyError, match="content.delete"):
+            policed.docs_batch_update(DOC, [{kind: {}}])
+        policed.docs_suggest(DOC, [{kind: {}}])
     assert len(backend._writes) == 2
 
 
-@pytest.mark.parametrize("edit", [
-    {"replaceNamedRangeContent": {"namedRangeName": "all", "text": "x"}}, {"deleteNamedRange": {"name": "all"}},
-    {"replaceNamedRangeContent": {"namedRangeId": "n", "namedRangeName": "all", "text": "x"}},
-    {"replaceNamedRangeContent": {"namedRangeId": "n", "named_range_name": "all", "text": "x"}}])
-def test_a_named_range_is_changed_by_its_id_never_by_name(edit):
+def test_a_named_range_is_deleted_by_its_id_never_by_name():
     backend = fake()
     with pytest.raises(ToolError, match="namedRangeId.*every tab"):
-        call(backend, [edit])
+        call(backend, [{"deleteNamedRange": {"name": "all"}}])
     assert not backend._writes
+    call(backend, [{"deleteNamedRange": {"namedRangeId": "n"}}])
+
+
+@pytest.mark.parametrize("suggest", [False, True])
+@pytest.mark.parametrize("edit, field", [
+    ({"replaceAllText": {"containsText": {"text": ".+", "searchByRegex": True}, "replaceText": ""}}, "searchByRegex"),
+    ({"replaceAllText": {"containsText": {"text": ".+", "search_by_regex": True}}}, "search_by_regex"),
+    ({"replaceAllText": {"contains_text": {"text": "a"}}}, "contains_text"),
+    ({"updateTableRowStyle": {"rowIndices": [{"odd": 1}]}}, "odd")])
+def test_a_field_nobody_has_looked_at_is_refused(edit, field, suggest):
+    backend = fake()
+    with pytest.raises(ToolError, match=field):
+        call(backend, [BOLD, edit], suggest=suggest)
+    assert not backend._writes
+
+
+def test_the_ids_in_a_dropdown_change_are_not_field_names():
+    call(fake(), [{"updateDropdownDefinitionProperties": {"dropdownDefinitionId": "d", "selectedOptionIdReplacements": {
+        "dropdownItem.a_b": "dropdownItem.c"}, "fields": "options"}}])
+
+
+def test_every_field_an_edit_can_carry_is_either_offered_or_held_back():
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    types, names = set(), set()
+
+    def follow(node):
+        for part in (node, node.get("items"), node.get("additionalProperties")):
+            if isinstance(part, dict) and "$ref" in part and part["$ref"] not in types:
+                types.add(part["$ref"])
+                for name, field in api[part["$ref"]].get("properties", {}).items():
+                    names.add(name)
+                    follow(field)
+
+    for kind in docs_edits.KINDS:
+        follow(api["Request"]["properties"][kind])
+    assert not docs_edits.FIELDS & set(docs_edits.HELD_BACK)
+    assert names == docs_edits.FIELDS | set(docs_edits.HELD_BACK)
 
 
 OPEN, SECRET = "o" * 30, "x" * 30
@@ -157,20 +183,22 @@ def test_a_link_to_a_readable_file_is_fine():
     call(backend, [link(f"https://docs.google.com/document/d/{OPEN}/edit")], LIMITED)
     call(backend, [link(f"https://drive.google.com/open?id={SECRET}")])
     assert len(backend._writes) == 2
-    with pytest.raises(ToolError, match="title"):
-        call(backend, [{"insertRichLink": {"rich_link_properties": {"uri": SECRET}}}], LIMITED)
+    call(backend, [BOLD], LIMITED)
     with pytest.raises(ToolError, match="title"):
         call(backend, [{"insertRichLink": {}}], LIMITED)
-    call(backend, [BOLD], LIMITED)
 
 
-@pytest.mark.parametrize("suggest", [False, True])
-def test_a_second_spelling_of_the_link_cannot_hide_behind_the_first(suggest):
+@pytest.mark.parametrize("method", ["docs_batch_update", "docs_suggest"])
+def test_a_second_spelling_of_the_link_cannot_hide_behind_the_first(method):
+    """Asked of the permission layer itself, which a library user reaches without the check on fields."""
     backend = fake()
-    edit = link(f"https://docs.google.com/document/d/{OPEN}/edit")
-    edit["insertRichLink"]["rich_link_properties"] = {"uri": f"https://docs.google.com/document/d/{SECRET}/edit"}
-    with pytest.raises(ToolError, match="title"):
-        call(backend, [edit], LIMITED, suggest=suggest)
+    policed = PolicyBackend(backend, settings_from_env(LIMITED).policy)
+    both = link(f"https://docs.google.com/document/d/{OPEN}/edit")
+    both["insertRichLink"]["rich_link_properties"] = {"uri": f"https://docs.google.com/document/d/{SECRET}/edit"}
+    for edit in (both, {"insert_rich_link": link(f"https://docs.google.com/document/d/{SECRET}/edit")["insertRichLink"]},
+                 {"insertRichLink": {"rich_link_properties": {"uri": "x"}}}):
+        with pytest.raises(exc.AccessError, match="title"):
+            getattr(policed, method)(DOC, [edit])
     assert not backend._writes
 
 

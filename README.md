@@ -1033,7 +1033,7 @@ any of the three servers touches, and how much of one capability lives in a sing
 | `list_document_tabs` · `add_document_tab` · `delete_document_tab` | `docs.documents.get(includeTabsContent)` · `batchUpdate` (`addDocumentTab` / `deleteTab`) |
 | `read_range` · `read_ranges` · `clear_cells` | `sheets.spreadsheets.values.get` · `.batchGet` · `.clear` |
 | `read_document_structure` | `docs.documents.get` |
-| `update_document` | `docs.documents.batchUpdate` (40 of its 53 kinds of edit) |
+| `update_document` | `docs.documents.batchUpdate` (39 of its 53 kinds of edit) |
 | `insert_text` · `delete_range` | `docs.documents.batchUpdate` (`insertText` / `deleteContentRange`) |
 | `resolve_access_proposal` | `drive.accessproposals.resolve` |
 | `trash_file` | `drive.files.update` (`trashed=true`) |

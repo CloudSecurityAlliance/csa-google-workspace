@@ -527,9 +527,11 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         THE EDITS RUN IN ORDER, AND EACH MOVES WHAT COMES AFTER IT. Work from the end of the document to the
         beginning, and the positions you read stay right.
 
-        WITHOUT A `tabId` THE FIRST TAB IS USED. It goes in every location and range, and directly in an edit that
-        has neither: updateDocumentStyle, updateNamedStyle, deleteHeader, deleteFooter and the dropdown ones. A
-        place in a header, footer or footnote needs its `segmentId` too.
+        WITHOUT A `tabId` THE FIRST TAB IS USED. It goes in every location and range, and directly in an
+        edit that has neither: updateDocumentStyle, updateNamedStyle, deleteHeader, deleteFooter and the dropdown ones.
+        createHeader and createFooter take it in `sectionBreakLocation`, with index 0, and
+        updateDocumentTabProperties in `tabProperties`. A place in a header, footer or footnote needs its
+        `segmentId` too.
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`), deleteContentRange, insertDate,
@@ -541,12 +543,14 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
                     updateTableRowStyle, updateTableColumnProperties
           parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,
                     addDocumentTab, updateDocumentTabProperties
-          fields    createNamedRange, deleteNamedRange and replaceNamedRangeContent (by `namedRangeId`
-                    only, from `made`), createDropdownDefinition, updateDropdownDefinitionProperties,
+          fields    createNamedRange, deleteNamedRange (by `namedRangeId`, from `made`),
+                    createDropdownDefinition, updateDropdownDefinitionProperties (CHANGES EVERY DROPDOWN MADE
+                    FROM IT, and `options` must be the full list),
                     deleteDropdownDefinition, insertDropdown, updateDropdownProperties
         Pictures, comments, suggestion decisions and deleting a tab are refused, and the refusal says why.
 
-        TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text.
+        TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text, or
+        changes a dropdown's options.
 
         `suggest=true` writes them all as SUGGESTIONS. Some kinds can't be suggested, and then Google refuses the
         whole list and changes nothing.
@@ -554,8 +558,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         `made` holds what Google returned, such as a new header's id.
 
         Requires `content.write`. When not suggested, also `content.delete` for deleteContentRange,
-        deleteTableRow, deleteTableColumn, deleteHeader, deleteFooter, deleteDropdownDefinition and
-        replaceNamedRangeContent. replaceAllText can blank text out without it, as `replace_text` can."""
+        deleteTableRow, deleteTableColumn, deleteHeader, deleteFooter and deleteDropdownDefinition.
+        replaceAllText can blank text out without it, as `replace_text` can."""
         doc = get_workspace().open(fileId)
         if not isinstance(doc, Doc):
             raise exc.UnsupportedOperation(
