@@ -239,7 +239,7 @@ def test_an_edit_can_be_tied_to_the_revision_its_position_came_from(revision):
 
 def test_an_edit_on_an_old_revision_is_refused():
     fake = FakeBackend({}, presentations={DECK: DECK_RAW})
-    with pytest.raises(ToolError, match="latest revision"):
+    with pytest.raises(ToolError, match="conflict: nothing was changed"):
         edit(fake, revisionId="rev-0")
     with pytest.raises(ToolError, match="must not be blank"):
         edit(fake, revisionId=" ")

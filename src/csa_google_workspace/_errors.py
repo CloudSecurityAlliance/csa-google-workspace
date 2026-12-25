@@ -90,6 +90,11 @@ def _retry_after(err: HttpError):
     return seconds if seconds >= 0 else None   # ignore a negative/garbage hint (time.sleep rejects it)
 
 
+CHANGED = ("nothing was changed: the file isn't at the revision this was based on, usually because it has just been "
+           "edited. Read it again before trying again with a position from it. If this was to accept or reject a "
+           "suggestion, show the user what it covers now first.")
+
+
 def translate_http_error(err: HttpError) -> exc.CsaWorkspaceError:
     status = int(getattr(err.resp, "status", 0) or 0)
     reason, message = _reason_and_message(err)
@@ -108,6 +113,8 @@ def translate_http_error(err: HttpError) -> exc.CsaWorkspaceError:
         if reason in _INPUT_REFUSED:
             return exc.InvalidInputError(message or reason)
         return exc.AccessError(message or "insufficient permission", reason=reason or "")
+    if status == 400 and "required revision ID" in message:
+        return exc.ConflictError(CHANGED)
     if status == 429:
         return exc.RateLimitError(retry_after=_retry_after(err))
     return exc.ApiError(status=status, reason=reason, message=message or str(err))

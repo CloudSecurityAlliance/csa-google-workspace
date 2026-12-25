@@ -295,7 +295,7 @@ def test_the_revision_is_required(revision):
 
 def test_an_old_revision_a_reader_and_another_file_type_are_refused():
     backend = fake("rev-2")
-    with pytest.raises(ToolError, match="latest revision"):
+    with pytest.raises(ToolError, match="conflict: nothing was changed"):
         call(backend, [BOLD])
     with pytest.raises(ToolError, match="content.write|not found|Unknown tool"):
         call(backend, [BOLD], {"CSA_GW_READ_ONLY": "1"})

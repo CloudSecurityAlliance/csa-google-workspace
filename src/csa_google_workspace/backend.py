@@ -207,7 +207,7 @@ class FakeBackend:
     def _refuse_if_changed(self, file_id, revision_id, files=None):
         known = self._documents if files is None else files
         if revision_id and revision_id != known.get(file_id, {}).get("revisionId"):
-            raise exc.ApiError(400, "", "The required revision ID does not match the latest revision.")
+            raise exc.ConflictError(_errors.CHANGED)
 
     def docs_suggest(self, file_id, requests, revision_id=None):
         self._refuse_if_changed(file_id, revision_id)

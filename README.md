@@ -386,7 +386,7 @@ Pick one when you install. Each includes the one before it:
 |---|---|
 | `safe` | read, and add: a new file, a copy, a comment or a reply. Nothing already in Drive is changed |
 | **`work`** (the default) | the above, plus edit content, delete tabs and ranges, resolve, edit and delete comments, and rename, move and trash files |
-| `admin` | the above, plus share files, change or remove access, and answer access requests |
+| `admin` | the above, plus share files, change or remove access, answer access requests, and change a spreadsheet's protected ranges |
 
 For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it for you and keeps the limits already
 saved there; it replaces a saved `CSA_GW_PROFILE` or `CSA_GW_CAPABILITIES`. In other clients, set
@@ -962,7 +962,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `resolve_comment`, `reopen_comment` | Close or reopen a thread | ✅ ⁹ | ✗ | ✅ |
 | `edit_comment` · `delete_comment` | Change or remove a comment — **the two Google gives no way to undo**, so both sit at `fileOrganizer` | ✗ | ✗ | ✅ |
 | `list_slides` | A deck's slides, with speaker notes and shape ids | ✗ | ✗ | ✅ |
-| `read_spreadsheet_structure` | A spreadsheet's tables, charts, filters, named ranges, merged cells and more, each with its id and range | ✗ | ✗ | ✅ |
+| `read_spreadsheet_structure` | A spreadsheet's tables, charts, filters, named ranges, merged cells and more, with the id and the range of each, where it has one | ✗ | ✗ | ✅ |
 | `read_presentation_structure` | What has been put on each slide: role, text, place and size, table cells, and the deck's layouts | ✗ | ✗ | ✅ |
 | `update_presentation` | Add, copy, move and delete slides; text, shapes, tables, styles and alt text, as one change. Google's separate Slides server has `update_presentation` too | ✗ | ✗ | ✅ |
 | `update_spreadsheet` | Rows, columns, formats, tables, charts, filters, conditional formats, drop-downs, merged cells, named and protected ranges, as one change. No new formulas in cells | ✗ | ✗ | ✅ |
