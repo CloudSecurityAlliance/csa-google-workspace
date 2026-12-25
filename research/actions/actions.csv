@@ -197,7 +197,7 @@ sheets,spreadsheets.batchUpdate,change,whatever is in the batch,no,dangerous,wha
 sheets,spreadsheets.create,change,can write a formula that sends data out,yes,reaches others,create new,safe,for formulas,"importFunctionsExternalUrlAccessAllowed and dataSources must be named, as on their own",,,build later,#567
 sheets,spreadsheets.developerMetadata.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 sheets,spreadsheets.developerMetadata.search,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
-sheets,spreadsheets.get,read,no,nothing to undo,read,find and read,safe,,,get_spreadsheet,"list_tabs, list_notes, list_protected_ranges",have,
+sheets,spreadsheets.get,read,no,nothing to undo,read,find and read,safe,,,get_spreadsheet,"list_tabs, list_notes, list_protected_ranges, read_spreadsheet_structure",have,
 sheets,spreadsheets.getByDataFilter,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 sheets,spreadsheets.sheets.copyTo,change,can change who has access; can write a formula that sends data out,yes,reaches others,edit,work,for formulas,"check who can open the destination, and that it is on the modify list",copy_sheet_to_another_spreadsheet,,build later,#567: Google's server has it
 sheets,spreadsheets.values.append,change,can write a formula that sends data out,yes,reaches others,edit,work,for formulas,,append_values,append_rows,have,

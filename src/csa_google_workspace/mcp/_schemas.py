@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any, TypedDict
 
-from .. import _context, _export, deck_structure
+from .. import _context, _export, deck_structure, sheet_structure
 from ..comments import ANCHOR_FILE
 from ..structure import MAX_MATCHES
 from . import _untrusted
@@ -316,6 +316,7 @@ class ProtectedRangeOut(TypedDict):
     requesting_user_can_edit: bool | None
     editors: list[str]
     domain_users_can_edit: bool | None
+    unprotected: list[str]               # what in it anybody may still edit
 
 
 class ProtectedRangesOut(TypedDict):
@@ -678,6 +679,52 @@ class DeckStructureOut(TypedDict):
     count: int                           # of all slides, or 1 with `slideId`, or those with the phrase
     next: int | None                     # give as `startAt` to carry on; null at the end
     layouts: list[LayoutOut]
+    detail: str
+
+
+class SheetRangeOut(TypedDict):
+    a1: str | None                       # null when A1 can't say it, as for an empty range
+    range: dict[str, Any]                # as Google's edits want it: counts from 0, and an end is one past the last
+
+
+class SheetColumnOut(TypedDict):
+    index: int                           # from 0, in the table
+    name: str | None
+    type: str | None                     # Google's name: TEXT, DOUBLE, DROPDOWN ...; null when none was set
+
+
+class SheetPartOut(TypedDict):
+    kind: str                            # open: table, chart, named_range, merge ... may gain more
+    id: int | str | None                 # null for what Google gives none: a merge, a filter, a group, a format
+    index: int | None                    # of a conditional format, from 0: its place in the tab's list
+    name: str | None
+    about: str | None
+    ranges: list[SheetRangeOut]
+    except_ranges: list[SheetRangeOut]   # of a protected range: what in it anybody may still edit
+    anchor: str | None                   # the cell under the top left corner of what floats
+    columns: list[SheetColumnOut]        # of a table
+
+
+class SheetTabOut(TypedDict):
+    sheet_id: int
+    title: str
+    index: int
+    hidden: bool
+    sheet_type: str | None               # GRID, OBJECT for a chart on its own tab, DATA_SOURCE
+    rows: int | None                     # of the grid, empty ones too
+    columns: int | None
+    frozen_rows: int
+    frozen_columns: int
+    parts: list[SheetPartOut]            # those in this piece of the answer
+    part_count: int                      # all of this tab's, of the kinds asked for
+
+
+class SheetStructureOut(TypedDict):
+    file_id: str
+    revision_id: str | None              # null for somebody who can only view
+    tabs: list[SheetTabOut]
+    count: int                           # of parts, in all the tabs shown
+    next: int | None                     # give as `startAt` to carry on; null at the end
     detail: str
 
 
@@ -1104,13 +1151,16 @@ def protected_ranges_out(file_id: str, ranges: list) -> ProtectedRangesOut:
                   f"warning-only. A warning-only range shows a dialog and then PERMITS the "
                   f"edit - do not report it as protection. Enforcement is Google's and applies "
                   f"to every client, not just this server.")
+        if any(r.unprotected for r in ranges):
+            detail += (" Some leave parts open, in `unprotected`: those can be edited unless "
+                       "another protected range covers them.")
     return {"file_id": file_id, "count": len(ranges), "detail": detail,
             "ranges": [{"protected_range_id": r.protected_range_id, "tab": r.tab_title,
                         "a1_range": r.a1_range, "description": r.description,
                         "warning_only": r.warning_only, "enforced": r.enforced,
                         "requesting_user_can_edit": r.requesting_user_can_edit,
                         "editors": list(r.editor_users) + list(r.editor_groups),
-                        "domain_users_can_edit": r.domain_users_can_edit}
+                        "domain_users_can_edit": r.domain_users_can_edit, "unprotected": list(r.unprotected)}
                        for r in ranges]}
 
 
@@ -1224,6 +1274,39 @@ def deck_structure_out(file_id: str, s: deck_structure.DeckStructure, start_at: 
         "layouts": [] if start_at else [{"layout_id": i, "name": name, "placeholders": list(roles)}
                                         for i, name, roles in s.layouts],
         "detail": " ".join(says)}
+
+
+def sheet_structure_out(file_id: str, s: sheet_structure.SheetStructure, start_at: int,
+                        limit: int) -> SheetStructureOut:
+    count, end = sum(len(t.parts) for t in s.tabs), start_at + limit
+    says = [f"{len(s.tabs)} tab(s) with {count} part(s)."]
+    if end < count:
+        says.append("There are more parts: pass `next` as `startAt`.")
+    if s.lost_names:
+        says.append(f"Named ranges that point nowhere: {', '.join(s.lost_names)}.")
+    if s.revision_id is None:
+        says.append("Google gave no revision, as it does for somebody who can only view, so a change made since "
+                    "can't be noticed.")
+    tabs: list[SheetTabOut] = []
+    at = 0
+    for t in s.tabs:
+        shown = t.parts[max(start_at - at, 0):max(end - at, 0)]
+        at += len(t.parts)
+        tabs.append({
+            "sheet_id": t.sheet_id, "title": t.title, "index": t.index, "hidden": t.hidden,
+            "sheet_type": t.sheet_type, "rows": t.rows, "columns": t.columns, "frozen_rows": t.frozen_rows,
+            "frozen_columns": t.frozen_columns, "part_count": len(t.parts),
+            "parts": [_sheet_part_out(p) for p in shown]})
+    return {"file_id": file_id, "revision_id": s.revision_id, "tabs": tabs, "count": count,
+            "next": end if end < count else None, "detail": " ".join(says)}
+
+
+def _sheet_part_out(p: sheet_structure.Part) -> SheetPartOut:
+    def places(found: tuple[sheet_structure.Place, ...]) -> list[SheetRangeOut]:
+        return [{"a1": r.a1, "range": r.grid} for r in found]
+    return {"kind": p.kind, "id": p.id, "index": p.index, "name": p.name, "about": p.about, "anchor": p.anchor,
+            "ranges": places(p.ranges), "except_ranges": places(p.except_ranges),
+            "columns": [{"index": c.index, "name": c.name, "type": c.type} for c in p.columns]}
 
 
 def _deck_slide_out(p: deck_structure.Page) -> DeckSlideOut:

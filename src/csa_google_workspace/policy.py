@@ -431,6 +431,8 @@ _GATES: dict[str, Gate] = {
     "get_document_under_review": READS_FILE,
     "get_spreadsheet": READS_FILE,
     "get_sheet_notes": READS_FILE,
+    "get_spreadsheet_structure": READS_FILE,
+    "latest_revision": READS_FILE,
     "get_values": READS_FILE,
     "get_ranges": READS_FILE,
     "get_presentation": READS_FILE,

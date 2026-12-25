@@ -282,6 +282,9 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                  "Watch `hidden`: a hidden tab still exists, still holds data, and still "
                  "occupies its name - so `add_tab` can be refused by a tab nobody can see.",
                  group=kind),
+            Step("read_spreadsheet_structure", lambda s: {"fileId": s["spreadsheet_id"]},
+                 "See what the spreadsheet is made of",
+                 "Its tables, charts, filters and merged cells, each with an id. A new one has none yet.", group=kind),
             Step("add_tab", lambda s: {"fileId": s["spreadsheet_id"], "name": "Title",
                                        "index": 0},
                  "Add a tab, first in the order",

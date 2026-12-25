@@ -5,6 +5,7 @@ from typing import Any
 
 from .. import _anchoring, _cellmap
 from .. import exceptions as exc
+from .. import sheet_structure as _structure
 from ..base import Document
 from ..comments import Comment, CommentCollection, Location
 
@@ -118,9 +119,7 @@ class Sheet(Document):
         `sheetId` alone does not say which tab it names.
         """
         ss = self._backend.get_spreadsheet(self.id)
-        titles = {sh.get("properties", {}).get("sheetId"):
-                  sh.get("properties", {}).get("title")
-                  for sh in ss.get("sheets", [])}
+        abouts = {sh.get("properties", {}).get("sheetId"): sh.get("properties", {}) for sh in ss.get("sheets", [])}
         out: list[ProtectedRange] = []
         for sheet in ss.get("sheets", []):
             for raw in sheet.get("protectedRanges", []) or []:
@@ -128,10 +127,17 @@ class Sheet(Document):
                 # A GridRange with no row/column bounds means the WHOLE TAB, which is the
                 # commonest protection there is and would otherwise render as an empty range.
                 tab_id = grid.get("sheetId", sheet.get("properties", {}).get("sheetId"))
-                title = titles.get(tab_id)
+                about = abouts.get(tab_id) or {}
+                title, size = about.get("title"), about.get("gridProperties") or {}
+
+                def a1(grid: dict, title=title, size=size) -> str | None:
+                    return _structure.grid_to_a1(grid, title, size.get("rowCount"), size.get("columnCount"))
                 out.append(ProtectedRange.from_api(
                     raw, tab_id=tab_id, tab_title=title,
-                    a1_range=_grid_to_a1(grid, title)))
+                    a1_range=a1(grid),
+                    # A hole that can't be written is still a hole: leaving it out would show a lock that isn't there.
+                    unprotected=tuple(a1(hole) or f"part of '{title}' that can't be written as a range"
+                                      for hole in raw.get("unprotectedRanges", []))))
         return out
 
     @property
@@ -262,7 +268,8 @@ class Sheet(Document):
         # Built without `comments._wrap`, whose locate hook would download the workbook to find the cell
         # that was just named.
         made = CommentCollection(self._backend, self.id, self.read_only)._wrap(raw)
-        made.location = Location(cell=f"{_col(column)}{row + 1}", row=row + 1, col=column + 1, tab=title)
+        made.location = Location(cell=f"{_cellmap.column_letters(column + 1)}{row + 1}", row=row + 1, col=column + 1,
+                                 tab=title)
         return made
 
     def _cell_map(self) -> dict:
@@ -357,6 +364,17 @@ class Sheet(Document):
     def reload(self) -> None:
         self._cell_map_cache = None
 
+    def structure(self, tab: str | None = None, *, kinds: list[str] | None = None) -> _structure.SheetStructure:
+        """What each tab is made of, with an id and a range for each part. `revision_id` is read first, so a change
+        made meanwhile makes it too old, never too new."""
+        try:
+            revision = self._backend.latest_revision(self.id)
+        except exc.AccessError as e:            # Google shows a file's versions only to those who can edit it
+            if "limit" in e.reason.lower():     # "slow down" is a 403 too
+                raise
+            revision = None
+        return _structure.read(self._backend.get_spreadsheet_structure(self.id), revision, tab, kinds)
+
     def update(self, a1_range: str, values: list, value_input_option: str = "RAW") -> None:
         self._require_writable()
         self._cell_map_cache = None
@@ -378,33 +396,3 @@ class Sheet(Document):
         self._require_writable()
         self._cell_map_cache = None
         return self._backend.sheets_batch_update(self.id, requests)
-
-
-def _grid_to_a1(grid: dict, title: str | None) -> str | None:
-    """A `GridRange` as A1, or `None` when there is nothing decodable.
-
-    Google's `GridRange` is **zero-based and half-open** (`startRowIndex` inclusive,
-    `endRowIndex` exclusive), while A1 is one-based and inclusive - so an off-by-one here is
-    silent and produces a range that looks plausible. Converted in one place for that reason.
-
-    **Missing bounds mean UNBOUNDED, not zero.** A protected range covering a whole tab arrives
-    with no row or column keys at all, which is the commonest protection there is; rendering
-    that as `A1:A1` would report a whole-sheet lock as a single cell.
-    """
-    if not grid and not title:
-        return None
-    r1, r2 = grid.get("startRowIndex"), grid.get("endRowIndex")
-    c1, c2 = grid.get("startColumnIndex"), grid.get("endColumnIndex")
-    if r1 is None and r2 is None and c1 is None and c2 is None:
-        return f"'{title}'" if title else None          # the entire tab
-    start = f"{_col(c1) if c1 is not None else ''}{r1 + 1 if r1 is not None else ''}"
-    end = f"{_col(c2 - 1) if c2 is not None else ''}{r2 if r2 is not None else ''}"
-    span = f"{start}:{end}" if end and end != start else start
-    return f"'{title}'!{span}" if title else span
-
-
-def _col(index: int) -> str:
-    """0 -> A. Bijective base-26, so 26 is `AA` and not `A@` - the same conversion
-    `_cellmap.column_letters` performs, and wrong in the same way if written by hand."""
-    from .._cellmap import column_letters
-    return column_letters(index + 1)

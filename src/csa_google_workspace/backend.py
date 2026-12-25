@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from googleapiclient.http import HttpRequest, MediaIoBaseDownload
 
-from . import _anchoring, _errors
+from . import _anchoring, _errors, sheet_structure
 from . import exceptions as exc
 
 # A decoded Google API JSON object. Parameterizes the bare `dict` the Backend once used,
@@ -95,6 +95,8 @@ class Backend(Protocol):
     def get_changes_marker(self) -> JsonDict: ...
     def list_changes(self, marker: str, *, page_size: int = 100) -> JsonDict: ...
     def get_sheet_notes(self, file_id: str) -> JsonDict: ...
+    def get_spreadsheet_structure(self, file_id: str) -> JsonDict: ...
+    def latest_revision(self, file_id: str) -> str | None: ...
     def get_values(self, file_id: str, a1_range: str) -> list[list[Any]]: ...
     def get_ranges(self, file_id: str, a1_ranges: list[str], render: str = "FORMATTED_VALUE") -> list[JsonDict]: ...
     def get_presentation(self, file_id: str) -> JsonDict: ...
@@ -624,6 +626,14 @@ class FakeBackend:
         # separate store would let a test set up a spreadsheet whose notes disagree with it.
         return self._fixture(self._spreadsheets, file_id, "spreadsheet")
 
+    def get_spreadsheet_structure(self, file_id):
+        return self._fixture(self._spreadsheets, file_id, "spreadsheet")
+
+    def latest_revision(self, file_id):
+        self.get_file_metadata(file_id)
+        revisions = self._revisions.get(file_id)
+        return revisions[-1]["id"] if revisions else None
+
     def get_values(self, file_id, a1_range):
         return copy.deepcopy(self._values.get((file_id, a1_range), []))
 
@@ -860,9 +870,9 @@ class ApiBackend:
                     "capabilities(canEdit,canComment,canShare,canCopy,canDelete,"
                     "canReadRevisions),"
                     f"driveId,owners({_USER_FIELDS}),lastModifyingUser({_USER_FIELDS})")
-    _SHEET_FIELDS = ("sheets(properties(sheetId,title,index,hidden,sheetType),"
+    _SHEET_FIELDS = ("sheets(properties(sheetId,title,index,hidden,sheetType,gridProperties(rowCount,columnCount)),"
                      "protectedRanges(protectedRangeId,description,warningOnly,"
-                     "requestingUserCanEdit,namedRangeId,range,"
+                     "requestingUserCanEdit,namedRangeId,range,unprotectedRanges,"
                      "editors(users,groups,domainUsersCanEdit)))")
     _CF = "id,anchor,content,htmlContent,resolved,deleted,createdTime,modifiedTime," \
           "author(displayName,emailAddress,me,photoLink),quotedFileContent," \
@@ -1362,6 +1372,24 @@ class ApiBackend:
                                  # never listed it because the Sheets inventory enumerated
                                  # METHODS and this capability lives in request types.
                                  fields=self._SHEET_FIELDS).execute)
+
+    def get_spreadsheet_structure(self, file_id):
+        return _errors.call(self._services.sheets.spreadsheets().get(
+            spreadsheetId=file_id, fields=sheet_structure.FIELDS).execute)
+
+    def latest_revision(self, file_id):
+        """The id of the newest version. For a spreadsheet it moves with every edit, at once; Drive's `version` and
+        `modifiedTime` don't for 20 seconds or more (measured 2026-12-25)."""
+        latest, page = None, None
+        while True:
+            kw = {"fileId": file_id, "pageSize": 1000, "fields": "nextPageToken,revisions(id)"}
+            if page:
+                kw["pageToken"] = page
+            resp = _errors.call(self._services.drive.revisions().list(**kw).execute)
+            latest = resp["revisions"][-1]["id"] if resp.get("revisions") else latest
+            page = resp.get("nextPageToken")
+            if not page:
+                return latest
 
     def get_sheet_notes(self, file_id):
         """Cell NOTES, which are not comments and are invisible to the comments API.
