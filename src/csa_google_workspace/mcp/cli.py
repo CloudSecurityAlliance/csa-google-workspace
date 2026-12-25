@@ -119,8 +119,8 @@ def _configure(argv: Sequence[str], env: Mapping[str, str]) -> int:
         return 1
     print(f"command: {' '.join(command)}\n  ({how})", file=out)
     if result.removed:
-        print(f"left out {', '.join(result.removed)}: you chose a mode, and that setting would come "
-              f"before it", file=out)
+        print(f"left out {', '.join(result.removed)}: it would win over the "
+              f"{'mode you chose' if options.mode else 'setting in this shell'}", file=out)
     if result.kept:
         print(f"kept what was already saved there: {', '.join(result.kept)}", file=out)
     print(startup_warnings(settings)[0], file=out)      # what may be changed, as the server will say it

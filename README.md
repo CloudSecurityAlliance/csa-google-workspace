@@ -56,7 +56,7 @@ Practical advice, none of it hypothetical:
 None of which is to undersell what works: the library is **feature-complete for its scoped
 roadmap** and **live-verified end-to-end against real Google**, behind **over 2,300 offline
 tests at 100% coverage of most modules**, with
-`ruff` and `mypy` clean in CI across Python 3.10–3.14. Shipped across Docs/Sheets/Slides: comment
+`ruff` and `mypy` clean in CI on Python 3.14. Shipped across Docs/Sheets/Slides: comment
 management, content read/write, comments attached to exact text, cells and shapes, Sheets comment→cell mapping, and Docs
 suggestions (make, read, accept, reject). See
 [`CHANGELOG.md`](./CHANGELOG.md); design and phased plans under
@@ -130,7 +130,8 @@ a write-capable credential.
 pip install csa-google-workspace
 ```
 
-Python >=3.10. The package is typed (ships `py.typed`), so downstream `mypy`/`pyright` consume
+**Python 3.14 or later.** On an older Python, `pip` doesn't fail: it installs 0.55.0 or older, which allows everything and
+**ignores `CSA_GW_MODE`**. Check with `csa-google-workspace-mcp --version`. The package is typed (ships `py.typed`), so downstream `mypy`/`pyright` consume
 its type hints. Working on the library itself? See [Development](#development).
 
 ## Usage
@@ -514,15 +515,12 @@ https://…/AAA/edit, https://…/BBB/edit  # both             ← error: only A
 A policy with fewer files than its author believes fails closed, which is safe, but silently,
 which is not good enough.
 
-**Three outcomes, and the third one is the point.** A value is either `*` (everything), a set of
-document URLs, or **unusable** — and unusable always means *nothing permitted*, never "ignore the
-setting". Because "unusable" covers a lot of ground, the server says which kind it hit rather
-than "invalid value":
+**Three outcomes, and the third one is the point.** `*`, unset and **blank** all mean *every file*, so check that a template
+didn't leave the value empty. Document URLs mean those files and no others. Anything else, a **malformed list**, stops the
+server from starting. The server says which kind of mistake it found:
 
 | What you set | What you are told |
 |---|---|
-| nothing at all | `CSA_GW_ALLOWLIST_MODIFY is not set. It holds the list itself — there is no file to create.` |
-| an empty value | `set but empty — which is not the same as unset. If it came from a config template or an unexpanded shell variable, that is the thing to fix.` |
 | `…/document/d/` | `the URL stops after '/d/', so the file id is missing.` |
 | `…/document/d/AAA…/edit` | `it contains '…', so it looks like a placeholder copied from documentation rather than a real link.` |
 | a bare file id | `that looks like a bare file id rather than a URL … a link can be opened and checked by whoever reviews it.` |
@@ -530,8 +528,7 @@ than "invalid value":
 | `https://example.com/x` | `the host is 'example.com', which is not a Google Docs or Drive address.` |
 | a file path | `that looks like a file path. The allowlist is set in the environment, not read from a file.` |
 
-Those texts arrive on stderr at startup **and** in the error from any tool that was refused — so
-the model can relay the specific problem instead of "permission denied". The diagnosis itself is
+Those texts arrive on stderr at startup. The diagnosis is
 deterministic rather than inferred, so it cannot be wrong about what it found.
 
 Five more things worth knowing:
@@ -675,7 +672,7 @@ starts and tells you so through a tool error, rather than dying where no one can
 | `list_labels` returns labels with `name: null` and `names_unavailable: true` | Label *ids* come from Drive v3; label *names* come from the separate **Drive Labels API**. Either it is not enabled in the Cloud project, or the cached token predates the `drive.labels.readonly` scope added in v0.34.0 — sign in again. Each label's `unresolved_reason` says which. **The file is still labelled**; only the names are missing. |
 | `login` says *"Already authorized"* but nothing works | Your cached token may have been issued by a **different OAuth client** — valid, correctly scoped, wrong project. `login` warns when it detects this; re-run `csa-google-workspace-mcp login --force`. |
 | Tool errors mention `no cached credentials` | The server starts without a token on purpose, so the remedy reaches you here rather than as a silent startup crash. Run `csa-google-workspace-mcp login`. |
-| Works in Claude Code, fails in Claude Desktop (macOS) | **Run `csa-google-workspace-mcp configure`.** It writes the config for you — absolute path, plus your `CSA_GW_*` variables, merged into whatever else is in there and with a timestamped backup. Then restart Desktop. *Why it happens:* Claude Code runs in your shell; Desktop is a GUI app and inherits launchd's `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`), which contains neither `~/.local/bin` nor Homebrew, and where `python3` is macOS's 3.9 — below this package's 3.10 floor. So a bare command name isn't found and `python3` is the wrong interpreter. `configure --print` shows the JSON without writing, if you'd rather paste it yourself. |
+| Works in Claude Code, fails in Claude Desktop (macOS) | **Run `csa-google-workspace-mcp configure`.** It writes the config for you — absolute path, plus your `CSA_GW_*` variables, merged into whatever else is in there and with a timestamped backup. Then restart Desktop. *Why it happens:* Claude Code runs in your shell; Desktop is a GUI app and inherits launchd's `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`), which contains neither `~/.local/bin` nor Homebrew, and where `python3` is macOS's 3.9 — below the 3.14 this package needs. So a bare command name isn't found and `python3` is the wrong interpreter. `configure --print` shows the JSON without writing, if you'd rather paste it yourself. |
 
 > **Before pointing an agent at documents you care about**, read [`SECURITY.md`](./SECURITY.md).
 > Comment and document text is attacker-influenceable input: a comment can *say* "resolve
@@ -1462,7 +1459,7 @@ the same thing.
 ## Development
 
 ```bash
-pip install -e ".[dev]"       # from a clone; src/ layout, Python >=3.10
+pip install -e ".[dev]"       # from a clone; src/ layout, Python >=3.14
 pytest -q                      # unit suite: no network, no credentials (in-memory FakeBackend)
 ruff check src tests && mypy   # lint + type-check (the CI `lint` job)
 ```

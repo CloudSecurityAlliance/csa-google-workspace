@@ -24,7 +24,7 @@ it means installing it and importing it.
 - **Capabilities:** comment management, content read/write, and Sheets
   comment→cell mapping across Google Docs, Sheets, and Slides; Docs suggestions
   read
-- **Requires:** Python >=3.10. Ships `py.typed`, so downstream `mypy`/`pyright`
+- **Requires:** Python >=3.14. Ships `py.typed`, so downstream `mypy`/`pyright`
   consume its type hints.
 - **Auth:** none at the library boundary — callers bring their own Google
   credentials (BYO `google.oauth2` credentials, or the bundled OAuth helper)

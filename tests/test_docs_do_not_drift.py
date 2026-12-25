@@ -875,3 +875,12 @@ class TestAProposedSpecIsNotAClaim:
 def test_there_is_one_instruction_file(name, pointer):
     """Two full copies drifted: one still said 56 tools and an 85% coverage gate (#546)."""
     assert (ROOT / name).read_text(encoding="utf-8") == pointer
+
+
+@pytest.mark.parametrize("name", ["README.md", "INTERFACE-RESOURCES.md", "AGENTS.md"])
+def test_the_documents_name_the_python_the_package_needs(name):
+    """On an older Python, pip quietly installs an older release, which knows nothing of the modes."""
+    root = Path(__file__).parent.parent
+    needs = re.search(r'requires-python = ">=([\d.]+)"', (root / "pyproject.toml").read_text(encoding="utf-8"))[1]
+    said = re.findall(r"Python >=([\d.]+\d)|Python ([\d.]+\d) or later", (root / name).read_text(encoding="utf-8"))
+    assert said and {a or b for a, b in said} == {needs}

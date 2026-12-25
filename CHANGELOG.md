@@ -24,12 +24,16 @@
 - The Python library still allows everything unless you pass a policy. Its constants `policy.DEFAULT_ENABLED` and
   `DEFAULT_DISABLED` now describe the server's default, so code that builds a policy from them loses `file.share`.
 - **`configure` keeps what is already saved.** It used to replace this server's whole settings block, which dropped file
-  limits or read-only mode when they weren't also set in the shell. It now says what it kept. To remove a saved setting,
-  edit the file. (The demo's two settings are still not kept.)
+  limits or read-only mode when they weren't also set in the shell. It now says what it kept. A saved
+  permission setting that would win over the one you just asked for is left out, and it says so. To remove any other, edit
+  the file. (The demo's two settings are still not kept.)
 - **A widely shared folder needs `file.share`** (#571). A file takes on its folder's access, so creating, copying or moving
   one could share it even where sharing was off. That is now refused if it opens the file to anyone with the link, a whole
   organisation, or somebody outside yours. Folders shared with named colleagues still work. If Google won't say who can
   open the folder, it goes ahead and `access_note` in the result says so. `CSA_GW_MODE=admin` is not checked.
+- **The README said Python 3.10 was enough. It is 3.14, since 0.55.1.** On an older Python, `pip` installs 0.55.0 or older
+  instead, which allows everything and ignores `CSA_GW_MODE`. It also said that a blank file list permits nothing: blank
+  means every file, as it has for some time.
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.
 
 ### Added
