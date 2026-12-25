@@ -261,7 +261,8 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
             Step("read_ranges", lambda s: {"fileId": s["spreadsheet_id"], "a1Ranges": ["A1:A3", "B1:B3"],
                                            "show": "formulas"},
                  "Read two ranges at once, showing formulas",
-                 "A number typed over a formula looks the same on screen. This is how to tell.", group=kind),
+                 "Nothing here is a formula, so these are plain values. In a real sheet a formula would show as "
+                 "`=SUM(...)`, which is how to spot a number typed over one.", group=kind),
             Step("list_tabs", lambda s: {"fileId": s["spreadsheet_id"]},
                  "List the Sheet's tabs",
                  "Watch `hidden`: a hidden tab still exists, still holds data, and still "

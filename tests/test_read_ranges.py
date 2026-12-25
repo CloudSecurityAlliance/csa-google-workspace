@@ -150,3 +150,9 @@ def test_no_cell_reaches_a_log():
     s = Services({"valueRanges": [{"range": "One!A1", "values": [["secret"]]}]})
     got = sheet(s).ranges(["One!A1"])
     assert "secret" not in repr(got)
+
+
+def test_the_tool_says_how_to_tell_text_from_a_formula():
+    app = create_server(lambda: Workspace(FakeBackend({})), settings=settings_from_env({}))
+    said = {t.name: t.description for t in asyncio.run(app.list_tools())}["read_ranges"]
+    assert "TEXT that starts with `=`" in said and "ALWAYS QUOTE" in said
