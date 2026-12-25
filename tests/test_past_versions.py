@@ -343,3 +343,12 @@ def test_a_refused_folder_is_not_told_about_versions():
 def test_the_contract_says_an_old_version_is_a_different_text():
     out = call("describe_output_contract")
     assert "read_file_content(revisionId=...)" in out["renderings"] and "CURRENT" in out["detail"]
+
+
+@pytest.mark.parametrize("args", [{}, {"revisionId": "1"}])
+def test_a_google_file_with_no_text_or_upload_is_not_said_to_be_downloadable(args):
+    form = FakeBackend({"f1": {"id": "f1", "name": "F", "mimeType": G + "form"}})
+    app = create_server(lambda: Workspace(form), settings=settings_from_env({}))
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(app.call_tool("read_file_content", {"fileId": "f1", **args}))
+    assert "download_file_content" not in str(refused.value) and "in Drive" in str(refused.value)

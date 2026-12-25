@@ -371,8 +371,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         ranges: list[RangeValuesOut] = [{"asked": r.asked, "a1_range": r.a1_range, "values": r.values,
                                          "rows": len(r.values)} for r in got]
         if _sent_size({"ranges": ranges}) > MAX_RANGES_BYTES:
-            raise ValueError("that is more than one answer can carry; ask for fewer or smaller ranges, or use "
-                             "save_file for the whole spreadsheet")
+            raise ValueError("that is more than one answer can carry; ask for fewer or smaller ranges")
         return {"ranges": ranges}
 
     @app.tool(annotations=DESTRUCTIVE)
