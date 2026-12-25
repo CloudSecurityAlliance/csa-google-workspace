@@ -29,7 +29,7 @@ Tool lists read from the live servers on 2026-12-23, without signing in (`captur
 | Slides | 2 | 4 | All 49 update types, and three the public API document doesn't list |
 
 **What Google does that we don't**
-- Nearly every kind of edit: 169 of the 176 update types in Google's API, against 9 here.
+- Nearly every kind of edit: 169 of the 176 update types in Google's API, against 9 here before this update and 14 after it.
 - Asks the person before sharing or changing shared files, through the AI client. The request that runs is tied to
   exactly what was approved. Trashing always asks.
 - Lets a Workspace administrator allow, block or require approval, with audit logs that name the agent.
@@ -76,9 +76,9 @@ comments that aren't attached to anything, but can delete them.
 | Rating | Count | Meaning |
 |---|---|---|
 | Read | 38 | Changes nothing |
-| Edit | 101 | A person or the API can undo it |
+| Edit | 100 | A person or the API can undo it |
 | Removes content | 44 | Removes or overwrites content. A person may recover it from version history |
-| Reaches others | 50 | Can notify people, change who has access, or reach another system or file |
+| Reaches others | 51 | Can notify people, change who has access, or reach another system or file |
 | Dangerous | 32 | Can't be undone through the API, speaks for a person, or hands out a credential |
 
 Each action gets the most serious rating that applies; the other columns say what else it can do. An action nobody has
@@ -88,10 +88,54 @@ rated stops the build. These are our judgements from Google's documents, not tes
 on an action reads that action's fields first.
 
 Three things worth knowing, because they don't look dangerous:
-- **A formula can send data out.** Thirteen actions can write or copy one, and some formulas fetch a web address built from cell contents. Our
+- **A formula can send data out.** Seventeen actions can write one, uploading a workbook included, and copying a file keeps the ones in it. Some formulas fetch a web address built from cell contents. Our
   tools store cell values as plain text, so they can't.
 - **One spreadsheet setting lets formulas reach the web, and can't be turned off again** (`updateSpreadsheetProperties`).
 - **Moving or copying a file changes who can see it,** because it takes on its new folder's sharing.
+
+## Groups, modes and coverage
+
+*Added 2026-12-24 (#567, #570). It replaces the "leave out" and "not planned" decisions made the day before.* The aim is now to
+build as close to every action as we can. What is switched on is a separate choice for whoever runs the server.
+
+| Group | Actions | Built | Mode |
+|---|---|---|---|
+| Find and read | 36 | 14 | Safe |
+| Create new | 5 | 2 | Safe; formulas must be named |
+| Review | 8 | 7 | Safe |
+| Handle review | 16 | 13 | Work |
+| Edit | 149 | 12 | Work; formulas must be named |
+| Organise | 3 | 1 | Work; formulas must be named |
+| Share | 11 | 4 | Admin |
+| Reach outside | 15 | 0 | Admin, named |
+| Permanent | 4 | 0 | Admin, named |
+| Speak for a person | 6 | 0 | Admin, named |
+| Whatever is in the batch | 3 | 3 | - |
+| Left out | 9 | 0 | - |
+| **All** | **265** | **56** | |
+
+- **Named** will mean off, even in Admin, until whoever runs the server names it. The settings for this don't exist yet, and
+  neither do the actions.
+- **256 of 265 is the target.** Nine stay out: five old "team drive" calls that `drives` replaced, two for change notices, which
+  need a public web address to call back, one that ends such notices, and one that hands out a credential for encrypted files.
+- **Three rows of the table are not actions in themselves:** a batch is as risky as what is in it.
+- **An action goes in the highest mode any of its effects needs, unless that effect can be refused by itself.** Those are: which
+  folder or spreadsheet something is put in, formulas, and single fields. The `fields` column lists them. For example, updating a
+  file is Work, but the field that lets editors share it needs Admin.
+- **Labels are Admin,** because an organisation's rules about a file can depend on its label.
+
+**What is enforced today.** Unless sharing is allowed, the server checks the folder a file is put in (#571). Its tools store cell
+values as plain text, and never set the fields about access, ownership, assigning or data sources. Resolving and reopening need
+`comment.resolve`, which is in Work. The Python library is looser:
+
+- With only `content.write`, a program can write a formula, or send a "reach outside" update in a batch.
+- With `comment.create` as well, it can assign a comment, which emails somebody.
+- With only `file.create`, it can upload a workbook that holds formulas.
+
+#550 must close the first two before a tool passes such updates through. The third must be closed before a tool accepts a workbook.
+
+**Order of building:** the 22 missing reads; then general update tools (#550), which cover most of the rest; then
+creating and organising; then sharing; last, the ones that must be named.
 
 ## How people use it, and the harm it can do
 
@@ -123,10 +167,10 @@ notification settings per file, named versions. Assigning a comment is in the AP
 | Copy open comments with a file | **Build now.** #339. Must say that resolved ones are left behind |
 | Assign a comment to someone | Later: it emails a person, so it needs its own confirmation |
 | Dropdowns, embedded images, chips | Later, through one general update tool per file type |
-| Approvals | Reads later (#413). Starting or answering one speaks for a person: decide separately |
-| Permanent deletion | Leave out. Trash can be undone |
+| Approvals | Reads later (#413). Starting or answering one speaks for a person: ~~decide separately~~ build, off until named (2026-12-24) |
+| Permanent deletion | ~~Leave out. Trash can be undone~~ Build, off until named (2026-12-24) |
 
-**Security levels:** no new permission is needed. Attached comments use `comment.create`, copying uses
+**Security levels:** no new permission is needed for what this update built. Attached comments use `comment.create`, copying uses
 `file.create`, writing or rejecting a suggestion uses `content.write`, and accepting one uses `content.delete`.
 
 ## Not done, and why
