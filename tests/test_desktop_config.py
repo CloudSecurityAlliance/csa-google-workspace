@@ -3,7 +3,7 @@
 The failure, which is macOS-specific and unavoidable: **Claude Desktop is a GUI app**, so it
 inherits launchd's `PATH` — `/usr/bin:/bin:/usr/sbin:/sbin`. That contains neither `~/.local/bin`
 (where `pipx` puts the console script) nor Homebrew, and the `python3` it does contain is macOS's
-system 3.9, below this package's 3.10 floor. So a bare command name is not found, and `python3` is
+system 3.9, below the 3.14 this package needs. So a bare command name is not found, and `python3` is
 the wrong interpreter. Claude Code, running in your shell, works fine — which makes this look like
 a Desktop bug rather than a `PATH` fact.
 
@@ -64,7 +64,7 @@ class TestTheCommandItWrites:
         assert os.path.isabs(command[0])
 
     def test_it_does_not_use_a_bare_python3(self):
-        """`python3` on the GUI PATH is macOS's 3.9, below the 3.10 floor - so even a
+        """`python3` on the GUI PATH is macOS's 3.9, below the 3.14 floor - so even a
         correctly-located module invocation fails if the interpreter is the system one."""
         command, _ = _desktop.launch_command()
         assert command[0] != "python3"

@@ -142,13 +142,13 @@ def test_every_write_is_guarded_by_check_only(script: str, pattern: str, what: s
 
 
 def test_python_is_checked_for_its_VERSION_not_merely_its_presence(script: str):
-    """#440's other half: a green tick for python3 3.9.6 when the floor is 3.10.
+    """#440's other half: a green tick for python3 3.9.6 when the floor is 3.14.
 
     macOS ships 3.9 at /usr/bin/python3. Without this the requirement surfaces 300 lines later
     as a pip resolver dump instead of one readable line.
     """
-    assert "version_info >= (3, 10)" in script, "no >=3.10 assertion on the interpreter"
-    assert "python3.13" in script and "python3.10" in script, (
+    assert "version_info >= (3, 14)" in script, "no >=3.14 assertion on the interpreter"
+    assert "in python3.14 python3;" in script, (
         "the interpreter search is missing: a Mac often has 3.9 as python3 and a newer one "
         "beside it, and finding it is the difference between 'run DesktopSetup' and 'it works'"
     )

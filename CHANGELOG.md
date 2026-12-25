@@ -31,7 +31,7 @@
   one could share it even where sharing was off. That is now refused if it opens the file to anyone with the link, a whole
   organisation, or somebody outside yours. Folders shared with named colleagues still work. If Google won't say who can
   open the folder, it goes ahead and `access_note` in the result says so. `CSA_GW_MODE=admin` is not checked.
-- **The README said Python 3.10 was enough. It is 3.14, since 0.55.1.** On an older Python, `pip` installs 0.55.0 or older
+- **The README said Python 3.10 was enough. It is 3.14, since 0.55.1.** On Python 3.10 to 3.13, `pip` installs 0.55.0 or older
   instead, which allows everything and ignores `CSA_GW_MODE`. It also said that a blank file list permits nothing: blank
   means every file, as it has for some time.
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.

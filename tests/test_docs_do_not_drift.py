@@ -877,7 +877,7 @@ def test_there_is_one_instruction_file(name, pointer):
     assert (ROOT / name).read_text(encoding="utf-8") == pointer
 
 
-@pytest.mark.parametrize("name", ["README.md", "INTERFACE-RESOURCES.md", "AGENTS.md"])
+@pytest.mark.parametrize("name", ["README.md", "INTERFACE-RESOURCES.md", "AGENTS.md", "RELEASING.md"])
 def test_the_documents_name_the_python_the_package_needs(name):
     """On an older Python, pip quietly installs an older release, which knows nothing of the modes."""
     root = Path(__file__).parent.parent

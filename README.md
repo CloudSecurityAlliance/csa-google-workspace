@@ -130,7 +130,7 @@ a write-capable credential.
 pip install csa-google-workspace
 ```
 
-**Python 3.14 or later.** On an older Python, `pip` doesn't fail: it installs 0.55.0 or older, which allows everything and
+**Python 3.14 or later.** On Python 3.10 to 3.13, `pip` doesn't fail: it installs 0.55.0 or older, which allows everything and
 **ignores `CSA_GW_MODE`**. Check with `csa-google-workspace-mcp --version`. The package is typed (ships `py.typed`), so downstream `mypy`/`pyright` consume
 its type hints. Working on the library itself? See [Development](#development).
 

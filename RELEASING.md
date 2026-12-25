@@ -225,7 +225,7 @@ was written this way.
 
 - A PyPI version number is **permanent** — it can be yanked but never re-uploaded. Get the
   version right before publishing.
-- `requires-python` is `>=3.10`; the wheel is pure-Python (`py3-none-any`).
+- It needs Python >=3.14 (`requires-python`); the wheel is pure-Python (`py3-none-any`).
 - The package ships `py.typed`, so downstream `mypy`/`pyright` consume its type hints.
 
 ## Before you tag
