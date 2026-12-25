@@ -547,7 +547,7 @@ Five more things worth knowing:
   moves.
 - **`search_files` results are filtered** to the read scope, not just made unopenable. A file
   outside it must not be *named* either, or search becomes a way to enumerate what the policy
-  excludes.
+  excludes. `list_shared_drives` is refused for the same reason.
 - **An attempted-but-broken list fails closed.** One bad line, or a list with no usable entries,
   is a hard error and never a quiet fallback to unrestricted access. This is the narrow, true form
   of the "fails closed" claim; it does **not** extend to an unset variable — see the first bullet.
@@ -629,10 +629,10 @@ reviews the configuration and may name people or unannounced work.
 
 | | |
 |---|---|
-| **Find** | `search_files` · `list_recent_files` · `get_file_metadata` · `get_file_permissions` · `export_file_inventory` — the last one is the *work-handoff* question: a dated table of every file one person edited or commented on |
+| **Find** | `search_files` · `list_recent_files` · `list_shared_drives` · `get_file_metadata` · `get_file_permissions` · `export_file_inventory` — the last one is the *work-handoff* question: a dated table of every file one person edited or commented on |
 | **Read** | `read_file_content` · `read_range` · `download_file_content` · `save_file` · `list_revisions` · `list_slides` · `comments_by_cell` · `list_suggestions` · `list_notes` — the last one is a *different annotation type*: no author, no thread, not repliable, not resolvable |
 | **Introspection** | `describe_configuration` · `describe_output_contract` — the second reports the **shape** results take: both result vocabularies (**open**, and they gain members), the export column list, and which of the two text renderings each tool returns. Call it before pinning anything about a payload, and again after upgrading |
-| **Google-side controls** (read-only) | `list_protected_ranges` · `get_file_restrictions` · `get_shared_drive` · `list_shared_drives` (finds a drive by part of its name) — **what Google will refuse**, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds *every* client; our own gates bind only our own calls. Read-only by construction: there is no write counterpart and no capability that enables one |
+| **Google-side controls** (read-only) | `list_protected_ranges` · `get_file_restrictions` · `get_shared_drive` — **what Google will refuse**, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds *every* client; our own gates bind only our own calls. Read-only by construction: there is no write counterpart and no capability that enables one |
 | **Comment** | `list_comments` · `get_comment` · `create_comment` · `reply_comment` · `resolve_comment` · `reopen_comment` · `edit_comment` · `delete_comment` · `export_comments` · `apply_comment_actions` |
 | **Write content** | `replace_text` · `append_text` · `insert_text` · `insert_slide_text` · `update_cells` · `append_rows` · `clear_cells` — all `content.write`, and **all destructive to what was there**; see above |
 | **Tabs** | `list_tabs` · `add_tab` (Sheets) · `list_document_tabs` · `add_document_tab` (Docs) — different resources, deliberately different names |

@@ -408,7 +408,8 @@ _GATES: dict[str, Gate] = {
     # an entire drive and every file in it, which makes them the broadest control this library
     # could touch and the last one it should be able to change.
     "get_drive": READS_LISTING,
-    # Names every drive the person can see, so it is refused when reading is limited to some files.
+    # Names every drive the person can see, so it is refused when reading is limited to some files. `get_drive`
+    # isn't: it needs an id, which comes from a file that may be read or from the person.
     "list_drives": READS_LISTING,
     "get_label_definition": READS_LISTING,
     "search_files": READS_LISTING,

@@ -60,11 +60,11 @@ it means installing it and importing it.
   ```
 - **Introspection:** `describe_configuration` (the live policy) and `describe_output_contract` (the **shape** of results — the open vocabularies, the export columns, and which of the two text renderings each tool returns). The second exists so a consumer can stop diffing payloads to learn the contract.
 - **Past versions (read-only):** `list_revisions`, and `revisionId` on `read_file_content`, `download_file_content` and `save_file`.
-- **Google-side controls (read-only):** `list_protected_ranges`, `get_file_restrictions`, `get_shared_drive`, `list_shared_drives` (finds a drive by part of its name) — what **Google** will refuse, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds every client; our own gates bind only our own calls.
+- **Google-side controls (read-only):** `list_protected_ranges`, `get_file_restrictions`, `get_shared_drive` — what **Google** will refuse, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds every client; our own gates bind only our own calls.
 - **Surface:** 63 tools, each with structured output (`outputSchema`) and
   read-only/destructive annotations, across five groups.
 
-  Discovery, file lifecycle and access — `search_files`, `list_recent_files`,
+  Discovery, file lifecycle and access — `search_files`, `list_recent_files`, `list_shared_drives`,
   `get_file_metadata`, `create_file`, `copy_file`, `update_file`, `trash_file`,
   `get_file_permissions`, `share_file`, `unshare_file`,
   `update_file_permission`, `list_access_proposals`, `resolve_access_proposal`,
