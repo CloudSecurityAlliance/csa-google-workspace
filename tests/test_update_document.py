@@ -17,7 +17,8 @@ from csa_google_workspace.policy import PolicyBackend
 DOC, G = "d" * 30, "application/vnd.google-apps."
 BOLD = {"updateTextStyle": {"range": {"startIndex": 1, "endIndex": 3}, "textStyle": {"bold": True}, "fields": "bold"}}
 TABLE = {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {}}}
-DROP_ROW = {"deleteTableRow": {"tableCellLocation": {"tableStartLocation": {"index": 2}}}}
+DROP_ROW = {"deleteTableRow": {"tableCellLocation": {
+    "tableStartLocation": {"index": 2}, "rowIndex": 1, "columnIndex": 0}}}
 
 
 def fake(kind="document"):
@@ -264,9 +265,46 @@ def test_a_loose_edit_is_refused_and_told_what_to_write(edit, says):
     assert not backend._writes
 
 
+AT = {"tableStartLocation": {"index": 2}}
+
+
+@pytest.mark.parametrize("edit, says", [
+    ({"replaceAllText": {"containsText": {"text": "a", "matchCase": True}}}, "replaceText"),
+    ({"deleteTableRow": {"tableCellLocation": {**AT, "columnIndex": 0}}}, "rowIndex"),
+    ({"insertTableColumn": {"tableCellLocation": {**AT, "rowIndex": 0, "columnIndex": True}}}, "columnIndex"),
+    ({"mergeTableCells": {"tableRange": {"tableCellLocation": AT, "rowSpan": 1, "columnSpan": 2}}}, "rowIndex"),
+    ({"mergeTableCells": {"tableRange": "all"}}, "rowIndex"), ({"mergeTableCells": {"tableRange": None}}, "rowIndex"),
+    ({"deleteTableRow": {"tableCellLocation": "first"}}, "rowIndex"),
+    ({"updateTableRowStyle": {**AT, "tableRowStyle": {}, "fields": "minRowHeight"}}, "rowIndices"),
+    ({"updateTableColumnProperties": {**AT, "columnIndices": [], "fields": "width"}}, "columnIndices")])
+def test_what_is_left_out_is_asked_for_not_guessed(edit, says):
+    """Google reads a missing row as the first, and a missing list as every one."""
+    backend = fake()
+    with pytest.raises(ToolError, match=says):
+        call(backend, [edit])
+    assert not backend._writes
+
+
+def test_the_kinds_that_need_the_permission_to_delete_are_the_ones_the_tool_names():
+    policed = PolicyBackend(fake(), settings_from_env({"CSA_GW_CAPABILITIES": "content.write"}).policy)
+    needs = set()
+    for kind in docs_edits.KINDS - {"insertRichLink"}:
+        try:
+            policed.docs_batch_update(DOC, [{kind: {}}])
+        except exc.ReadOnlyError as e:
+            assert "content.delete" in str(e)
+            needs.add(kind)
+    assert needs == {"deleteContentRange", "deleteTableRow", "deleteTableColumn", "deleteHeader", "deleteFooter",
+                     "deleteDropdownDefinition"}
+    app = create_server(lambda: None, settings=settings_from_env({}))
+    text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "update_document")
+    named = text.split("Requires `content.write`.")[1].split("replaceAllText")[0]
+    assert {k for k in docs_edits.KINDS if k in named} == needs
+
+
 def test_one_tab_can_be_named():
     call(fake(), [{"replaceAllText": {"containsText": {"text": "a", "matchCase": True},
-                                      "tabsCriteria": {"tabIds": ["t.0"]}}}])
+                                      "replaceText": "", "tabsCriteria": {"tabIds": ["t.0"]}}}])
 
 
 def test_the_library_needs_a_revision_too():

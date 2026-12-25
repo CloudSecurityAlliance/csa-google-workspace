@@ -536,10 +536,12 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`; must give `matchCase`),
-                    deleteContentRange, insertDate, insertRichLink (to a Drive file; shows its title),
+                    deleteContentRange, insertDate, insertRichLink (to a Drive file, WHOSE TITLE
+                    THEN SHOWS TO EVERYONE WHO CAN READ THIS ONE),
                     insertPageBreak, insertSectionBreak
           style     updateTextStyle, updateParagraphStyle, updateNamedStyle, updateDocumentStyle,
-                    updateSectionStyle, createParagraphBullets, deleteParagraphBullets
+                    updateSectionStyle, createParagraphBullets, deleteParagraphBullets. updateNamedStyle changes
+                    every paragraph with that style, and a margin in updateDocumentStyle replaces each section's
           table     insertTable, insertTableRow, insertTableColumn, deleteTableRow, deleteTableColumn,
                     mergeTableCells, unmergeTableCells, pinTableHeaderRows, updateTableCellStyle,
                     updateTableRowStyle, updateTableColumnProperties.
@@ -550,12 +552,12 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
           fields    createNamedRange, deleteNamedRange (by `namedRangeId`, from `made`),
                     createDropdownDefinition, updateDropdownDefinitionProperties (CHANGES EVERY DROPDOWN MADE
                     FROM IT, and `options` must be the full list),
-                    deleteDropdownDefinition, insertDropdown, updateDropdownProperties. These need ids from
-                    `made`, so they work on dropdowns created here
+                    deleteDropdownDefinition, insertDropdown, updateDropdownProperties. A definition's
+                    id and its options' ids come only from `made`; a dropdown's own is in `objects`
         Pictures, comments, suggestion decisions and deleting a tab are refused, and the refusal says why.
 
-        TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text, or
-        changes a dropdown's options.
+        TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text,
+        changes a dropdown's options or a style used elsewhere, or links to a private file.
 
         `suggest=true` writes them all as SUGGESTIONS. Google joins suggestions that touch, and every match of one
         replaceAllText, into ONE, accepted or rejected as a whole. To let somebody decide on each, leave text

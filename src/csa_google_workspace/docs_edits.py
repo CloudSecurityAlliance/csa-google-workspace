@@ -50,6 +50,7 @@ FIELDS = frozenset("""
     timestamp title type underline unit uri url useCustomHeaderFooterMargins useEvenPageHeaderFooter
     useFirstPageHeaderFooter weight weightedFontFamily width widthType
 """.split())
+_WHICH = {"updateTableRowStyle": "rowIndices", "updateTableColumnProperties": "columnIndices"}
 _READ_ONLY = "only Google sets it"
 HELD_BACK = {
     "searchByRegex": "a pattern can match far more text than the person was shown",
@@ -104,6 +105,18 @@ def check(requests: list[dict[str, Any]]) -> None:
         if kind == "replaceAllText" and not (isinstance(find, dict) and isinstance(find.get("matchCase"), bool)):
             raise ValueError(f"nothing was changed: request {i} must give `matchCase` in `containsText`, true or "
                              "false. Without it Google ignores capitals, so replacing US would change because.")
+        if kind == "replaceAllText" and not isinstance(body.get("replaceText"), str):
+            raise ValueError(f"nothing was changed: request {i} must give `replaceText`. Use \"\" to remove the text.")
+        holder = body["tableRange"] if "tableRange" in body else body
+        cell = holder.get("tableCellLocation") if isinstance(holder, dict) else None
+        if ("tableRange" in body or "tableCellLocation" in body) and not (
+                isinstance(cell, dict) and all(type(cell.get(at)) is int for at in ("rowIndex", "columnIndex"))):
+            raise ValueError(f"nothing was changed: request {i} must give `rowIndex` and `columnIndex`, from 0. "
+                             "Without one Google uses the first.")
+        which = _WHICH.get(kind)
+        if which and not body.get(which):
+            raise ValueError(f"nothing was changed: request {i} must list `{which}`. "
+                             "Without it Google changes every one.")
         if kind == "deleteNamedRange" and set(body) != {"namedRangeId"}:
             raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
                              "`tabsCriteria`. A name reaches every range that has it, in every tab.")

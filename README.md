@@ -54,7 +54,7 @@ Practical advice, none of it hypothetical:
   in it.
 
 None of which is to undersell what works: the library is **feature-complete for its scoped
-roadmap** and **live-verified end-to-end against real Google**, behind **over 2,300 offline
+roadmap** and **live-verified end-to-end against real Google**, behind **over 3,400 offline
 tests at 100% coverage of most modules**, with
 `ruff` and `mypy` clean in CI on Python 3.14. Shipped across Docs/Sheets/Slides: comment
 management, content read/write, comments attached to exact text, cells and shapes, Sheets comment→cell mapping, and Docs
