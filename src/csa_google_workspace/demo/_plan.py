@@ -174,11 +174,14 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
             Step("read_document_structure", lambda s: {"fileId": s["document_id"], "limit": 5},
                  "See how the document is built, and where each part is",
                  "Editing at a position needs one. This gives it, so that nobody counts characters.", group=kind,
-                 captures=lambda s, out: s.update(document_revision=out["revision_id"])),
+                 captures=lambda s, out: s.update(document_revision=out["revision_id"],
+                                                       document_tab=out["tab_id"] or "t.0")),
             Step("update_document", lambda s: {
                 "fileId": s["document_id"], "revisionId": s["document_revision"], "requests": [
-                    {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {}}},
-                    {"createHeader": {"type": "DEFAULT"}}]},
+                    {"insertTable": {"rows": 2, "columns": 2,
+                                     "endOfSegmentLocation": {"tabId": s["document_tab"]}}},
+                    {"createHeader": {"type": "DEFAULT",
+                                      "sectionBreakLocation": {"index": 0, "tabId": s["document_tab"]}}}]},
                  "Add a table and a header, as one change",
                  "Google makes every edit in the list or none of them, and refuses if the document has changed "
                  "since the revision was read.", group=kind),

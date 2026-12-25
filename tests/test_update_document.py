@@ -15,10 +15,12 @@ from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import PolicyBackend
 
 DOC, G = "d" * 30, "application/vnd.google-apps."
-BOLD = {"updateTextStyle": {"range": {"startIndex": 1, "endIndex": 3}, "textStyle": {"bold": True}, "fields": "bold"}}
-TABLE = {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {}}}
+BOLD = {"updateTextStyle": {
+    "range": {"startIndex": 1, "endIndex": 3, "tabId": "t.0"}, "textStyle": {"bold": True}, "fields": "bold"}}
+TABLE = {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {"tabId": "t.0"}}}
+HEADER = {"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": "t.0"}}}
 DROP_ROW = {"deleteTableRow": {"tableCellLocation": {
-    "tableStartLocation": {"index": 2}, "rowIndex": 1, "columnIndex": 0}}}
+    "tableStartLocation": {"index": 2, "tabId": "t.0"}, "rowIndex": 1, "columnIndex": 0}}}
 
 
 def fake(kind="document"):
@@ -39,9 +41,9 @@ def test_the_edits_go_to_google_in_one_request_tied_to_the_revision():
         {}, {"createHeader": {"headerId": "h.1"}}]}
     backend = ApiBackend(service)
     backend.get_file_metadata = lambda *a, **k: {"id": DOC, "name": "D", "mimeType": G + "document"}
-    out = call(backend, [BOLD, {"createHeader": {"type": "DEFAULT"}}])
+    out = call(backend, [BOLD, HEADER])
     assert service.docs.documents().batchUpdate.call_args.kwargs["body"] == {
-        "requests": [BOLD, {"createHeader": {"type": "DEFAULT"}}], "writeControl": {"requiredRevisionId": "r1"}}
+        "requests": [BOLD, HEADER], "writeControl": {"requiredRevisionId": "r1"}}
     assert out["made"] == [{"request": 1, "kind": "createHeader", "result": {"headerId": "h.1"}}]
     assert out["applied"] == 2 and out["suggested"] is False
     assert "read" in out["detail"] and "again" in out["detail"]
@@ -157,12 +159,13 @@ def test_the_practice_backend_ignores_capitals_as_google_does():
 
 
 def test_plain_values_in_a_list_are_fine():
-    call(fake(), [{"updateTableRowStyle": {"rowIndices": [0, 1], "tableStartLocation": {"index": 2},
+    call(fake(), [{"updateTableRowStyle": {"rowIndices": [0, 1], "tableStartLocation": {"index": 2, "tabId": "t.0"},
                                            "tableRowStyle": {}, "fields": "minRowHeight"}}])
 
 
 def test_the_ids_in_a_dropdown_change_are_not_field_names():
-    call(fake(), [{"updateDropdownDefinitionProperties": {"dropdownDefinitionId": "d", "selectedOptionIdReplacements": {
+    call(fake(), [{"updateDropdownDefinitionProperties": {"tabId": "t.0", "dropdownDefinitionId": "d",
+                                                          "selectedOptionIdReplacements": {
         "dropdownItem.a_b": "dropdownItem.c"}, "fields": "options"}}])
 
 
@@ -190,7 +193,7 @@ LIMITED = {"CSA_GW_ALLOWLIST_READ": f"https://docs.google.com/document/d/{DOC}/e
 
 
 def link(uri, **more):
-    return {"insertRichLink": {"location": {"index": 1}, "richLinkProperties": {"uri": uri, **more}}}
+    return {"insertRichLink": {"location": {"index": 1, "tabId": "t.0"}, "richLinkProperties": {"uri": uri, **more}}}
 
 
 @pytest.mark.parametrize("suggest", [False, True])
@@ -265,7 +268,7 @@ def test_a_loose_edit_is_refused_and_told_what_to_write(edit, says):
     assert not backend._writes
 
 
-AT = {"tableStartLocation": {"index": 2}}
+AT = {"tableStartLocation": {"index": 2, "tabId": "t.0"}}
 
 
 @pytest.mark.parametrize("edit, says", [
@@ -273,6 +276,7 @@ AT = {"tableStartLocation": {"index": 2}}
     ({"deleteTableRow": {"tableCellLocation": {**AT, "columnIndex": 0}}}, "rowIndex"),
     ({"insertTableColumn": {"tableCellLocation": {**AT, "rowIndex": 0, "columnIndex": True}}}, "columnIndex"),
     ({"mergeTableCells": {"tableRange": {"tableCellLocation": AT, "rowSpan": 1, "columnSpan": 2}}}, "rowIndex"),
+    ({"pinTableHeaderRows": AT}, "pinnedHeaderRowsCount"),
     ({"mergeTableCells": {"tableRange": "all"}}, "rowIndex"), ({"mergeTableCells": {"tableRange": None}}, "rowIndex"),
     ({"deleteTableRow": {"tableCellLocation": "first"}}, "rowIndex"),
     ({"updateTableRowStyle": {**AT, "tableRowStyle": {}, "fields": "minRowHeight"}}, "rowIndices"),
@@ -300,6 +304,40 @@ def test_the_kinds_that_need_the_permission_to_delete_are_the_ones_the_tool_name
     text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "update_document")
     named = text.split("Requires `content.write`.")[1].split("replaceAllText")[0]
     assert {k for k in docs_edits.KINDS if k in named} == needs
+
+
+@pytest.mark.parametrize("edit", [
+    {"deleteContentRange": {"range": {"startIndex": 40, "endIndex": 90}}},
+    {"deleteContentRange": {"range": {"startIndex": 40, "endIndex": 90, "tabId": " "}}},
+    {"insertText": {"text": "a", "location": {"index": 1}}},
+    {"insertText": {"text": "a", "endOfSegmentLocation": {}}},
+    {"insertText": {"text": "a", "location": "start"}},
+    {"deleteTableRow": {"tableCellLocation": {"tableStartLocation": {"index": 2}, "rowIndex": 0, "columnIndex": 0}}},
+    {"createHeader": {"type": "DEFAULT"}}, {"createFooter": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0}}},
+    {"deleteHeader": {"headerId": "h"}}, {"deleteFooter": {"footerId": "f"}},
+    {"updateDocumentStyle": {"documentStyle": {}, "fields": "marginTop"}},
+    {"updateNamedStyle": {"namedStyle": {}, "fields": "textStyle"}},
+    {"createDropdownDefinition": {"dropdownDefinition": {}}}, {"deleteDropdownDefinition": {}},
+    {"updateDropdownDefinitionProperties": {}}, {"updateDropdownProperties": {}},
+    {"updateDocumentTabProperties": {"tabProperties": {"title": "x"}, "fields": "title"}},
+    {"updateDocumentTabProperties": {"fields": "title"}}])
+def test_every_edit_names_its_tab(edit):
+    """Without it Google uses the first tab, and the revision covers them all, so nothing else would notice."""
+    backend = fake()
+    with pytest.raises(ToolError, match="tabId"):
+        call(backend, [edit])
+    assert not backend._writes
+
+
+def test_the_places_and_kinds_that_carry_a_tab_are_all_checked():
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    holds_a_tab = {name for name, schema in api.items() if "tabId" in schema.get("properties", {})}
+    requests = {kind: api[api["Request"]["properties"][kind]["$ref"]]["properties"] for kind in docs_edits.KINDS}
+    assert {k for k, fields in requests.items() if "tabId" in fields} == docs_edits.OWN_TAB
+    places = {field for schema in (*requests.values(), api["TableCellLocation"]["properties"],
+                                   api["TableRange"]["properties"])
+              for field, v in schema.items() if v.get("$ref") in holds_a_tab}
+    assert places == docs_edits.PLACES | {"tabProperties"}
 
 
 def test_one_tab_can_be_named():

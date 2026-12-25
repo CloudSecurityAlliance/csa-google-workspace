@@ -528,11 +528,11 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         THE EDITS RUN IN ORDER, AND EACH MOVES WHAT COMES AFTER IT. Work from the end of the document to the
         beginning, and the positions you read stay right.
 
-        WITHOUT A `tabId` THE FIRST TAB IS USED. It goes in every location and range, and directly in an
-        edit that has neither: updateDocumentStyle, updateNamedStyle, deleteHeader, deleteFooter and the dropdown ones.
-        createHeader and createFooter take it in `sectionBreakLocation`, with index 0, and
-        updateDocumentTabProperties in `tabProperties`. A place in a header, footer or footnote needs its
-        `segmentId` too.
+        EVERY EDIT MUST NAME ITS TAB, with the `tab_id` you read, or it is refused. `tabId` goes in every location
+        and range, and directly in an edit that has neither: updateDocumentStyle, updateNamedStyle, deleteHeader,
+        deleteFooter and the dropdown ones. createHeader and createFooter take it in `sectionBreakLocation`, with
+        index 0, and updateDocumentTabProperties in `tabProperties`. A place in a header, footer or footnote needs
+        its `segmentId` too.
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`; must give `matchCase`),
@@ -544,7 +544,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
                     every paragraph with that style, and a margin in updateDocumentStyle replaces each section's
           table     insertTable, insertTableRow, insertTableColumn, deleteTableRow, deleteTableColumn,
                     mergeTableCells, unmergeTableCells, pinTableHeaderRows, updateTableCellStyle,
-                    updateTableRowStyle, updateTableColumnProperties.
+                    updateTableRowStyle, updateTableColumnProperties. updateTableCellStyle with
+                    `tableStartLocation` instead of `tableRange` changes EVERY CELL.
                     DELETING A ROW OR COLUMN ALSO DELETES EVERY OTHER ONE A MERGED CELL IN IT REACHES (see
                     `row_span` and `column_span`), and the whole table if none is left
           parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,

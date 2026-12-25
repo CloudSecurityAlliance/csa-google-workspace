@@ -466,8 +466,8 @@ def test_update_document_builds_a_page_live():
             {"updateParagraphStyle": {"range": span("Title"), "paragraphStyle": {"namedStyleType": "HEADING_1"},
                                       "fields": "namedStyleType"}},
             {"updateTextStyle": {"range": span("Title"), "textStyle": {"italic": True}, "fields": "italic"}},
-            {"createHeader": {"type": "DEFAULT"}},
-            {"createDropdownDefinition": {"dropdownDefinition": {"dropdownDefinitionProperties": options}}},
+            {"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": seen.tab_id}}},
+            {"createDropdownDefinition": {"tabId": seen.tab_id, "dropdownDefinition": {"dropdownDefinitionProperties": options}}},
         ], seen.revision_id)
         now = d.structure()
         blocks = {b.text.strip(): b for b in now.blocks if b.text}
@@ -494,8 +494,8 @@ def test_update_document_builds_a_page_live():
         assert "header" in {b.segment for b in d.structure(second).blocks}
         now, before = d.structure(), d.as_text()
         with pytest.raises(exceptions.ApiError):        # the second can't work, so neither may happen
-            d.update([{"insertText": {"text": "NO", "location": {"index": 1}}},
-                      {"insertText": {"text": "NO", "location": {"index": 99999}}}], now.revision_id)
+            d.update([{"insertText": {"text": "NO", "location": {"index": at, "tabId": now.tab_id}}}
+                      for at in (1, 99999)], now.revision_id)
         assert d.as_text() == before
 
 
@@ -511,7 +511,7 @@ def test_deleting_a_row_takes_every_row_a_merged_cell_reaches_live():
             return now, next((b for b in now.blocks if b.kind == "table"), None)
 
         now, whole = table()
-        corner = {"tableStartLocation": {"index": whole.start}, "rowIndex": 0, "columnIndex": 0}
+        corner = {"tableStartLocation": {"index": whole.start, "tabId": now.tab_id}, "rowIndex": 0, "columnIndex": 0}
         d.update([{"mergeTableCells": {"tableRange": {"tableCellLocation": corner, "rowSpan": 2, "columnSpan": 1}}}],
                  now.revision_id)
         now, _ = table()

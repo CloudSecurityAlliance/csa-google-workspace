@@ -50,6 +50,10 @@ FIELDS = frozenset("""
     timestamp title type underline unit uri url useCustomHeaderFooterMargins useEvenPageHeaderFooter
     useFirstPageHeaderFooter weight weightedFontFamily width widthType
 """.split())
+# What holds a `tabId`: a place in the document, or the edit itself. Without one Google uses the first tab.
+PLACES = {"range", "location", "endOfSegmentLocation", "tableStartLocation", "sectionBreakLocation"}
+OWN_TAB = {"updateDocumentStyle", "updateNamedStyle", "deleteHeader", "deleteFooter", "createDropdownDefinition",
+           "updateDropdownDefinitionProperties", "deleteDropdownDefinition", "updateDropdownProperties"}
 _WHICH = {"updateTableRowStyle": "rowIndices", "updateTableColumnProperties": "columnIndices"}
 _READ_ONLY = "only Google sets it"
 HELD_BACK = {
@@ -113,6 +117,11 @@ def check(requests: list[dict[str, Any]]) -> None:
                 isinstance(cell, dict) and all(type(cell.get(at)) is int for at in ("rowIndex", "columnIndex"))):
             raise ValueError(f"nothing was changed: request {i} must give `rowIndex` and `columnIndex`, from 0. "
                              "Without one Google uses the first.")
+        if not all(_names_a_tab(place) for place in _tab_holders(kind, body)):
+            raise ValueError(f"nothing was changed: request {i} must give the `tabId` it is for, as "
+                             "`read_document_structure` returns it. Without it Google uses the first tab.")
+        if kind == "pinTableHeaderRows" and type(body.get("pinnedHeaderRowsCount")) is not int:
+            raise ValueError(f"nothing was changed: request {i} must give `pinnedHeaderRowsCount`. 0 unpins every row.")
         which = _WHICH.get(kind)
         if which and not body.get(which):
             raise ValueError(f"nothing was changed: request {i} must list `{which}`. "
@@ -128,6 +137,27 @@ def linked_file(body: Any) -> str | None:
     uri = link.get("uri") if isinstance(link, dict) else None
     match = _FILE_LINK.fullmatch(uri) if isinstance(uri, str) else None
     return match[1] if match else None
+
+
+def _tab_holders(kind: str, body: dict[str, Any]) -> Iterator[Any]:
+    if kind in OWN_TAB:
+        yield body
+    if kind in ("createHeader", "createFooter"):
+        yield body.get("sectionBreakLocation")
+    if kind == "updateDocumentTabProperties":
+        yield body.get("tabProperties")
+    inside = [body]
+    while inside:
+        for name, value in inside.pop().items():
+            if name in PLACES:
+                yield value
+            if isinstance(value, dict):
+                inside.append(value)
+
+
+def _names_a_tab(place: Any) -> bool:
+    tab = place.get("tabId") if isinstance(place, dict) else None
+    return isinstance(tab, str) and bool(tab.strip())
 
 
 def _names_tabs(criteria: Any) -> bool:
