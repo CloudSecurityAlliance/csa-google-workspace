@@ -272,9 +272,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
 
         Reach for "accepted" whenever somebody asks what a suggested edit does to a document.
         It is far more reliable than listing the suggestions and applying them mentally — and
-        it is the only way to answer the question, because **nothing here can accept or reject
-        a suggestion**. A preview is a preview. Use
-        `list_suggestions` for the individual edits and their ids.
+        it changes nothing: accepting or rejecting is `accept_suggestion` and `reject_suggestion`, if
+        this server has them. Use `list_suggestions` for the individual edits and their ids.
 
         `revisionId` reads one version, if this server has `list_revisions` to find it. The text comes from
         Google's own export, so small differences in layout from the current version are not edits: to compare two
@@ -305,7 +304,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         # `open()` raises "unsupported file type: <mime>", which is true and useless.
         ref = workspace.files.get(fileId)
         if not ref.openable:
-            raise exc.UnsupportedOperation(_cannot_read(ref.name, ref.mime_type))
+            raise exc.UnsupportedOperation(_cannot_read(ref.name, ref.mime_type) + (
+                " Pass the same revisionId to it, or you get the current version." if revisionId else ""))
         if revisionId is not None:
             data = workspace.files.read_revision(
                 fileId, revisionId, mime_type="text/csv" if ref.type == "spreadsheet" else _formats.PLAIN,
@@ -376,6 +376,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             if ref.openable and not old:
                 ways.append("use read_file_content for the text")
             way = " or ".join(ways) or "open it in Drive and download it there"
+            if ways and old:
+                way += ", with the same revisionId"
             return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what}"
                     f"{f' ({_mib(size)} MiB)' if size else ''}. "
                     f"{way[0].upper()}{way[1:]}.")

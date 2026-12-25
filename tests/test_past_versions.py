@@ -10,6 +10,7 @@ from google.oauth2.credentials import Credentials
 from csa_google_workspace import Workspace
 from csa_google_workspace import exceptions as exc
 from csa_google_workspace._services import ServiceRegistry
+from csa_google_workspace._transport import LostAnswerError
 from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
@@ -82,7 +83,7 @@ def test_options_that_only_fit_the_current_version_are_refused(extra):
 
 
 def test_an_old_upload_has_no_text_to_read_here():
-    with pytest.raises(Exception, match="GOOGLE DOCS, SHEETS and SLIDES only"):
+    with pytest.raises(Exception, match="GOOGLE DOCS, SHEETS and SLIDES only.*the same revisionId"):
         call("read_file_content", fileId=UPLOAD, revisionId="0B1")
 
 
@@ -94,7 +95,7 @@ def test_an_old_version_can_be_downloaded_and_saved(tmp_path):
 
 
 def test_an_old_version_that_is_too_big_is_refused_before_it_is_fetched():
-    with pytest.raises(Exception, match="nothing was transferred"):
+    with pytest.raises(Exception, match="with the same revisionId.*nothing was transferred"):
         call("download_file_content", fileId=UPLOAD, revisionId="0B2")
 
 
@@ -127,6 +128,7 @@ class Services:
     def __init__(self, *answers, status="200"):
         self.answers, self.asked, self.sent, self.status = list(answers), [], [], status
         self.drive, self.type, self.limits = self, "text/plain", []
+        self.ended_at = "https://doc-0-0-docstext.googleusercontent.com/export/x"
 
     def capped_http(self, limit):
         self.limits.append(limit)
@@ -145,7 +147,8 @@ class Services:
     def request(self, uri, method="GET", body=None, headers=None, **_):
         self.sent.append(uri)
         import httplib2
-        return httplib2.Response({"status": self.status, "content-type": self.type + "; charset=utf-8"}), b"exported"
+        return httplib2.Response({"status": self.status, "content-type": self.type + "; charset=utf-8",
+                                  "content-location": self.ended_at}), b"exported"
 
 
 def test_the_list_follows_pages():
@@ -195,7 +198,20 @@ def test_with_no_limit_given_there_is_still_one(monkeypatch):
     s = Services({"exportLinks": {"text/plain": "https://docs.google.com/x"}})
     with pytest.raises(ValueError, match="over"):
         ApiBackend(s).read_revision("f", "1", "text/plain")
-    assert s.limits == [5]
+    assert s.limits == [65536]          # room for renewing the sign-in, whatever the limit
+
+
+def test_a_small_limit_still_limits_the_answer():
+    s = Services({"exportLinks": {"text/plain": "https://docs.google.com/x"}})
+    assert ApiBackend(s).read_revision("f", "1", "text/plain", max_bytes=3) == b"expo"
+
+
+@pytest.mark.parametrize("ended_at", ["https://accounts.google.com/signin", "https://evilgoogleusercontent.com/x", ""])
+def test_a_page_from_somewhere_else_is_not_the_file_even_when_html_was_asked_for(ended_at):
+    s = Services({"exportLinks": {"text/html": "https://docs.google.com/x"}})
+    s.type, s.ended_at = "text/html", ended_at
+    with pytest.raises(exc.ConnectionProblemError, match="web page"):
+        ApiBackend(s).read_revision("f", "1", "text/html")
 
 
 @pytest.mark.parametrize("tool", ["read_file_content", "download_file_content"])
@@ -235,10 +251,11 @@ def local():
         def do_GET(self):
             seen.append((self.server.server_port, self.headers.get("authorization")))
             self.send_response(302 if self.path == "/away" else 200)
+            promised = 50_000 if self.path == "/cut" else 0     # more than is sent
             if self.path == "/away":
                 self.send_header("Location", f"http://127.0.0.1:{servers[1].server_port}/big")
             body = b"" if self.path == "/away" else b"x" * 100_000
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(len(body) + promised))
             self.send_header("Connection", "close")
             self.end_headers()
             try:
@@ -268,3 +285,9 @@ def test_a_redirect_to_another_address_leaves_the_sign_in_behind(local):
     _, content = ServiceRegistry(Credentials(token="t")).capped_http(10).request(address + "/away")
     assert len(content) == 10
     assert [sign_in for _, sign_in in seen] == ["Bearer t", None] and seen[0][0] != seen[1][0]
+
+
+def test_an_answer_cut_short_is_an_error_and_not_a_short_file(local):
+    address, _ = local
+    with pytest.raises(LostAnswerError):
+        ServiceRegistry(Credentials(token="t")).capped_http(1_000_000).request(address + "/cut")

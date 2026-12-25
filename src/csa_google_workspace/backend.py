@@ -975,13 +975,18 @@ class ApiBackend:
             raise exc.ConnectionProblemError(
                 "Google gave an unexpected address for that version, so it was not opened.")
         # Google caps an ordinary export at 10 MB. This link has no such cap, so ours is all there is.
-        http = self._services.capped_http((MAX_EXPORT_BYTES if max_bytes is None else max_bytes) + 1)
+        wanted = (MAX_EXPORT_BYTES if max_bytes is None else max_bytes) + 1
+        # Renewing the sign-in and Google's own error messages come through here too, so leave them room.
+        http = self._services.capped_http(max(wanted, 64 * 1024))
 
         def contents(resp, content):
             got = resp.get("content-type", "").partition(";")[0].strip().lower()
-            if got == "text/html" != mime_type:         # a sign-in or error page, not the file
+            ended_at = urlsplit(resp.get("content-location", "")).hostname or ""
+            # Where every export ended, measured 2026-12-24. A sign-in page is somewhere else.
+            expected = ended_at == "docs.google.com" or ended_at.endswith(".googleusercontent.com")
+            if not expected or got == "text/html" != mime_type:
                 raise exc.ConnectionProblemError("Google sent a web page instead of that version, so it was not used.")
-            return content
+            return content[:wanted]
         # Compressed, a cut-off answer could not be read at all.
         request = HttpRequest(http, contents, links[mime_type], headers={"accept-encoding": "identity"})
         try:

@@ -6,6 +6,7 @@ a change it is a second comment, row, file or sharing email, reported as one suc
 """
 from __future__ import annotations
 
+import http.client
 import socket
 from typing import Any
 
@@ -60,7 +61,15 @@ class _Capped:
     def getresponse(self) -> Any:
         response = self._conn.getresponse()
         whole = response.read
-        response.read = lambda: whole(self._limit)
+
+        def read() -> bytes:
+            data = whole(self._limit)
+            # Reading everything notices a connection that closed early. Reading an amount doesn't, and
+            # half a file would be handed over as the whole one.
+            if len(data) < self._limit and response.length:
+                raise http.client.IncompleteRead(data, response.length)
+            return data
+        response.read = read
         return response
 
     def __getattr__(self, name: str) -> Any:

@@ -1887,7 +1887,7 @@ part of this API that is safe to keep locally.
 Selective by design: cache a file's revisions, a folder's, or a folder plus its subtree — the same
 granularity the traversal primitive gives everything else.
 
-**We expose neither `revisions` nor `keepForever` today.** Nothing in the code.
+**Since #389 (2026-12-24) versions can be listed and read, and whether one is kept forever is shown.** Pinning one is not built.
 
 ### 5. `keepForever`, and the correction that matters
 
