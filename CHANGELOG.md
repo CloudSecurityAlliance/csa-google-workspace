@@ -16,6 +16,9 @@
 - **`read_document_structure` shows how a Google Doc is built and where each part is** (#588): headings, lists, tables and
   cells, headers, footers and footnotes. `find` gives the exact position of a phrase. `insert_text` and `delete_range` ask
   for a position, and until now nothing here could give one.
+- **`update_document` makes most kinds of change to a Google Doc** (#591): tables, styles, headings, lists, headers, footnotes,
+  drop-downs and more. It takes Google's own list of edits, and Google makes all of them or none. `suggest=true` writes them as
+  suggestions. Pictures are refused, because Google fetches them from a web address.
 - **`insert_text` and `delete_range` take a `revisionId`** (#588). Google then refuses the edit if the document has changed
   since the position was read, instead of editing the wrong place.
 

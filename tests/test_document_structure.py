@@ -32,7 +32,7 @@ def tab(i, title, content, **parts):
 
 
 TABLE = {"startIndex": 20, "endIndex": 40, "table": {"rows": 1, "columns": 2, "tableRows": [{"tableCells": [
-    {"startIndex": 22, "endIndex": 25, "content": [para(23, "a\n")]},
+    {"startIndex": 22, "endIndex": 25, "tableCellStyle": {"columnSpan": 2}, "content": [para(23, "a\n")]},
     {"startIndex": 25, "endIndex": 39, "content": [para(26, "Total cost\n")]}]}]}}
 BODY = [{"endIndex": 1, "sectionBreak": {}}, para(1, "Plan 🎉\n", "HEADING_1"), para(9, "Total\n", bullet=1),
         para(15, "new\n", suggestedInsertionIds=["suggest.1"]), TABLE,
@@ -72,12 +72,14 @@ def test_a_table_and_its_cells_say_where_they_are():
     blocks = call()["blocks"]
     table, one, two = blocks[4:7]
     assert (table["kind"], table["start"], table["end"], table["rows"], table["columns"]) == ("table", 20, 40, 1, 2)
-    assert one["cell"] == {"table_start": 20, "row": 0, "column": 0} and one["text"] == "a\n"
-    assert two["cell"] == {"table_start": 20, "row": 0, "column": 1} and two["start"] == 26
+    place = {"table_start": 20, "row": 0, "row_span": 1}
+    assert one["cell"] == {**place, "column": 0, "column_span": 2} and one["text"] == "a\n"
+    assert two["cell"] == {**place, "column": 1, "column_span": 1} and two["start"] == 26
 
 
 def test_things_that_are_not_text_are_listed():
-    assert next(b for b in call()["blocks"] if b["start"] == 40)["objects"] == [{"kind": "image", "start": 43}]
+    block = next(b for b in call()["blocks"] if b["start"] == 40)
+    assert block["objects"] == [{"kind": "image", "start": 43, "id": "k"}]
 
 
 def test_headers_and_footnotes_are_separate_places():
@@ -124,7 +126,8 @@ def test_floating_images_are_reported():
     held["paragraph"].update(positionedObjectIds=["a"], suggestedPositionedObjectIds={"suggest.1": {
         "objectIds": ["b", "c"]}})
     (block,) = call(document={"tabs": [tab("t.0", "One", [held])]})["blocks"]
-    assert block["objects"] == [{"kind": "floating_image", "start": 5}] * 3 and block["suggested"] is True
+    assert block["objects"] == [{"kind": "floating_image", "start": 5, "id": i} for i in "abc"]
+    assert block["suggested"] is True
 
 
 def test_without_a_revision_it_says_that_changes_between_pieces_cannot_be_seen():
@@ -172,7 +175,8 @@ def test_a_suggestion_inside_a_phrase_is_named_as_a_reason_for_not_finding_it():
 
 
 def test_it_says_what_else_stops_a_match():
-    split = para(1, "see ", extra=[{"startIndex": 5, "person": {}}, {"startIndex": 6, "textRun": {"content": "Ann\n"}}])
+    split = para(1, "see ", extra=[{"startIndex": 5, "person": {}},
+                                   {"startIndex": 6, "textRun": {"content": "Ann\n"}}])
     out = call(document={"tabs": [tab("t.0", "One", [split])]}, find="see Ann")
     assert out["matches"] == [] and "Capitals" in out["detail"] and "footnote mark" in out["detail"]
 
@@ -301,7 +305,7 @@ def test_a_phrase_only_in_the_contents_says_so_and_is_counted_without_overlaps()
                                         ("TYPE_UNSPECIFIED", "auto_text")])
 def test_a_page_number_and_a_page_count_are_told_apart(kind, name):
     doc = {"tabs": [tab("t.0", "One", [para(1, "x", extra=[{"startIndex": 2, "autoText": {"type": kind}}])])]}
-    assert call(document=doc)["blocks"][0]["objects"] == [{"kind": name, "start": 2}]
+    assert call(document=doc)["blocks"][0]["objects"] == [{"kind": name, "start": 2, "id": None}]
 
 
 @pytest.mark.parametrize("revision", [None, "rev-9"])
@@ -334,6 +338,14 @@ def test_an_edit_from_an_old_position_is_refused_and_not_tried_again(tool, args,
     assert not fake._writes
     edit(fake, tool, suggest=suggest, revisionId="rev-9", **args)
     assert len(fake._writes) == 1
+
+
+def test_a_footnote_and_a_dropdown_give_the_id_an_edit_needs():
+    extra = [{"startIndex": 2, "footnoteReference": {"footnoteId": "fn.1"}},
+             {"startIndex": 3, "dropdown": {"dropdownId": "dd"}}, {"startIndex": 4, "person": {"personId": "p"}}]
+    (block,) = call(document={"tabs": [tab("t.0", "One", [para(1, "x", extra=extra)])]})["blocks"]
+    assert [(o["kind"], o["id"]) for o in block["objects"]] == [("footnote", "fn.1"), ("dropdown", "dd"),
+                                                                 ("person", None)]
 
 
 def test_places_never_overlap():

@@ -449,6 +449,111 @@ def test_an_old_position_is_refused_and_replace_reaches_everywhere_live():
         assert {b.segment for b in d.structure().blocks if "3" in (b.text or "")} == {"body", "header", "footnote"}
 
 
+def test_update_document_builds_a_page_live():
+    """One list with an edit of most kinds, then the ones that need an id Google gave."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Update-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("Title\nFirst\nSecond\nLast\n", at=1)
+        seen = d.structure()
+        body = {"tabId": seen.tab_id, "segmentId": None}
+        at = {b.text.strip(): (b.start, b.end) for b in seen.blocks if b.text}
+        span = lambda name: {"startIndex": at[name][0], "endIndex": at[name][1],  # noqa: E731
+                             **body}
+        options = {"title": "State", "options": [{"displayValue": "Yes"}, {"displayValue": "No"}]}
+        replies = d.update([
+            {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {**body}}},
+            {"createParagraphBullets": {"range": {**span("First"), "endIndex": at["Second"][1]},
+                                        "bulletPreset": "BULLET_DISC_CIRCLE_SQUARE"}},
+            {"updateParagraphStyle": {"range": span("Title"), "paragraphStyle": {"namedStyleType": "HEADING_1"},
+                                      "fields": "namedStyleType"}},
+            {"updateTextStyle": {"range": span("Title"), "textStyle": {"italic": True}, "fields": "italic"}},
+            {"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": seen.tab_id}}},
+            {"createDropdownDefinition": {"tabId": seen.tab_id,
+                                          "dropdownDefinition": {"dropdownDefinitionProperties": options}}},
+        ], seen.revision_id)
+        now = d.structure()
+        blocks = {b.text.strip(): b for b in now.blocks if b.text}
+        assert blocks["Title"].style == "HEADING_1" and blocks["First"].list_level == 0
+        assert any(b.kind == "table" and (b.rows, b.columns) == (2, 2) for b in now.blocks)
+        header = next(r["createHeader"]["headerId"] for r in replies if "createHeader" in r)
+        made = next(r["createDropdownDefinition"] for r in replies if "createDropdownDefinition" in r)
+        made = made["dropdownDefinition"]
+        place = {"index": blocks["Last"].start, **body}
+        yes, no = (o["optionId"] for o in made["dropdownDefinitionProperties"]["options"])
+        d.update([{"insertText": {"text": "Draft", "location": {"segmentId": header, "index": 0, "tabId": now.tab_id}}},
+                  {"insertDropdown": {"dropdownDefinitionId": made["dropdownDefinitionId"], "location": place,
+                                      "selectedOptionId": yes}},
+                  {"insertDate": {"dateElementProperties": {"timestamp": "2026-12-25T01:00:00Z"},
+                                  "location": place}},
+                  {"insertDate": {"dateElementProperties": {
+                      "timestamp": "2026-12-25T01:00:00Z", "timeZoneId": "America/Denver",
+                      "timeFormat": "TIME_FORMAT_HOUR_MINUTE_TIMEZONE"}, "location": place}}],
+                 now.revision_id)
+        shown = str(ws._backend.get_document_under_review(fid))
+        assert "'Dec 25, 2026'" in shown and "Dec 24, 2026" in shown                # in UTC, and in Denver
+        now = d.structure()
+        assert any(b.segment == "header" and b.text == "Draft\n" for b in now.blocks)
+        drop = next(o["id"] for b in now.blocks for o in b.objects if o["kind"] == "dropdown")
+        d.update([{"updateDropdownProperties": {"dropdownId": drop, "tabId": now.tab_id, "fields": "selectedOptionId",
+                                                "dropdownProperties": {"selectedOptionId": no}}}], now.revision_id)
+        d.add_tab("Second")
+        now = d.structure()
+        second = now.tab_ids[1]
+        d.update([{"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": second}}}],
+                 now.revision_id)
+        assert "header" in {b.segment for b in d.structure(second).blocks}
+        now, before = d.structure(), d.as_text()
+        with pytest.raises(exceptions.ApiError):        # the second can't work, so neither may happen
+            d.update([{"insertText": {"text": "NO", "location": {"index": at, **body}}}
+                      for at in (1, 99999)], now.revision_id)
+        assert d.as_text() == before
+
+
+def test_deleting_a_row_takes_every_row_a_merged_cell_reaches_live():
+    """What `update_document` warns about."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Merged-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.batch_update([{"insertTable": {"rows": 3, "columns": 2, "location": {"index": 1}}}])
+
+        def table():
+            now = d.structure()
+            return now, next((b for b in now.blocks if b.kind == "table"), None)
+
+        now, whole = table()
+        body = {"tabId": now.tab_id, "segmentId": None}
+        corner = {"tableStartLocation": {"index": whole.start, **body},
+                  "rowIndex": 0, "columnIndex": 0}
+        d.update([{"mergeTableCells": {"tableRange": {"tableCellLocation": corner, "rowSpan": 2, "columnSpan": 1}}}],
+                 now.revision_id)
+        now, _ = table()
+        assert [b.cell["row_span"] for b in now.blocks if b.cell][0] == 2
+        d.update([{"deleteTableRow": {"tableCellLocation": corner}}], now.revision_id)
+        now, left = table()
+        assert left.rows == 1
+        d.update([{"deleteTableRow": {"tableCellLocation": {**corner, "rowIndex": 0}}}], now.revision_id)
+        assert table()[1] is None
+
+
+def test_google_fills_in_what_an_edit_leaves_out_live():
+    """Why `update_document` asks for each of these. `batch_update` sends them as they are."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Defaults-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.batch_update([{"insertText": {"text": "US because\n", "location": {"index": 1}}},
+                        {"replaceAllText": {"containsText": {"text": "US"}, "replaceText": "EU"}}])
+        assert "EU becaEUe" in d.as_text()                                          # no matchCase
+        d.batch_update([{"insertTable": {"rows": 2, "columns": 1, "location": {"index": 1}}}])
+        table = next(b for b in d.structure().blocks if b.kind == "table")
+        start = {"tableStartLocation": {"index": table.start}}
+        first = next(b for b in d.structure().blocks if b.cell)
+        d.batch_update([{"insertText": {"text": "TOP", "location": {"index": first.start}}},
+                        {"deleteTableRow": {"tableCellLocation": start}}])          # no rowIndex or columnIndex
+        assert "TOP" not in d.as_text()
+        assert next(b for b in d.structure().blocks if b.kind == "table").rows == 1
+
+
 def test_google_merges_suggestions_that_touch_live():
     """What `delete_range` and `replace_text` warn about. If Google stops doing it, the warnings can go."""
     ws = _ws()

@@ -34,7 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import _folder_sharing
+from . import _folder_sharing, docs_edits
 from . import exceptions as exc
 from .allowlist import Entry, Listing
 
@@ -125,7 +125,8 @@ CAPABILITY_NOTES: dict[str, tuple[str, str]] = {
     # mechanism is the same one. It previously read "NO through this API", which put it beside
     # `comment.delete` in a reader's mind - and those are not alike: Drive keeps no revision
     # history for comments at all, so a deleted comment is gone in a way a deleted range is not.
-    CONTENT_DELETE:  ("delete a tab, or a range of document content - STRUCTURAL destruction, "
+    CONTENT_DELETE:  ("delete a tab, a range of document content, a table row or column, a header or a "
+                      "footer - STRUCTURAL destruction, "
                       "which editing cannot reach",
                       "NO for an agent - there is no trash and no undo it can reach. A HUMAN "
                       "can restore from Drive revision history, which is what separates this "
@@ -526,10 +527,28 @@ _DELETES_NO_CONTENT = {"deleteParagraphBullets", "deleteNamedRange", "deleteFilt
                        "deleteConditionalFormatRule", "deleteDimensionGroup", "deleteDeveloperMetadata"}
 
 
-def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
-    # Google also accepts `delete_content_range` for `deleteContentRange` (measured 2026-12-23).
+def _camel(kind: str) -> str:
+    """Google also accepts `delete_content_range` for `deleteContentRange` (measured 2026-12-23)."""
     first, *rest = kind.split("_")
-    kind = first + "".join(word[:1].upper() + word[1:] for word in rest)
+    return first + "".join(word[:1].upper() + word[1:] for word in rest)
+
+
+def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
+    """The file each `insertRichLink` in a batch points to, or None when that isn't certain."""
+    if name not in _BATCHES:
+        return []
+    found: list[str | None] = []
+    for request in kwargs["requests"] if "requests" in kwargs else args[1]:
+        for kind, body in request.items():
+            if _camel(kind) == "insertRichLink":
+                # Two spellings of one field, and we can't know which Google would use: not certain.
+                known = set(body or ()) <= {"location", "endOfSegmentLocation", "richLinkProperties"}
+                found.append(docs_edits.linked_file(body) if known else None)
+    return found
+
+
+def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
+    kind = _camel(kind)
     if kind == "addCommentReply":
         # Resolving and reopening are replies too; see `_reply_gate`. Anything unrecognised needs both.
         post = (body or {}).get("post") or {}
@@ -544,7 +563,8 @@ def _request_needs(kind: str, body: Any, suggesting: bool) -> list[str]:
             "the person saw. Use accept_suggestion or reject_suggestion with its fingerprint.")
     if kind in _ALSO_NEEDS:
         return [_ALSO_NEEDS[kind]]
-    deletes = kind.startswith("delete") and kind not in _DELETES_NO_CONTENT
+    # Text can be put in a named range over anything, and no text at all is a deletion.
+    deletes = kind == "replaceNamedRangeContent" or (kind.startswith("delete") and kind not in _DELETES_NO_CONTENT)
     return [CONTENT_DELETE] if deletes and not suggesting else []       # a suggested deletion deletes nothing
 
 
@@ -676,6 +696,11 @@ class PolicyBackend:
                                 name, file_id, gate.access)
                     raise self._denied(name, file_id, gate.access, scope)
 
+            readable = self._policy.scope_for(READ)
+            if not readable.all_files and not all(i and readable.allows(i) for i in _linked_files(name, args, kwargs)):
+                raise exc.AccessError(
+                    "nothing was changed: a link shows the title of the file it points to, and this server may read "
+                    "only certain files. Link to one of those, as https://docs.google.com/document/d/ID/edit.")
             if name == "list_drives" and not scope.all_files:
                 raise exc.AccessError(
                     "listing shared drives is refused: this server may read only certain files, and drive names would "

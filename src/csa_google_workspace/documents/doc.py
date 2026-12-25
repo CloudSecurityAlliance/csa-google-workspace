@@ -1,4 +1,4 @@
-from .. import _anchoring, _content, _context, _formats
+from .. import _anchoring, _content, _context, _formats, docs_edits
 from .. import exceptions as exc
 from .. import structure as _structure
 from .. import suggestions as _suggestions
@@ -252,6 +252,16 @@ class Doc(Document):
         """
         self._require_writable()
         self._backend.docs_delete_tab(self.id, tab_id)
+
+    def update(self, requests: list[dict], revision_id: str, *, suggest: bool = False) -> list[dict]:
+        """Many edits as one: Google makes all of them or none. Each is one of `docs_edits.KINDS`, in the shape
+        Google's `documents.batchUpdate` takes. Refused if the document has changed since `revision_id`. Returns
+        Google's reply to each."""
+        self._require_writable()
+        docs_edits.check(requests)
+        if not revision_id.strip():
+            raise ValueError("revision_id must not be blank")
+        return self._write(requests, suggest, revision_id).get("replies", [])
 
     def batch_update(self, requests: list) -> dict:
         self._require_writable()

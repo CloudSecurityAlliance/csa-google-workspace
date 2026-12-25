@@ -98,6 +98,7 @@ NO_TOOL_NEEDED: dict[str, str] = {
     "Sheet.values":           "SERVED: read_range",
     "Sheet.ranges":           "SERVED: read_ranges",
     "Doc.structure":          "SERVED: read_document_structure",
+    "Doc.update":             "SERVED: update_document",
     "FileCollection.revision":      "SERVED: list_revisions, and `revisionId` on the reading tools",
     "FileCollection.read_revision": "SERVED: `revisionId` on read_file_content, download_file_content, save_file",
     "FileCollection.recent":  "SERVED: list_recent_files",

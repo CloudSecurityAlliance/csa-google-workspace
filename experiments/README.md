@@ -13,6 +13,7 @@ the repo's "speak from authority" habit: if a doc and a probe disagree, the prob
 | [`comment-lifecycle/`](./comment-lifecycle/) | Comment/reply **lifecycle** semantics (create/reply/resolve/reopen/edit/delete) | `resolved` is **absent** until first resolved; delete is soft and **strips author+content**; action-replies can be content-less |
 | [`docs-suggestions/`](./docs-suggestions/) | Reading vs accepting/rejecting Docs **suggestions** | Reading works (3 view-modes); **no accept/reject endpoint exists** (full API enumeration); suggestion author not exposed |
 | [`native-comments/`](./native-comments/) | Google's newer comment and suggestion calls, 2026-12-23 | Comments **can** be attached to text, cells and shapes; suggestions **can** be written and accepted; replaces the "impossible" findings in the two rows above |
+| [`docs-edits/`](./docs-edits/) | Which kinds of document edit work, directly and as **suggestions**, 2026-12-25 | Of the kinds tried, a suggestion never became a direct edit: Google suggested it or refused |
 | [`sheets-cellmap/`](./sheets-cellmap/) | The real XLSX comment XML structure (for the cell-mapper) + export size | `threadedComments` `ref`=A1 cell; XLSX `id` is an unrelated GUID → match on **author+text+second**; `persons.xml` gives displayName; 120k cells = 0.69 MB (cap ~10 MB) |
 
 ## Shared setup (one-time)

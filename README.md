@@ -54,7 +54,7 @@ Practical advice, none of it hypothetical:
   in it.
 
 None of which is to undersell what works: the library is **feature-complete for its scoped
-roadmap** and **live-verified end-to-end against real Google**, behind **over 2,300 offline
+roadmap** and **live-verified end-to-end against real Google**, behind **over 3,400 offline
 tests at 100% coverage of most modules**, with
 `ruff` and `mypy` clean in CI on Python 3.14. Shipped across Docs/Sheets/Slides: comment
 management, content read/write, comments attached to exact text, cells and shapes, Sheets comment→cell mapping, and Docs
@@ -62,7 +62,7 @@ suggestions (make, read, accept, reject). See
 [`CHANGELOG.md`](./CHANGELOG.md); design and phased plans under
 [`docs/superpowers/`](./docs/superpowers/).
 
-**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **66
+**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **67
 tools**, so an AI client can read documents, triage and write comments, and edit content through
 the library. Content writes landed in 0.13.0 and reading Docs suggestions in 0.20.0, so the server now
 reaches everything the library does. Install with the `[mcp]` extra; see below.
@@ -625,7 +625,7 @@ guess — and so the model can explain a refusal instead of retrying it:
 Allowlist *reasons* are deliberately absent from all three: they are written for whoever
 reviews the configuration and may name people or unannounced work.
 
-**Tools** — 66, each with structured output and read-only/destructive annotations
+**Tools** — 67, each with structured output and read-only/destructive annotations
 (`tests/test_readme_tools.py` keeps this list equal to what the server actually registers):
 
 | | |
@@ -635,10 +635,10 @@ reviews the configuration and may name people or unannounced work.
 | **Introspection** | `describe_configuration` · `describe_output_contract` — the second reports the **shape** results take: both result vocabularies (**open**, and they gain members), the export column list, and which of the text renderings each tool returns. Call it before pinning anything about a payload, and again after upgrading |
 | **Google-side controls** (read-only) | `list_protected_ranges` · `get_file_restrictions` · `get_shared_drive` — **what Google will refuse**, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds *every* client; our own gates bind only our own calls. Read-only by construction: there is no write counterpart and no capability that enables one |
 | **Comment** | `list_comments` · `get_comment` · `create_comment` · `reply_comment` · `resolve_comment` · `reopen_comment` · `edit_comment` · `delete_comment` · `export_comments` · `apply_comment_actions` |
-| **Write content** | `replace_text` · `append_text` · `insert_text` · `insert_slide_text` · `update_cells` · `append_rows` · `clear_cells` — all `content.write`, and **all destructive to what was there**; see above |
+| **Write content** | `replace_text` · `update_document` · `append_text` · `insert_text` · `insert_slide_text` · `update_cells` · `append_rows` · `clear_cells` — all `content.write`, and **all destructive to what was there**; see above |
 | **Tabs** | `list_tabs` · `add_tab` (Sheets) · `list_document_tabs` · `add_document_tab` (Docs) — different resources, deliberately different names |
-| **Suggestions** (Docs) | `accept_suggestion` 🔒 · `reject_suggestion` — make one with `suggest=true` on `replace_text`, `insert_text`, `append_text` or `delete_range`. Accepting costs `content.delete`, because accepting a suggested deletion removes the text |
-| **Destroy structure** 🔒 | `delete_range` · `delete_tab` · `delete_document_tab` — `content.delete`. Separate from `content.write` because these reach what editing cannot: removing a tab or a Docs range. **Not a general "destruction" bound** — see the note below |
+| **Suggestions** (Docs) | `accept_suggestion` 🔒 · `reject_suggestion` — make one with `suggest=true` on `replace_text`, `insert_text`, `append_text`, `delete_range` or `update_document`. Accepting costs `content.delete`, because accepting a suggested deletion removes the text |
+| **Destroy structure** 🔒 | `delete_range` · `delete_tab` · `delete_document_tab`, and a deletion inside `update_document` — `content.delete`. Separate from `content.write` because these reach what editing cannot: removing a tab or a Docs range. **Not a general "destruction" bound** — see the note below |
 | **Create** | `create_file` · `copy_file` |
 | **File lifecycle** 🔒 | `update_file` · `trash_file` · `share_file` · `update_file_permission` · `unshare_file` — renaming, moving and trashing are on in Work mode, the default; sharing needs Admin. Each still needs its capability *and* the file in the modify allowlist |
 | **Access requests** | `list_access_proposals` · `resolve_access_proposal` 🔒 — answering "can I have access?"; approving is sharing, so it costs `file.share` |
@@ -799,9 +799,9 @@ Counting rather than claiming, because the table below is long enough to be misc
 
 | | Google's server | Claude's connector | **csa-google-workspace** |
 |---|---|---|---|
-| MCP tools | 8 | 11 | **66** |
+| MCP tools | 8 | 11 | **67** |
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
-| Tools they do not have | — | — | **55** |
+| Tools they do not have | — | — | **56** |
 
 **Every tool either of them shipped then is here**, under the same name.
 The ones they did not have include comment tools, five content-write tools,
@@ -858,7 +858,7 @@ Hosted platforms — **Composio, Klavis AI, Pipedream, Zapier** — wrap the sam
 
 **Two of these are bigger than this project, and it is worth saying which.**
 `taylorwilsdon` covers 12+ Google services with 3095★ and enterprise auth (service accounts,
-Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 66 — Shared Drives,
+Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 67 — Shared Drives,
 revisions, Sheets formatting, Slides authoring, PDF ingestion, Calendar. If you want breadth,
 those are the answer and this is not.
 
@@ -954,6 +954,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `read_ranges` | Several ranges at once, and **formulas**, not only their results. Google's separate Sheets server can return formulas too | ✗ | ✗ | ✅ |
 | `read_range` · `clear_cells` | One range in, one range emptied — without pulling the workbook | ✗ | ✗ | ✅ |
 | `read_document_structure` | How a Doc is built, and the **position** of any phrase, heading, table or cell. Google's separate Docs server returns positions too | ✗ | ✗ | ✅ |
+| `update_document` | Tables, styles, lists, headers, footnotes and more in a Doc, as one change. Google's separate Docs server has `update_doc` | ✗ | ✗ | ✅ |
 | `insert_text` · `delete_range` | Insert at a position; delete a span. Not the same as replace | ✗ | ✗ | ✅ |
 | `list_comments`, `get_comment` | Comments as **structured objects** — ids, authors, resolved state, replies, cell | ✗ | *inline text only* | ✅ |
 | `create_comment` | Post a comment | ✅ ⁹ | ✗ | ✅ |
@@ -1032,6 +1033,7 @@ any of the three servers touches, and how much of one capability lives in a sing
 | `list_document_tabs` · `add_document_tab` · `delete_document_tab` | `docs.documents.get(includeTabsContent)` · `batchUpdate` (`addDocumentTab` / `deleteTab`) |
 | `read_range` · `read_ranges` · `clear_cells` | `sheets.spreadsheets.values.get` · `.batchGet` · `.clear` |
 | `read_document_structure` | `docs.documents.get` |
+| `update_document` | `docs.documents.batchUpdate` (39 of its 53 kinds of edit) |
 | `insert_text` · `delete_range` | `docs.documents.batchUpdate` (`insertText` / `deleteContentRange`) |
 | `resolve_access_proposal` | `drive.accessproposals.resolve` |
 | `trash_file` | `drive.files.update` (`trashed=true`) |

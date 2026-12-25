@@ -65,57 +65,57 @@ drive,teamdrives.list,read,no,nothing to undo,read,left out,,,,,,leave out,repla
 drive,teamdrives.update,change,can change who has access,yes,reaches others,left out,,,,,,leave out,replaced by drives
 docs,acceptSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,accept_suggestion,have,
 docs,addCommentReply,change,can notify people,yes,reaches others,review,safe,,"assigneeEmail emails a person; commentAction (resolve, reopen) needs Work",update_doc,,build later,#364: reply to a suggestion
-docs,addDocumentTab,change,only people with the file,yes,edit,edit,work,,,update_doc,add_document_tab,have,
-docs,createDropdownDefinition,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createFooter,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createFootnote,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createHeader,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createNamedRange,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,createParagraphBullets,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,addDocumentTab,change,only people with the file,yes,edit,edit,work,,,update_doc,"add_document_tab, update_document",have,
+docs,createDropdownDefinition,change,only people with the file,yes,edit,edit,work,,,,update_document,have,
+docs,createFooter,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,createFootnote,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,createHeader,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,createNamedRange,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,createParagraphBullets,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
 docs,deleteComment,change,only people with the file,no,dangerous,handle review,work,,,,,have,"done through the Drive API, which works on every comment"
 docs,deleteCommentReply,change,only people with the file,no,dangerous,handle review,work,,,,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
-docs,deleteContentRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,delete_range,have,
-docs,deleteDropdownDefinition,change,only people with the file,"by a person, from version history",removes content,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteFooter,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteHeader,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteContentRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,"delete_range, update_document",have,
+docs,deleteDropdownDefinition,change,only people with the file,"by a person, from version history",removes content,edit,work,,,,update_document,have,
+docs,deleteFooter,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,deleteHeader,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,deleteNamedRange,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
 docs,deletePositionedObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
 docs,deleteSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,,build later,#364
 docs,deleteTab,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,delete_document_tab,have,
-docs,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
 docs,insertComment,change,can notify people,yes,reaches others,review,safe,,assigneeEmailAddress emails a person and needs its own confirmation,update_doc,create_comment,have,
-docs,insertDate,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertDropdown,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertDate,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,insertDropdown,change,only people with the file,yes,edit,edit,work,,,,update_document,have,
 docs,insertInlineImage,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertPageBreak,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertPageBreak,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
 docs,insertPerson,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertRichLink,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertSectionBreak,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertTable,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertTableColumn,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertTableRow,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,insertText,change,only people with the file,yes,edit,edit,work,,,update_doc,"insert_text, append_text",have,
-docs,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,pinTableHeaderRows,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,insertRichLink,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,insertSectionBreak,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,insertTable,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,insertTableColumn,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,insertTableRow,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,insertText,change,only people with the file,yes,edit,edit,work,,,update_doc,"insert_text, append_text, update_document",have,
+docs,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,update_document,have,
+docs,pinTableHeaderRows,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
 docs,rejectSuggestion,change,only people with the file,"by a person, from version history",removes content,handle review,work,,,update_doc,reject_suggestion,have,
-docs,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,replace_text,have,
+docs,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,"replace_text, update_document",have,
 docs,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
 docs,replaceNamedRangeContent,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
 docs,updateCommentPost,change,can notify people,no,dangerous,handle review,work,,,update_doc,,build later,"#364: posts on a suggestion; on a comment, the Drive API does it"
-docs,updateDocumentStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateDocumentTabProperties,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateDropdownDefinitionProperties,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateDropdownProperties,change,only people with the file,yes,edit,edit,work,,,,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateNamedStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateParagraphStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateSectionStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTableCellStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTableColumnProperties,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTableRowStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
-docs,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,,build later,"#550: one general update tool per file type, gated by this rating"
+docs,updateDocumentStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateDocumentTabProperties,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateDropdownDefinitionProperties,change,only people with the file,yes,edit,edit,work,,,,update_document,have,
+docs,updateDropdownProperties,change,only people with the file,yes,edit,edit,work,,,,update_document,have,
+docs,updateNamedStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateParagraphStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateSectionStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateTableCellStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateTableColumnProperties,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateTableRowStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
+docs,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_doc,update_document,have,
 docs,documents.batchUpdate,change,whatever is in the batch,no,dangerous,whatever is in the batch,,,,update_doc,through the update types below,have,
 docs,documents.create,change,only people with the file,yes,edit,create new,safe,,,,,build later,#567
 docs,documents.get,read,no,nothing to undo,read,find and read,safe,,"the answer's contentUri links open for anyone for about 30 minutes: leave them out, or say so",read_doc,"read_file_content, read_document_structure, list_suggestions, list_document_tabs",have,

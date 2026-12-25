@@ -18,6 +18,8 @@ _OBJECTS = {"inlineObjectElement": "image", "person": "person", "richLink": "fil
             "horizontalRule": "horizontal_rule", "equation": "equation",
             "dropdown": "dropdown"}
 _AUTO_TEXT = {"PAGE_NUMBER": "page_number", "PAGE_COUNT": "page_count"}
+# What an edit names it by.
+_IDS = {"inlineObjectElement": "inlineObjectId", "footnoteReference": "footnoteId", "dropdown": "dropdownId"}
 _NOT_OBJECTS = {"startIndex", "endIndex", "textRun"}
 _SEGMENTS = (("headers", "header"), ("footers", "footer"), ("footnotes", "footnote"))
 
@@ -126,7 +128,9 @@ def _blocks(content: list, inside: dict[str, Any] | None = None) -> Iterator[Blo
                     marked = inside["suggested"] or any(_marked(part) for part in (table, row, one))
                     yield from _blocks(one.get("content", []), {
                         **inside, "suggested": marked,
-                        "cell": {"table_start": at["start"], "row": r, "column": c}})
+                        "cell": {"table_start": at["start"], "row": r, "column": c,
+                                 **{ours: (one.get("tableCellStyle") or {}).get(theirs, 1)
+                                    for ours, theirs in (("row_span", "rowSpan"), ("column_span", "columnSpan"))}}})
         elif "tableOfContents" in el:
             contents = el["tableOfContents"]
             yield Block("table_of_contents", **{**at, "in_contents": True})
@@ -147,8 +151,8 @@ def _paragraph(paragraph: dict, at: dict[str, Any]) -> Block:
         "paragraph", text=text[:MAX_TEXT], shortened=len(text) > MAX_TEXT,
         style=(paragraph.get("paragraphStyle") or {}).get("namedStyleType"),
         list_level=None if bullet is None else bullet.get("nestingLevel", 0),
-        objects=(*({"kind": "floating_image", "start": at["start"]} for _ in floating),
-                 *({"kind": _object(key, e[key]), "start": e.get("startIndex", 0)}
+        objects=(*({"kind": "floating_image", "start": at["start"], "id": i} for i in floating),
+                 *({"kind": _object(key, e[key]), "start": e.get("startIndex", 0), "id": e[key].get(_IDS.get(key))}
                    for e in elements for key in e if key not in _NOT_OBJECTS)), **at)
 
 

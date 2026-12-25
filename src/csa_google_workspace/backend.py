@@ -403,7 +403,7 @@ class FakeBackend:
         # Seed an empty body too. A created file that cannot then be opened or written to is
         # not a useful double — the whole point of creating one is to use it next.
         if mime_type.endswith(".document"):
-            self._documents[file_id] = {"body": {"content": []}}
+            self._documents[file_id] = {"revisionId": "rev-1", "body": {"content": []}}
         elif mime_type.endswith(".spreadsheet"):
             self._spreadsheets[file_id] = {"sheets": [
                 {"properties": {"sheetId": 0, "title": "Sheet1"}}]}
@@ -650,7 +650,7 @@ class FakeBackend:
             from . import _content
             # Not `doc_text`, which adds each tab's name as a heading.
             text = "".join(_content.doc_text({"body": {"content": c}}) for _title, c in _content.doc_tab_bodies(body))
-            if not spec.get("containsText", {}).get("matchCase", True):
+            if not spec.get("containsText", {}).get("matchCase", False):
                 count = text.lower().count(find.lower())
             else:
                 count = text.count(find)

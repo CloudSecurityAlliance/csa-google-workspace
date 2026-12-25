@@ -6,9 +6,10 @@ Shipped in the library since v0.2, and until now not exposed here, which is how
 Three tools rather than one per method, because the model does not need the whole surface:
 `replace_text` covers most real edits and is the safest shape (find/replace rather than
 character offsets), `append_text` covers "add to the end", and the per-type grid/slide writers
-cover what replace cannot express. Raw `batch_update` stays library-only on purpose — it is an
-arbitrary-mutation primitive, and SECURITY.md's advice to prefer the surgical form over raw
-index edits applies most to a caller that is a language model.
+cover what replace cannot express. For a Doc, `update_document` takes Google's own list of edits, but only
+the kinds named in `docs_edits.py`, and only against the revision that was read. Raw `batch_update` stays
+library-only on purpose: it is an arbitrary-mutation primitive, and SECURITY.md's advice to prefer the
+surgical form over raw index edits applies most to a caller that is a language model.
 
 Everything here needs the `content.write` capability *and* the file in the modify allowlist,
 both enforced below this layer by `PolicyBackend`.
@@ -25,6 +26,7 @@ from ...documents.doc import Doc
 from ...structure import MAX_BLOCKS
 from .._schemas import (
     DocumentTabsOut,
+    DocumentUpdateOut,
     EditOut,
     RangeOut,
     RangesOut,
@@ -33,6 +35,7 @@ from .._schemas import (
     StructureOut,
     TabsOut,
     document_tabs_out,
+    document_update_out,
     structure_out,
     tabs_out,
 )
@@ -484,7 +487,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         the document has more than one.
 
         **DON'T COMBINE THIS WITH `delete_range` TO REPLACE TEXT:** between the two calls the document is wrong,
-        and the second can hit the wrong words. Use `replace_text`, which does it in one step.
+        and the second can hit the wrong words. Use `replace_text`, or `update_document` for one place: both do
+        it in one step.
 
         `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
         accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
@@ -504,6 +508,83 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
+    def update_document(fileId: str, requests: list[dict[str, Any]], revisionId: str,
+                        suggest: bool = False) -> DocumentUpdateOut:
+        """Make many edits to a GOOGLE DOC as one: tables, styles, headings, lists, headers, footnotes and more.
+        **Google makes all of them or none.**
+
+        For a simple change prefer `replace_text`, `append_text` or `insert_text`.
+
+        `requests` is Google's own list for `documents.batchUpdate`, each an object with one key:
+          {"updateParagraphStyle": {"range": {"startIndex": 1, "endIndex": 9, "tabId": "t.0", "segmentId": null},
+           "paragraphStyle": {"namedStyleType": "HEADING_1"}, "fields": "namedStyleType"}}
+          {"insertTable": {"rows": 3, "columns": 2, "location": {"index": 9, "tabId": "t.0",
+           "segmentId": null}}}
+        An `update...` needs `fields`, naming what to change. A field named there without a value is RESET, so `*`
+        is refused.
+
+        Call `read_document_structure` first, for the positions and the `revision_id` FROM THE SAME ANSWER, which
+        is `revisionId` here. Google refuses if the document has changed since.
+
+        THE EDITS RUN IN ORDER, AND EACH MOVES WHAT COMES AFTER IT. Work from the end of the document to the
+        beginning, and the positions you read stay right.
+
+        EVERY EDIT MUST NAME ITS TAB, with the `tab_id` you read, or it is refused; only replaceAllText,
+        deleteNamedRange and addDocumentTab have none. `tabId` goes in every location
+        and range, and directly in an edit that has neither: updateDocumentStyle, updateNamedStyle, deleteHeader,
+        deleteFooter and the dropdown ones. createHeader and createFooter take it in `sectionBreakLocation`, with
+        index 0, and updateDocumentTabProperties in `tabProperties`.
+        EVERY PLACE ALSO SAYS WHICH PART IT IS IN, with the `segment_id` you read as `segmentId`: null for the body.
+        (`sectionBreakLocation` has none.) A refusal names everything that is missing.
+
+        The kinds:
+          text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`; must give `matchCase`),
+                    deleteContentRange, insertDate (`timestamp` is read AS UTC, so give midnight UTC of the
+                    day meant), insertRichLink (to a Drive file, WHOSE TITLE
+                    THEN SHOWS TO EVERYONE WHO CAN READ THIS ONE),
+                    insertPageBreak, insertSectionBreak
+          style     updateTextStyle, updateParagraphStyle, updateNamedStyle, updateDocumentStyle,
+                    updateSectionStyle, createParagraphBullets, deleteParagraphBullets. updateNamedStyle changes
+                    every paragraph with that style, and a margin in updateDocumentStyle replaces each section's
+          table     insertTable, insertTableRow, insertTableColumn, deleteTableRow, deleteTableColumn,
+                    mergeTableCells, unmergeTableCells, pinTableHeaderRows, updateTableCellStyle,
+                    updateTableRowStyle, updateTableColumnProperties. updateTableCellStyle with
+                    `tableStartLocation` instead of `tableRange` changes EVERY CELL.
+                    DELETING A ROW OR COLUMN ALSO DELETES EVERY OTHER ONE A MERGED CELL IN IT REACHES (see
+                    `row_span` and `column_span`), and the whole table if none is left
+          parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,
+                    addDocumentTab, updateDocumentTabProperties
+          fields    createNamedRange, deleteNamedRange (by `namedRangeId`, from `made`),
+                    createDropdownDefinition, updateDropdownDefinitionProperties (CHANGES EVERY DROPDOWN MADE
+                    FROM IT, and `options` must be the full list),
+                    deleteDropdownDefinition, insertDropdown, updateDropdownProperties. A definition's
+                    id and its options' ids come only from `made`; a dropdown's own is in `objects`
+        Pictures, comments, suggestion decisions and deleting a tab are refused, and the refusal says why.
+
+        TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text,
+        changes a dropdown's options or a style used elsewhere, or links to a private file.
+
+        `suggest=true` writes them all as SUGGESTIONS. Google joins suggestions that touch, and every match of one
+        replaceAllText, into ONE, accepted or rejected as a whole. To let somebody decide on each, leave text
+        between them. Some kinds can't be suggested, and then Google refuses the whole list and
+        changes nothing.
+
+        `made` holds what Google returned, such as a new header's id.
+
+        Requires `content.write`. When not suggested, also `content.delete` for deleteContentRange,
+        deleteTableRow, deleteTableColumn, deleteHeader, deleteFooter and deleteDropdownDefinition.
+        replaceAllText can blank text out without it, as `replace_text` can."""
+        doc = get_workspace().open(fileId)
+        if not isinstance(doc, Doc):
+            raise exc.UnsupportedOperation(
+                f"nothing was changed: this edits Google Docs only, and this file is a {doc.type}.")
+        if not revisionId.strip():
+            raise ValueError("revisionId is required: read the structure for it. If `revision_id` is null there, this "
+                             "person can't edit the document, or Google won't say what changed")
+        return document_update_out(doc.id, requests, doc.update(requests, revisionId, suggest=suggest), suggest)
+
+    @app.tool(annotations=DESTRUCTIVE)
+    @_errors
     def delete_range(fileId: str, startIndex: int, endIndex: int, tabId: str | None = None,
                      suggest: bool = False, revisionId: str | None = None) -> EditOut:
         """Delete a span of GOOGLE DOC content between two character indices. **Destructive.**
@@ -516,7 +597,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         read the position. ALWAYS PASS IT with a position from there. If it is refused, nothing was changed: read
         the structure again and use the new position and revision.
 
-        To replace text, use `replace_text`, not this and then `insert_text`.
+        To replace text, use `replace_text` or `update_document`, not this and then `insert_text`.
 
         `tabId` targets a specific tab. **Without it this applies to the FIRST tab** — so on a
         multi-tab document, omitting it can silently delete from the wrong tab. Get ids from

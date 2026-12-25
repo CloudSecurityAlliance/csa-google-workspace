@@ -412,11 +412,14 @@ class CellPlaceOut(TypedDict):
     table_start: int
     row: int                             # from 0
     column: int                          # from 0
+    row_span: int                        # more than 1 for a merged cell
+    column_span: int
 
 
 class ObjectOut(TypedDict):
     kind: str                            # image | person | file_link | date | footnote | page_break | ...
     start: int
+    id: str | None                       # what an edit names it by; for a footnote, also its `segment_id`
 
 
 class BlockOut(TypedDict):
@@ -453,6 +456,20 @@ class StructureOut(TypedDict):
     blocks: list[BlockOut]
     count: int                           # how many blocks there are in all
     next: int | None                     # give as `startAt` to carry on; null at the end
+    detail: str
+
+
+class MadeOut(TypedDict):
+    request: int                         # which of the edits, from 0
+    kind: str
+    result: dict[str, Any]               # Google's: a new header's id, or how many places changed
+
+
+class DocumentUpdateOut(TypedDict):
+    file_id: str
+    applied: int                         # how many edits Google accepted
+    suggested: bool
+    made: list[MadeOut]                  # only the edits Google had something to say about
     detail: str
 
 
@@ -1089,6 +1106,23 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
             "match_count": None if s.matches is None else len(s.matches),
             "blocks": [_block_out(b) for b in shown],
             "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
+
+
+def document_update_out(file_id: str, requests: list, replies: list, suggested: bool) -> DocumentUpdateOut:
+    made: list[MadeOut] = []
+    unmatched = []
+    for i, request in enumerate(requests):
+        kind = next(iter(request))
+        result: dict[str, Any] = next(iter((replies[i] if i < len(replies) else {}).values()), {})
+        if kind == "replaceAllText" and not result.get("occurrencesChanged"):
+            result = {**result, "occurrencesChanged": 0}            # Google leaves out a 0
+            unmatched.append(f"request {i}")
+        if result:
+            made.append({"request": i, "kind": kind, "result": result})
+    missed = f" But {', '.join(unmatched)} matched nothing, so it changed nothing." if unmatched else ""
+    return {"file_id": file_id, "applied": len(requests), "suggested": suggested, "made": made,
+            "detail": f"Google accepted {len(requests)} edit(s){' as suggestions' if suggested else ''}.{missed} "
+                      "Positions may have moved: read the structure again before the next one."}
 
 
 def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:

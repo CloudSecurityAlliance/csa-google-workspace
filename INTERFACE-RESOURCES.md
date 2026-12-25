@@ -61,7 +61,7 @@ it means installing it and importing it.
 - **Introspection:** `describe_configuration` (the live policy) and `describe_output_contract` (the **shape** of results — the open vocabularies, the export columns, and which of the text renderings each tool returns). The second exists so a consumer can stop diffing payloads to learn the contract.
 - **Past versions (read-only):** `list_revisions`, and `revisionId` on `read_file_content`, `download_file_content` and `save_file`.
 - **Google-side controls (read-only):** `list_protected_ranges`, `get_file_restrictions`, `get_shared_drive` — what **Google** will refuse, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds every client; our own gates bind only our own calls.
-- **Surface:** 66 tools, each with structured output (`outputSchema`) and
+- **Surface:** 67 tools, each with structured output (`outputSchema`) and
   read-only/destructive annotations, across five groups.
 
   Discovery, file lifecycle and access — `search_files`, `list_recent_files`, `list_changes`, `list_shared_drives`,
@@ -74,7 +74,7 @@ it means installing it and importing it.
   `read_document_structure`,
   `list_tabs`, `list_document_tabs`, `list_slides`, `list_suggestions`.
 
-  **Content write** — `replace_text`, `insert_text`, `append_text`,
+  **Content write** — `replace_text`, `update_document`, `insert_text`, `append_text`,
   `delete_range`, `update_cells`, `append_rows`, `clear_cells`,
   `insert_slide_text`, `add_tab`, `delete_tab`, `add_document_tab`,
   `delete_document_tab`, `accept_suggestion`, `reject_suggestion`.
@@ -120,7 +120,7 @@ it means installing it and importing it.
   ```bash
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"healthcheck","version":"0"}}}}' | csa-google-workspace-mcp
   ```
-  Expect a JSON-RPC result listing 66 tools — or 16 / 13 under
+  Expect a JSON-RPC result listing 67 tools — or 16 / 13 under
   `CSA_GW_FLAVOUR=claude` / `google`, which is the point of that variable: it changes
   what the server *advertises*, not only what it permits.
 - **Owner:** Kurt Seifried
