@@ -244,12 +244,12 @@ class Sheet(Document):
         from googleapiclient.errors import HttpError
 
         from ..comments import Comment
-        from ..exceptions import ConnectionProblemError, CsaWorkspaceError
+        from ..exceptions import AuthError, ConnectionProblemError, CsaWorkspaceError
         try:
             xlsx = self._backend.export_file(self.id, _XLSX)
             roots = _cellmap.parse_xlsx_comments(xlsx)
             raw = self._backend.list_comments(self.id, include_deleted=False)
-        except ConnectionProblemError:
+        except (AuthError, ConnectionProblemError):
             raise                   # "no comments on this cell" would be a guess, and each retry is slow
         except (CsaWorkspaceError, HttpError, zipfile.BadZipFile,
                 _ET.ParseError, DefusedXmlException) as e:

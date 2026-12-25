@@ -533,8 +533,11 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
             except Exception as error:            # noqa: BLE001 - reported, never fatal
                 register_error = (
                     f"The document WAS updated as listed below, but the register could not be "
-                    f"written back: {error}. Re-running is safe - it checks the document "
-                    f"itself, not just its tick-boxes, so work already done is skipped.")
+                    f"written back: {error}. " + (
+                        "Re-run it WITHOUT force: with force, every reply would be posted again."
+                        if force else
+                        "Re-running is safe - it checks the document "
+                        "itself, not just its tick-boxes, so work already done is skipped."))
 
         out_rows: list[ActionRowOut] = [
             {"row": r.row, "thread_id": r.thread_id, "replied": r.replied,

@@ -534,9 +534,11 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
             did = [name for name in ("replied", "resolved", "reopened", "deleted")
                    if getattr(result, name)]
             text = str(error)
-            # Google may have done the step that failed, and lost the answer (#566).
-            unsure = isinstance(error, exc.OutcomeUnknownError) or (
-                isinstance(error, exc.ApiError) and not 400 <= error.status < 500)
+            # Google may have done the step that failed: the answer was lost (#566), or it came and
+            # we tripped over it, which is any error that isn't a refusal of Google's or ours.
+            unsure = (not isinstance(error, (exc.CsaWorkspaceError, ValueError))
+                      or isinstance(error, exc.OutcomeUnknownError)
+                      or (isinstance(error, exc.ApiError) and not 400 <= error.status < 500))
             if isinstance(error, exc.OutcomeUnknownError):
                 text = "no usable answer came back from Google"      # the advice for a register is below
             if did:

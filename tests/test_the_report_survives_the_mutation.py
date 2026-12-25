@@ -174,6 +174,17 @@ class TestTheReportSurvivesAFailedWriteBack:
         assert "re-run" in detail or "safe" in detail, (
             "the user needs telling that re-running will not duplicate the work")
 
+    def test_after_a_forced_run_it_says_not_to_force_again(self, tmp_path, monkeypatch):
+        """With force, the same call would post every reply a second time."""
+        app, _backend = build()
+        path = register(app, tmp_path, {"t0": {"reply_comment": "Fixed."}})
+
+        def refuse(*args, **kwargs):
+            raise PermissionError("open in Excel")
+        monkeypatch.setattr("csa_google_workspace._apply.write_back", refuse)
+        out = call(app, "apply_comment_actions", path=str(path), apply=True, force=True)
+        assert "WITHOUT force" in out["detail"] and "is safe" not in out["detail"]
+
     def test_the_work_still_happened(self, tmp_path, monkeypatch):
         app, backend = build()
         path = register(app, tmp_path, {"t0": {"reply_comment": "Fixed"}})

@@ -152,6 +152,21 @@ def test_a_late_answer_is_never_given_to_the_next_request(method):
     listener.close()
 
 
+def test_ctrl_c_closes_the_connection_and_is_not_disguised(monkeypatch):
+    closed = []
+
+    class _Conn:
+        def close(self):
+            closed.append(True)
+
+    def interrupted(*args):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(httplib2.Http, "_conn_request", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        SendOnceHttp()._conn_request(_Conn(), "/", "GET", None, {})
+    assert closed
+
+
 _SEE_OTHER = b"HTTP/1.1 303 See Other\r\nLocation: /there\r\nContent-Length: 0\r\n\r\n"
 
 
@@ -316,22 +331,23 @@ def test_the_person_sees_the_reason(error):
         wrap(_raises(error))()
 
 
-def _fake():
+def _fake(error=None):
     from csa_google_workspace.backend import FakeBackend
 
     class _NoConnection(FakeBackend):
         def export_file(self, *args, **kwargs):
-            raise exc.ConnectionProblemError("no route")
+            raise error or exc.ConnectionProblemError("no route")
 
     return _NoConnection(files={"S": {"id": "S", "name": "n",
                                       "mimeType": "application/vnd.google-apps.spreadsheet"}})
 
 
-def test_a_lost_connection_is_not_reported_as_a_cell_without_comments():
+@pytest.mark.parametrize("error", [exc.ConnectionProblemError("no route"), exc.AuthError("sign in again")])
+def test_a_failure_to_ask_is_not_reported_as_a_cell_without_comments(error):
     from csa_google_workspace.workspace import Workspace
-    backend = _fake()
+    backend = _fake(error)
     backend.create_comment("S", "why?")
-    with pytest.raises(exc.ConnectionProblemError):
+    with pytest.raises(type(error)):
         Workspace(backend).open("S").comments_by_cell("B11")
 
 
@@ -414,3 +430,20 @@ def test_a_forced_reply_followed_by_a_failure_says_not_to_force_again():
     # And that advice is right.
     apply_rows(Workspace(backend).open("F"), rows, apply=True, force=False)
     assert len(Workspace(backend).open("F").comments.get(thread).replies) == 1
+
+
+def test_a_reply_whose_confirmation_we_could_not_read_is_not_called_unchanged():
+    from csa_google_workspace._apply import apply_rows
+    from csa_google_workspace.backend import FakeBackend
+    from csa_google_workspace.workspace import Workspace
+
+    class _OddAnswer(FakeBackend):
+        def create_reply(self, *args, **kwargs):
+            super().create_reply(*args, **kwargs)
+            return {}
+    backend = _OddAnswer(files={"F": {"id": "F", "name": "n",
+                                      "mimeType": "application/vnd.google-apps.document"}})
+    thread = backend.create_comment("F", "a question")["id"]
+    rows = [{"thread_id": thread, "reply_comment": "Fixed."}]
+    row = apply_rows(Workspace(backend).open("F"), rows, apply=True, force=False).rows[0]
+    assert row.failed and "may be done" in row.detail and "Nothing on this row" not in row.detail
