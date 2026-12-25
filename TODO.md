@@ -2228,7 +2228,7 @@ request types. We use `replaceAllText`, `insertText`, `deleteContentRange`, `add
 
 ### Sheets v4 — we use 6 of 17 methods
 
-- [ ] `values.batchGet` / `batchUpdate` / `batchClear` — one round trip instead of N.
+- [ ] `values.batchUpdate` / `batchClear` — one round trip instead of N. `batchGet` is done: `read_ranges` (#585).
 - [ ] The `*ByDataFilter` variants — address ranges by developer metadata rather than A1.
 - [ ] `developerMetadata.get` / `search` — durable per-range annotation that survives edits.
 - [ ] `sheets.copyTo` — copy a tab between spreadsheets.

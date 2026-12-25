@@ -1,5 +1,6 @@
 """Several spreadsheet ranges in one call, and the formulas behind them (#585)."""
 import asyncio
+import json
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -49,6 +50,16 @@ def test_a_request_that_makes_no_sense_is_refused(args, says):
         call(**args)
 
 
+def test_too_much_for_one_answer_is_refused_and_not_cut(monkeypatch):
+    from csa_google_workspace.mcp._tools import content_write
+    size = len(json.dumps(call(a1Ranges=["One!A1:B2"])["ranges"], ensure_ascii=False).encode())
+    monkeypatch.setattr(content_write, "MAX_RANGES_BYTES", size)
+    assert call(a1Ranges=["One!A1:B2"])["ranges"]
+    monkeypatch.setattr(content_write, "MAX_RANGES_BYTES", size - 1)
+    with pytest.raises(ToolError, match="smaller ranges"):
+        call(a1Ranges=["One!A1:B2"])
+
+
 def test_a_document_is_refused():
     with pytest.raises(ToolError, match="range reading"):
         call(file=DOC, a1Ranges=["A1"])
@@ -88,6 +99,13 @@ def test_google_is_asked_once_and_dates_come_as_text(show, option):
                                                               ("Two!A1", "Two!A1", [])]
     assert s.asked == [{"spreadsheetId": "f", "ranges": ["One", "Two!A1"], "valueRenderOption": option,
                         "dateTimeRenderOption": "FORMATTED_STRING"}]
+
+
+def test_the_quotes_round_a_tab_name_are_kept():
+    # Without them Q1 is a cell: Google reads it from the first tab and says nothing (measured 2026-12-25).
+    s = Services({"valueRanges": [{"range": "'Q1'!A1:Z1000"}]})
+    sheet(s).ranges(["'Q1'"])
+    assert s.asked[0]["ranges"] == ["'Q1'"]
 
 
 def test_an_answer_with_a_range_missing_is_an_error_and_not_a_mix_up():
