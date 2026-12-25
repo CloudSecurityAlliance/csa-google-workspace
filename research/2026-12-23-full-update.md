@@ -132,7 +132,7 @@ values as plain text, and never set the fields about access, ownership, assignin
 - With `comment.create` as well, it can assign a comment, which emails somebody.
 - With only `file.create`, it can upload a workbook that holds formulas.
 
-#550 must close the first two before a tool passes such updates through.
+#550 must close the first two before a tool passes such updates through. The third must be closed before a tool accepts a workbook.
 
 **Order of building:** the 22 missing reads; then general update tools (#550), which cover most of the rest; then
 creating and organising; then sharing; last, the ones that must be named.
