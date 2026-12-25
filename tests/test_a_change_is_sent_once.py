@@ -48,7 +48,7 @@ class _Server:
                     if isinstance(answer, bytes):
                         conn.sendall(answer)
                     elif answer:
-                        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                        conn.sendall(b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\n"
                                      b"Content-Length: 2\r\n\r\n{}")
         except TimeoutError:
             pass
@@ -167,7 +167,7 @@ def test_ctrl_c_closes_the_connection_and_is_not_disguised(monkeypatch):
     assert closed
 
 
-_SEE_OTHER = b"HTTP/1.1 303 See Other\r\nLocation: /there\r\nContent-Length: 0\r\n\r\n"
+_SEE_OTHER = b"HTTP/1.1 303 See Other\r\nConnection: close\r\nLocation: /there\r\nContent-Length: 0\r\n\r\n"
 
 
 def test_a_redirect_is_followed_for_a_read_but_not_after_a_change():
