@@ -962,7 +962,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `resolve_comment`, `reopen_comment` | Close or reopen a thread | ✅ ⁹ | ✗ | ✅ |
 | `edit_comment` · `delete_comment` | Change or remove a comment — **the two Google gives no way to undo**, so both sit at `fileOrganizer` | ✗ | ✗ | ✅ |
 | `list_slides` | A deck's slides, with speaker notes and shape ids | ✗ | ✗ | ✅ |
-| `read_presentation_structure` | Every object on a slide: its role, text, place and size, table cells, and the deck's layouts | ✗ | ✗ | ✅ |
+| `read_presentation_structure` | What has been put on each slide: role, text, place and size, table cells, and the deck's layouts | ✗ | ✗ | ✅ |
 | `comments_by_cell` | Map a Sheets comment to **the cell it is about** | ✗ | ✗ | ✅ |
 | `export_comments` | Every comment as **flat rows for a spreadsheet or another tool** — with the passage or the cell's contents | ✗ | ✗ | ✅ |
 | `export_file_inventory` | A **dated snapshot of one person's document footprint** for a work handoff — every file they edited or commented on, with empty columns for your own summary and tags | ✗ | ✗ | ✅ |

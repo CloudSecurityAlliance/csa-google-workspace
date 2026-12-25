@@ -479,11 +479,15 @@ def test_presentation_structure_live():
         assert seen["e2e_one"].box == pytest.approx({"x": 60, "y": 65, "width": 200, "height": 30}, abs=0.2)
         assert seen["e2e_group"].box == pytest.approx({"x": 60, "y": 65, "width": 290, "height": 80}, abs=0.2)
         assert seen["e2e_one"].group_id == "e2e_group" and seen["e2e_one"].text == "🎉 Total cost\n"
+        assert seen["e2e_table"].box == pytest.approx({"x": 20, "y": 200, "width": 300, "height": 60}, abs=0.2)
         places = [(m.object_id, m.cell, m.start, m.end) for m in d.structure(find="Total").matches]
         assert sorted(places, key=str) == [("e2e_one", None, 3, 8), ("e2e_table", (1, 1), 0, 5)]
         # The notes box is named before anybody has written in it, and takes text.
         assert got.slides[0].notes == ""
-        d.insert_text(got.slides[0].notes_id, "Say this")
+        d.insert_text(got.slides[0].notes_id, "Say this", revision_id=got.revision_id)
+        with pytest.raises(exceptions.ApiError):        # the deck has changed since
+            d.insert_text("e2e_one", "NO", revision_id=got.revision_id)
+        assert "NO" not in d.as_text()
         assert d.structure().slides[0].notes.startswith("Say this")
 
 

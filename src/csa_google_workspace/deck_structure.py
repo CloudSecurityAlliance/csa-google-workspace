@@ -27,6 +27,9 @@ class Cell:
     text: str
     shortened: bool
 
+    def __repr__(self) -> str:
+        return f"Cell({self.row}, {self.column})"
+
 
 @dataclass(frozen=True, repr=False)
 class Item:
@@ -74,6 +77,9 @@ class Place:
     end: int
     around: str
 
+    def __repr__(self) -> str:
+        return f"Place({self.start}-{self.end})"
+
 
 @dataclass(frozen=True, repr=False)
 class DeckStructure:
@@ -82,6 +88,7 @@ class DeckStructure:
     height: float | None
     slides: tuple[Page, ...]
     layouts: tuple[tuple[str | None, str | None, tuple[str, ...]], ...]     # id, name, placeholder roles
+    total: int                                  # how many slides the deck has
     matches: tuple[Place, ...] | None = None
 
     def __repr__(self) -> str:
@@ -108,7 +115,8 @@ def read(deck: dict, slide_id: str | None = None, find: str | None = None) -> De
     names = {i: name for i, name, _ in layouts}
     size = deck.get("pageSize") or {}
     return DeckStructure(deck.get("revisionId"), _points(size.get("width")), _points(size.get("height")),
-                         tuple(_page(n, slide, names) for n, slide in raw), layouts, matches)
+                         tuple(_page(n, slide, names) for n, slide in raw), layouts, len(deck.get("slides", [])),
+                         matches)
 
 
 def _page(number: int, slide: dict, layouts: dict[str | None, str | None]) -> Page:
@@ -224,10 +232,13 @@ def _corners(el: dict, m: _Matrix) -> list[tuple[float, float]]:
     if "elementGroup" in el:
         return [corner for child in el["elementGroup"].get("children", [])
                 for corner in _corners(child, _times(m, _matrix(child.get("transform"))))]
-    size = el.get("size")
-    if not size:
+    if "table" in el:                           # its `size` is 236 by 236 whatever its real one (measured)
+        width = sum(_points(c.get("columnWidth")) or 0 for c in el["table"].get("tableColumns", []))
+        height = sum(_points(r.get("rowHeight")) or 0 for r in el["table"].get("tableRows", []))
+    elif size := el.get("size"):
+        width, height = _points(size.get("width")) or 0, _points(size.get("height")) or 0
+    else:
         return []
-    width, height = _points(size.get("width")) or 0, _points(size.get("height")) or 0
     return [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x in (0, width) for y in (0, height)]
 
 

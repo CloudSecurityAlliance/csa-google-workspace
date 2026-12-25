@@ -67,6 +67,8 @@ Earlier drafts called this a *TypeScript* MCP server and *comments-only* — bot
 - `structure.py` — what a Doc is made of and where each part is (#588). Read-only. A part's positions are Google's own;
   `find` counts UTF-16 units from the start Google gives each run. Google picks
   the view: suggestions inline, or without them for a viewer, who is refused the inline one.
+- `deck_structure.py` — what has been put on each slide and where (#593). Read-only. What a layout or theme adds is not in it.
+  Google's `size` for a table is wrong (236 by 236, always), so its columns and rows are added up.
 - `docs_edits.py` — which of Google's kinds of document edit `update_document` may send, and why not the others (#591). A new
   kind is refused, and a test fails, until somebody has rated it.
 - `changes.py` — what changed in Drive since a point (#583). Read-only. A page can be short or empty with more to come,

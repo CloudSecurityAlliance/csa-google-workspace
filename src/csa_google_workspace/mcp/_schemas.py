@@ -668,7 +668,7 @@ class DeckStructureOut(TypedDict):
     matches: list[DeckPlaceOut] | None   # null when `find` wasn't given; the first 500
     match_count: int | None
     slides: list[DeckSlideOut]
-    count: int                           # how many slides there are in all, or that hold the phrase
+    count: int                           # of all slides, or 1 with `slideId`, or those with the phrase
     next: int | None                     # give as `startAt` to carry on; null at the end
     layouts: list[LayoutOut]
     detail: str
@@ -1186,18 +1186,22 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
             "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
 
 
-def deck_structure_out(file_id: str, s: deck_structure.DeckStructure, start_at: int, limit: int) -> DeckStructureOut:
+def deck_structure_out(file_id: str, s: deck_structure.DeckStructure, start_at: int, limit: int,
+                       one_slide: bool = False) -> DeckStructureOut:
     shown, end = s.slides[start_at:start_at + limit], start_at + limit
-    says = [f"{len(shown)} of {len(s.slides)} slide(s)."]
+    says = [f"{len(shown)} slide of the {s.total} in the deck." if one_slide else
+            f"{len(shown)} of {len(s.slides)} slide(s)."]
     if s.matches is not None:
         says = [f"Found {len(s.matches)} time(s)." if s.matches else
                 "That text is not in any box, table cell or note. Capitals must match, and spacing or a quote mark may "
-                "differ. Words inside a picture or chart can't be searched."]
+                "differ. Words in word art, a picture, a chart, or the slide's layout or theme can't be searched."]
         if len(s.matches) > deck_structure.MAX_MATCHES:
             says = [f"Showing the first {deck_structure.MAX_MATCHES} of {len(s.matches)} places. Give a longer phrase."]
+        if one_slide:
+            says.append("Only this slide: the other slides were not searched.")
     if s.revision_id is None:
-        says.append("Google gave no revision, as it does for somebody who can only view, so an edit can't be tied "
-                    "to it, and a change made between pieces can't be noticed.")
+        says.append("Google gave no revision, as it does for somebody who can only view, so a change made since "
+                    "can't be noticed.")
     return {
         "file_id": file_id, "revision_id": s.revision_id, "width": s.width, "height": s.height,
         "matches": None if s.matches is None else [

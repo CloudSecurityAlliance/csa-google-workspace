@@ -16,17 +16,24 @@ def register_slides_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> 
     def read_presentation_structure(fileId: str, slideId: str | None = None, find: str | None = None,
                                     startAt: int = 0, limit: int = 10,
                                     revisionId: str | None = None) -> DeckStructureOut:
-        """What is ON each slide of a Google Slides deck: every text box, picture, table, chart and group, with its
-        id, its role (TITLE, BODY ...), its text, and where it is. For only the words, use `read_file_content`.
+        """What has been put on each slide of a Google Slides deck: text boxes, pictures, tables, charts and groups,
+        with their ids, role (TITLE, BODY ...), text and place. For only the words, use `read_file_content`.
+
+        WHAT THE SLIDE'S LAYOUT OR THEME ADDS IS NOT LISTED OR SEARCHED, such as a logo or a footer. Never say
+        that something isn't on a slide because it isn't here.
 
         - `box` is the space an object takes, in points from the top left of the slide, whose size is `width` by
-          `height`. Text can be longer than its box: Google doesn't say when it spills over.
+          `height`. Text can be longer than its box: Google doesn't say when it spills over,
+          and a table can be taller than its box for the same reason.
         - Objects are listed from back to front. One in a group carries its `group_id`.
         - `notes_id` is the text box that holds the speaker notes. `insert_slide_text` can write to it, also when
           `notes` is empty.
         - `layouts` lists the deck's layouts, with the roles each offers. It comes with the first piece only.
         - `find` gives the exact place of a phrase, in boxes, table cells and notes, and only the slides that hold
-          it. NEVER COUNT CHARACTERS YOURSELF: an emoji is two. Capitals must match.
+          it. NEVER COUNT CHARACTERS YOURSELF: an emoji is two. Capitals must match. Word art isn't searched.
+        - EVERY EDIT MOVES WHAT COMES AFTER IT in the same box. Read again after each one, and pass the
+          `revision_id` FROM THE SAME ANSWER to `insert_slide_text`, so that Google refuses if anything changed.
+          That tool can't write in a table.
 
         `slideId` picks one slide. A long deck comes in pieces: pass `next` as `startAt` until it is null, and the
         same `revisionId` each time. It is refused if the deck changed in between: start again at 0.
@@ -48,7 +55,7 @@ def register_slides_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> 
             why = ("Google gives no revision now, so this can't be checked" if got.revision_id is None else
                    "the revision no longer matches, usually because the deck has changed since")
             raise exc.ConflictError(f"{why}. Read it again with startAt 0 and no revisionId.")
-        out = deck_structure_out(doc.id, got, startAt, limit)
+        out = deck_structure_out(doc.id, got, startAt, limit, slideId is not None)
         if _sent_size(out) > MAX_ANSWER_BYTES:
             raise ValueError("the answer would be too big to send. Ask again with a smaller `limit`"
                              + (", or a longer `find`." if find else "."))

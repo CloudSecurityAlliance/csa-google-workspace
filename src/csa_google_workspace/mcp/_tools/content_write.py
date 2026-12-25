@@ -208,19 +208,21 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
     @app.tool(annotations=WRITE)
     @_errors
     def insert_slide_text(fileId: str, objectId: str, text: str,
-                          index: int = 0) -> EditOut:
+                          index: int = 0, revisionId: str | None = None) -> EditOut:
         """Insert text into a specific shape or placeholder on a slide.
 
-        `objectId` identifies the **shape**, not the slide — get one from `list_slides`.
+        `objectId` identifies the **shape**, not the slide — get one from `list_slides` or
+        `read_presentation_structure`. It can't be a table.
         `index` is the character offset within that shape, so 0 prepends and omitting it is
-        usually what you want for an empty placeholder.
+        usually what you want for an empty placeholder. To insert at a place you read, pass the `revision_id` FROM
+        THE SAME ANSWER as `revisionId`, so that Google refuses if the deck has changed since.
 
         Requires `content.write` and the file in the modify allowlist."""
         doc = get_workspace().open(fileId)
         if doc.type != "presentation":
             raise exc.UnsupportedOperation(
                 f"insert_slide_text is for slide decks (this file is a {doc.type})")
-        _require(doc, "insert_text", "slide text insertion")(objectId, text, index)
+        _require(doc, "insert_text", "slide text insertion")(objectId, text, index, **_unchanged_since(revisionId))
         return {"file_id": doc.id, "type": doc.type, "occurrences_changed": None,
                 "detail": f"inserted {len(text)} character(s) into shape {objectId}"}
 

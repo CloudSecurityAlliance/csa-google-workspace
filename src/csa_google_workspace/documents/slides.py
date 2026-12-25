@@ -87,12 +87,13 @@ class Slides(Document):
             "containsText": {"text": find, "matchCase": match_case}, "replaceText": replace}}])
         return occurrences_changed(resp)
 
-    def insert_text(self, object_id: str, text: str, index: int = 0) -> None:
+    def insert_text(self, object_id: str, text: str, index: int = 0, *, revision_id: str | None = None) -> None:
         """Insert `text` into the shape `object_id` at character `index`
-        (symmetric to `Doc.insert_text`, but shape-addressed — see `Slide.shape_ids`)."""
+        (symmetric to `Doc.insert_text`, but shape-addressed — see `Slide.shape_ids`).
+        With `revision_id`, Google refuses if the deck has changed since."""
         self._require_writable()
         self._backend.slides_batch_update(self.id, [{"insertText": {
-            "objectId": object_id, "text": text, "insertionIndex": index}}])
+            "objectId": object_id, "text": text, "insertionIndex": index}}], revision_id)
 
     def batch_update(self, requests: list) -> dict:
         self._require_writable()

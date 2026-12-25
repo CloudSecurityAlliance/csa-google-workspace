@@ -1,12 +1,13 @@
 """What is on each slide, and where (#522)."""
 import asyncio
 import json
+from unittest.mock import Mock
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
-from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import PolicyBackend
@@ -36,7 +37,9 @@ PICTURE = {"objectId": "pic", **at(0, 0, 10, 10), "title": "Logo", "description"
            "image": {"contentUrl": "https://secret.example/open", "sourceUrl": "https://secret.example/source"}}
 GROUP = {"objectId": "group", "transform": {"scaleX": 2, "scaleY": 2, "translateX": 100, "unit": "PT"},
          "elementGroup": {"children": [{"objectId": "inner", **at(5, 5, 10, 10), "shape": {"shapeType": "ELLIPSE"}}]}}
-TABLE = {"objectId": "table", **at(1, 1, 5, 5), "table": {"rows": 1, "columns": 2, "tableRows": [{"tableCells": [
+TABLE = {"objectId": "table", **at(1, 1, 5, 5), "table": {
+    "rows": 1, "columns": 2, "tableColumns": [{"columnWidth": {"magnitude": 60, "unit": "PT"}}] * 2,
+    "tableRows": [{"rowHeight": {"magnitude": 30 * PT, "unit": "EMU"}, "tableCells": [
     {"location": {}, "text": text("Total\n"), "rowSpan": 1, "columnSpan": 2},
     {"location": {"columnIndex": 1}, "rowSpan": 1, "columnSpan": 1}]}]}}
 REST = [{"objectId": "line", "line": {"lineType": "STRAIGHT_CONNECTOR_1"}}, {"objectId": "v", "video": {"id": "x"}},
@@ -96,6 +99,8 @@ def test_a_turned_object_gives_the_space_it_takes():
 def test_a_table_gives_its_cells():
     table = call()["slides"][1]["objects"][0]
     assert (table["rows"], table["columns"]) == (1, 2)
+    # Google gives a table a size that has nothing to do with it. Its columns and rows add up to the real one.
+    assert table["box"] == {"x": 1, "y": 1, "width": 120, "height": 30}
     assert table["cells"] == [
         {"row": 0, "column": 0, "row_span": 1, "column_span": 2, "text": "Total\n", "shortened": False},
         {"row": 0, "column": 1, "row_span": 1, "column_span": 1, "text": "", "shortened": False}]
@@ -115,11 +120,15 @@ def test_find_gives_the_place_in_boxes_cells_and_notes():
     assert [s["slide_id"] for s in out["slides"]] == ["s1", "s2"] and out["match_count"] == 3
     none = call(find="total")
     assert none["matches"] == [] and none["slides"] == [] and "Capitals must match" in none["detail"]
+    assert "word art" in call(find="Wow")["detail"]
 
 
 def test_one_slide_can_be_asked_for():
     out = call(slideId="s2")
     assert [s["number"] for s in out["slides"]] == [2] and out["count"] == 1
+    assert "1 slide of the 3" in out["detail"]
+    missing = call(slideId="s2", find="Plan")
+    assert missing["matches"] == [] and "the other slides were not searched" in missing["detail"]
     with pytest.raises(ToolError, match="s9.*s1, s2, s3"):
         call(slideId="s9")
 
@@ -144,12 +153,47 @@ def test_long_text_is_shortened_and_says_so():
     assert got["revision_id"] is None and "no revision" in got["detail"]
 
 
+def test_many_places_are_cut_and_overlaps_count_once():
+    def boxed(words):
+        box = {"objectId": "b", "shape": {"text": text(words)}}
+        return {"slides": [{"objectId": "s", "pageElements": [box]}]}
+
+    many = call(deck=boxed("ab " * 600), find="ab")
+    assert len(many["matches"]) == 500 and many["match_count"] == 600 and "longer phrase" in many["detail"]
+    assert [m["start"] for m in call(deck=boxed("aaaa"), find="aa")["matches"]] == [0, 2]
+
+
 def test_an_answer_too_big_to_send_is_refused():
     cells = [{"text": text("x" * 500)}] * 2500
     deck = {"slides": [{"objectId": "s", "pageElements": [{"objectId": "t", "table": {
         "rows": 1, "columns": 2500, "tableRows": [{"tableCells": cells}]}}]}]}
     with pytest.raises(ToolError, match="too big"):
         call(deck=deck)
+
+
+def edit(backend, **args):
+    backend.get_file_metadata = lambda *a, **k: {"id": DECK, "name": "P", "mimeType": G + "presentation"}
+    settings = settings_from_env({"CSA_GW_CAPABILITIES": "default"})
+    app = create_server(lambda: Workspace(PolicyBackend(backend, settings.policy)), settings=settings)
+    return asyncio.run(app.call_tool("insert_slide_text", {"fileId": DECK, "objectId": "title", "text": "x", **args}))
+
+
+@pytest.mark.parametrize("revision", [None, "rev-1"])
+def test_an_edit_can_be_tied_to_the_revision_its_position_came_from(revision):
+    service = Mock()
+    edit(ApiBackend(service), revisionId=revision)
+    body = service.slides.presentations.return_value.batchUpdate.call_args.kwargs["body"]
+    assert body.get("writeControl") == ({"requiredRevisionId": revision} if revision else None)
+
+
+def test_an_edit_on_an_old_revision_is_refused():
+    fake = FakeBackend({}, presentations={DECK: DECK_RAW})
+    with pytest.raises(ToolError, match="latest revision"):
+        edit(fake, revisionId="rev-0")
+    with pytest.raises(ToolError, match="must not be blank"):
+        edit(fake, revisionId=" ")
+    assert not fake._writes
+    edit(fake, revisionId="rev-1")
 
 
 def test_it_is_for_decks_and_keeps_to_the_file_list():
@@ -163,4 +207,6 @@ def test_nothing_from_the_deck_is_in_a_repr():
     fake = FakeBackend({DECK: {"id": DECK, "name": "P", "mimeType": G + "presentation"}},
                        presentations={DECK: DECK_RAW})
     got = Workspace(fake).open(DECK).structure()
-    assert "Total" not in repr(got) + repr(got.slides[0]) + repr(got.slides[0].objects[0])
+    table = got.slides[1].objects[0]
+    place = Workspace(fake).open(DECK).structure(find="Total").matches[0]
+    assert "Total" not in "".join(map(repr, (got, *got.slides, *got.slides[0].objects, table, *table.cells, place)))
