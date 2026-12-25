@@ -118,6 +118,7 @@ ARGS: dict[str, dict] = {
     "read_range":            {"fileId": SHEET, "a1Range": "Tab1"},
     "read_ranges":           {"fileId": SHEET, "a1Ranges": ["Tab1"]},
     "read_document_structure": {"fileId": DOC},
+    "update_document":       {"fileId": DOC, "revisionId": "r1", "requests": [{"insertText": {}}]},
     "clear_cells":           {"fileId": SHEET, "a1Range": "Tab1"},
     "list_document_tabs":    {"fileId": DOC},
     "add_document_tab":      {"fileId": DOC, "title": "Smoke"},
@@ -153,7 +154,7 @@ def server(tmp_path):
                  "mimeType": "application/vnd.google-apps.spreadsheet"},
          DECK: {"id": DECK, "name": "A Deck",
                 "mimeType": "application/vnd.google-apps.presentation"}},
-        documents={DOC: {"body": {"content": [
+        documents={DOC: {"revisionId": "r1", "body": {"content": [
             {"paragraph": {"elements": [{"textRun": {"content": "hello world\n"}}]}}]}}},
         suggestion_threads={DOC: [dict(t) for t in THREADS]},
         spreadsheets={SHEET: {"sheets": [

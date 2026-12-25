@@ -417,6 +417,7 @@ class CellPlaceOut(TypedDict):
 class ObjectOut(TypedDict):
     kind: str                            # image | person | file_link | date | footnote | page_break | ...
     start: int
+    id: str | None                       # what an edit names it by; for a footnote, also its `segment_id`
 
 
 class BlockOut(TypedDict):
@@ -453,6 +454,20 @@ class StructureOut(TypedDict):
     blocks: list[BlockOut]
     count: int                           # how many blocks there are in all
     next: int | None                     # give as `startAt` to carry on; null at the end
+    detail: str
+
+
+class MadeOut(TypedDict):
+    request: int                         # which of the edits, from 0
+    kind: str
+    result: dict[str, Any]               # Google's: a new header's id, or how many places changed
+
+
+class DocumentUpdateOut(TypedDict):
+    file_id: str
+    applied: int
+    suggested: bool
+    made: list[MadeOut]                  # only the edits Google had something to say about
     detail: str
 
 
@@ -1089,6 +1104,14 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
             "match_count": None if s.matches is None else len(s.matches),
             "blocks": [_block_out(b) for b in shown],
             "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
+
+
+def document_update_out(file_id: str, requests: list, replies: list, suggested: bool) -> DocumentUpdateOut:
+    made: list[MadeOut] = [{"request": i, "kind": next(iter(requests[i])), "result": next(iter(reply.values()))}
+                           for i, reply in enumerate(replies) if reply]
+    return {"file_id": file_id, "applied": len(requests), "suggested": suggested, "made": made,
+            "detail": f"{'Suggested' if suggested else 'Made'} {len(requests)} edit(s). Positions have moved: read the "
+                      "structure again before the next one."}
 
 
 def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:

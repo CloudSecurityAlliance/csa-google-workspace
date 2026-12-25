@@ -16,6 +16,9 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from csa_google_workspace.docs_edits import KINDS as DOCS_EDITS  # noqa: E402
 OUT = Path(__file__).with_name("actions.csv")
 CAPTURE = "2026-12-23"
 FIELDS = ["api", "action", "effect", "reaches_others", "undo", "class", "group", "mode", "by_name", "fields",
@@ -173,6 +176,8 @@ HAVE = {  # action -> tool(s) here
     "slides:insertComment": "create_comment",
     "docs:acceptSuggestion": "accept_suggestion", "docs:rejectSuggestion": "reject_suggestion",
 }
+HAVE.update({f"docs:{kind}": ", ".join(filter(None, (HAVE.get(f"docs:{kind}"), "update_document")))
+             for kind in sorted(DOCS_EDITS)})
 NEXT = {
     "approvals.list": "#413", "approvals.get": "#413",
     "slides:createSlide": "#522", "slides:duplicateObject": "#522", "slides:deleteObject": "#522",

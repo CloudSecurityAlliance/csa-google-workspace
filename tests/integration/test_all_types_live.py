@@ -449,6 +449,49 @@ def test_an_old_position_is_refused_and_replace_reaches_everywhere_live():
         assert {b.segment for b in d.structure().blocks if "3" in (b.text or "")} == {"body", "header", "footnote"}
 
 
+def test_update_document_builds_a_page_live():
+    """One list with an edit of most kinds, then the ones that need an id Google gave."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Update-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("Title\nFirst\nSecond\nLast\n", at=1)
+        seen = d.structure()
+        at = {b.text.strip(): (b.start, b.end) for b in seen.blocks if b.text}
+        span = lambda name: {"startIndex": at[name][0], "endIndex": at[name][1], "tabId": seen.tab_id}  # noqa: E731
+        options = {"title": "State", "options": [{"displayValue": "Yes"}, {"displayValue": "No"}]}
+        replies = d.update([
+            {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {"tabId": seen.tab_id}}},
+            {"createParagraphBullets": {"range": {**span("First"), "endIndex": at["Second"][1]},
+                                        "bulletPreset": "BULLET_DISC_CIRCLE_SQUARE"}},
+            {"updateParagraphStyle": {"range": span("Title"), "paragraphStyle": {"namedStyleType": "HEADING_1"},
+                                      "fields": "namedStyleType"}},
+            {"updateTextStyle": {"range": span("Title"), "textStyle": {"italic": True}, "fields": "italic"}},
+            {"createHeader": {"type": "DEFAULT"}},
+            {"createDropdownDefinition": {"dropdownDefinition": {"dropdownDefinitionProperties": options}}},
+        ], seen.revision_id)
+        now = d.structure()
+        blocks = {b.text.strip(): b for b in now.blocks if b.text}
+        assert blocks["Title"].style == "HEADING_1" and blocks["First"].list_level == 0
+        assert any(b.kind == "table" and (b.rows, b.columns) == (2, 2) for b in now.blocks)
+        header = next(r["createHeader"]["headerId"] for r in replies if "createHeader" in r)
+        made = next(r["createDropdownDefinition"] for r in replies if "createDropdownDefinition" in r)["dropdownDefinition"]
+        place = {"index": blocks["Last"].start, "tabId": now.tab_id}
+        yes, no = (o["optionId"] for o in made["dropdownDefinitionProperties"]["options"])
+        d.update([{"insertText": {"text": "Draft", "location": {"segmentId": header, "index": 0, "tabId": now.tab_id}}},
+                  {"insertDropdown": {"dropdownDefinitionId": made["dropdownDefinitionId"], "location": place,
+                                      "selectedOptionId": yes}}], now.revision_id)
+        now = d.structure()
+        assert any(b.segment == "header" and b.text == "Draft\n" for b in now.blocks)
+        drop = next(o["id"] for b in now.blocks for o in b.objects if o["kind"] == "dropdown")
+        d.update([{"updateDropdownProperties": {"dropdownId": drop, "tabId": now.tab_id, "fields": "selectedOptionId",
+                                                "dropdownProperties": {"selectedOptionId": no}}}], now.revision_id)
+        now, before = d.structure(), d.as_text()
+        with pytest.raises(exceptions.ApiError):        # the second can't work, so neither may happen
+            d.update([{"insertText": {"text": "NO", "location": {"index": 1}}},
+                      {"insertText": {"text": "NO", "location": {"index": 99999}}}], now.revision_id)
+        assert d.as_text() == before
+
+
 def test_google_merges_suggestions_that_touch_live():
     """What `delete_range` and `replace_text` warn about. If Google stops doing it, the warnings can go."""
     ws = _ws()

@@ -173,7 +173,15 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                  "operator may permit one and refuse the other.", group=kind),
             Step("read_document_structure", lambda s: {"fileId": s["document_id"], "limit": 5},
                  "See how the document is built, and where each part is",
-                 "Editing at a position needs one. This gives it, so that nobody counts characters.", group=kind),
+                 "Editing at a position needs one. This gives it, so that nobody counts characters.", group=kind,
+                 captures=lambda s, out: s.update(document_revision=out["revision_id"])),
+            Step("update_document", lambda s: {
+                "fileId": s["document_id"], "revisionId": s["document_revision"], "requests": [
+                    {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {}}},
+                    {"createHeader": {"type": "DEFAULT"}}]},
+                 "Add a table and a header, as one change",
+                 "Google makes every edit in the list or none of them, and refuses if the document has changed "
+                 "since the revision was read.", group=kind),
             Step("list_document_tabs", lambda s: {"fileId": s["document_id"]},
                  "List the Doc's TABS",
                  "Google Docs have tabs, and they nest. Expect one here. Reading only the "

@@ -25,6 +25,7 @@ from ...documents.doc import Doc
 from ...structure import MAX_BLOCKS
 from .._schemas import (
     DocumentTabsOut,
+    DocumentUpdateOut,
     EditOut,
     RangeOut,
     RangesOut,
@@ -33,6 +34,7 @@ from .._schemas import (
     StructureOut,
     TabsOut,
     document_tabs_out,
+    document_update_out,
     structure_out,
     tabs_out,
 )
@@ -484,7 +486,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         the document has more than one.
 
         **DON'T COMBINE THIS WITH `delete_range` TO REPLACE TEXT:** between the two calls the document is wrong,
-        and the second can hit the wrong words. Use `replace_text`, which does it in one step.
+        and the second can hit the wrong words. Use `replace_text`, or `update_document` for one place: both do
+        it in one step.
 
         `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
         accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
@@ -504,6 +507,58 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
+    def update_document(fileId: str, requests: list[dict[str, Any]], revisionId: str,
+                        suggest: bool = False) -> DocumentUpdateOut:
+        """Make many edits to a GOOGLE DOC as one: tables, styles, headings, lists, headers, footnotes and more.
+        **Google makes all of them or none.**
+
+        For a simple change prefer `replace_text`, `append_text` or `insert_text`.
+
+        `requests` is Google's own list for `documents.batchUpdate`, each an object with one key:
+          {"updateParagraphStyle": {"range": {"startIndex": 1, "endIndex": 9, "tabId": "t.0"},
+           "paragraphStyle": {"namedStyleType": "HEADING_1"}, "fields": "namedStyleType"}}
+          {"insertTable": {"rows": 3, "columns": 2, "location": {"index": 9, "tabId": "t.0"}}}
+        An `update...` needs `fields`, naming what to change. A field named there without a value is RESET.
+
+        Call `read_document_structure` first, for the positions and the `revision_id` FROM THE SAME ANSWER, which
+        is `revisionId` here. Google refuses if the document has changed since.
+
+        THE EDITS RUN IN ORDER, AND EACH MOVES WHAT COMES AFTER IT. Work from the end of the document to the
+        beginning, and the positions you read stay right. Name the `tabId` in every location, or the first tab is
+        used. A header, footer or footnote needs its `segmentId` too.
+
+        The kinds:
+          text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`), deleteContentRange, insertDate,
+                    insertRichLink (to a Drive file), insertPageBreak, insertSectionBreak
+          style     updateTextStyle, updateParagraphStyle, updateNamedStyle, updateDocumentStyle,
+                    updateSectionStyle, createParagraphBullets, deleteParagraphBullets
+          table     insertTable, insertTableRow, insertTableColumn, deleteTableRow, deleteTableColumn,
+                    mergeTableCells, unmergeTableCells, pinTableHeaderRows, updateTableCellStyle,
+                    updateTableRowStyle, updateTableColumnProperties
+          parts     createHeader, createFooter, createFootnote, deleteHeader, deleteFooter,
+                    deletePositionedObject (a floating image), addDocumentTab, updateDocumentTabProperties
+          fields    createNamedRange, deleteNamedRange, replaceNamedRangeContent, createDropdownDefinition,
+                    updateDropdownDefinitionProperties, deleteDropdownDefinition, insertDropdown,
+                    updateDropdownProperties
+        Pictures, comments, suggestion decisions and deleting a tab are refused, and the refusal says why.
+
+        TELL THE USER WHAT WILL BE REMOVED, AND ASK, before sending anything that deletes or replaces text.
+
+        `suggest=true` writes them all as SUGGESTIONS. Some kinds can't be suggested, and then Google refuses the
+        whole list and changes nothing.
+
+        `made` holds what Google returned, such as a new header's id.
+
+        Requires `content.write`, and `content.delete` for a kind that removes content, unless it is suggested."""
+        doc = get_workspace().open(fileId)
+        if not isinstance(doc, Doc):
+            raise exc.UnsupportedOperation(
+                f"nothing was changed: this edits Google Docs only, and this file is a {doc.type}.")
+        _unchanged_since(revisionId)
+        return document_update_out(doc.id, requests, doc.update(requests, revisionId, suggest=suggest), suggest)
+
+    @app.tool(annotations=DESTRUCTIVE)
+    @_errors
     def delete_range(fileId: str, startIndex: int, endIndex: int, tabId: str | None = None,
                      suggest: bool = False, revisionId: str | None = None) -> EditOut:
         """Delete a span of GOOGLE DOC content between two character indices. **Destructive.**
@@ -516,7 +571,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         read the position. ALWAYS PASS IT with a position from there. If it is refused, nothing was changed: read
         the structure again and use the new position and revision.
 
-        To replace text, use `replace_text`, not this and then `insert_text`.
+        To replace text, use `replace_text` or `update_document`, not this and then `insert_text`.
 
         `tabId` targets a specific tab. **Without it this applies to the FIRST tab** — so on a
         multi-tab document, omitting it can silently delete from the wrong tab. Get ids from
