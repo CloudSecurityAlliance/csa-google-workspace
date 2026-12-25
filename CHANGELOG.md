@@ -16,6 +16,8 @@
 - **`read_document_structure` shows how a Google Doc is built and where each part is** (#588): headings, lists, tables and
   cells, headers, footers and footnotes. `find` gives the exact position of a phrase. `insert_text` and `delete_range` ask
   for a position, and until now nothing here could give one.
+- **`insert_text` and `delete_range` take a `revisionId`** (#588). Google then refuses the edit if the document has changed
+  since the position was read, instead of editing the wrong place.
 
 ## 2026-12-25 — v0.58.0 (formulas, what changed, shared drives by name, older versions)
 

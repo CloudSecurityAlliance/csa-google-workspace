@@ -2,12 +2,13 @@
 import asyncio
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
-from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import PolicyBackend
@@ -85,7 +86,7 @@ def test_another_tab_can_be_read_and_a_wrong_one_is_refused():
 
 def test_a_phrase_is_found_exactly_with_an_emoji_before_it():
     out = call(find="Total")
-    assert out["matches"] == [{"start": 9, "end": 14}, {"start": 26, "end": 31}]
+    assert [(m["start"], m["end"]) for m in out["matches"]] == [(9, 14), (26, 31)]
     assert [b["start"] for b in out["blocks"]] == [9, 26]
 
 
@@ -116,7 +117,7 @@ def test_a_request_that_makes_no_sense_is_refused(args):
 
 def test_a_viewer_gets_no_revision_and_is_told():
     out = call(document={"tabs": [tab("t.0", "One", [para(1, "x\n")])]})
-    assert out["revision_id"] is None and "only view" in out["detail"]
+    assert out["revision_id"] is None and "no revision" in out["detail"]
 
 
 def test_google_picks_the_view_because_a_viewer_is_refused_the_inline_one(monkeypatch):
@@ -136,7 +137,7 @@ def test_an_entry_in_the_contents_is_not_taken_for_the_heading():
     contents = {"startIndex": 1, "endIndex": 10, "tableOfContents": {"content": [para(2, "Budget\n")]}}
     doc = {"revisionId": "r", "tabs": [tab("t.0", "One", [contents, para(10, "Budget\n", "HEADING_1")])]}
     out = call(document=doc, find="Budget")
-    assert out["matches"] == [{"start": 10, "end": 16}] and [b["start"] for b in out["blocks"]] == [10]
+    assert [m["start"] for m in out["matches"]] == [10] and [b["start"] for b in out["blocks"]] == [10]
     assert "1 more" in out["detail"] and "contents" in out["detail"]
     assert [(b["start"], b["in_contents"]) for b in call(document=doc)["blocks"]] == [(1, True), (2, True), (10, False)]
 
@@ -162,9 +163,52 @@ def test_every_thing_google_can_put_in_a_paragraph_is_reported():
         assert one["start"] == 2 and (one["kind"] == "other") is (kind == "somethingNew"), kind
 
 
+def test_each_place_comes_with_the_words_around_it():
+    text = "x" * 600 + " first Total here, " + "y" * 60 + " second Total there\n"
+    out = call(document={"tabs": [tab("t.0", "One", [para(1, text)])]}, find="Total")["matches"]
+    assert "first Total here" in out[0]["around"] and "second Total there" in out[1]["around"]
+    assert "second" not in out[0]["around"]
+
+
+def test_an_emoji_cut_in_half_at_the_edge_does_no_harm():
+    doc = {"tabs": [tab("t.0", "One", [para(1, "🎉" + "a" * 39 + "Total\n")])]}
+    assert call(document=doc, find="Total")["matches"][0]["around"] == "a" * 39 + "Total\n"
+
+
+def test_a_phrase_only_in_the_contents_says_so_and_is_counted_without_overlaps():
+    contents = {"startIndex": 1, "endIndex": 10, "tableOfContents": {"content": [para(2, "=====\n")]}}
+    out = call(document={"tabs": [tab("t.0", "One", [contents, para(10, "x\n")])]}, find="==")
+    assert out["matches"] == [] and "only in the table of contents" in out["detail"]
+    assert "not in the body" not in out["detail"] and "2" in out["detail"]
+
+
+@pytest.mark.parametrize("kind, name", [("PAGE_NUMBER", "page_number"), ("PAGE_COUNT", "page_count"),
+                                        ("TYPE_UNSPECIFIED", "auto_text")])
+def test_a_page_number_and_a_page_count_are_told_apart(kind, name):
+    doc = {"tabs": [tab("t.0", "One", [para(1, "x", extra=[{"startIndex": 2, "autoText": {"type": kind}}])])]}
+    assert call(document=doc)["blocks"][0]["objects"] == [{"kind": name, "start": 2}]
+
+
+@pytest.mark.parametrize("revision", [None, "rev-9"])
+@pytest.mark.parametrize("suggest", [False, True])
+@pytest.mark.parametrize("tool, args", [("insert_text", {"text": "a", "index": 1}),
+                                        ("delete_range", {"startIndex": 1, "endIndex": 2})])
+def test_an_edit_can_be_tied_to_the_revision_its_position_came_from(tool, args, suggest, revision):
+    service = Mock()
+    service.docs.documents().batchUpdate().execute.return_value = {"replies": [{}]}
+    backend = ApiBackend(service)
+    backend.get_file_metadata = lambda *a, **k: {"id": DOC, "name": "D", "mimeType": G + "document"}
+    settings = settings_from_env({"CSA_GW_CAPABILITIES": "default,content.delete"})
+    app = create_server(lambda: Workspace(PolicyBackend(backend, settings.policy)), settings=settings)
+    asyncio.run(app.call_tool(tool, {"fileId": DOC, "suggest": suggest, "revisionId": revision, **args}))
+    control = service.docs.documents().batchUpdate.call_args.kwargs["body"].get("writeControl", {})
+    assert control == {**({"writeMode": "SUGGEST"} if suggest else {}),
+                       **({"requiredRevisionId": revision} if revision else {})}
+
+
 def test_places_never_overlap():
     doc = {"tabs": [tab("t.0", "One", [para(1, "=====\n")])]}
-    assert call(document=doc, find="==")["matches"] == [{"start": 1, "end": 3}, {"start": 3, "end": 5}]
+    assert [(m["start"], m["end"]) for m in call(document=doc, find="==")["matches"]] == [(1, 3), (3, 5)]
 
 
 def test_a_very_common_phrase_gives_the_first_places_and_says_how_many_there_are():

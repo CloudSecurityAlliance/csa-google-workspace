@@ -10,11 +10,13 @@ from . import exceptions as exc
 
 MAX_TEXT = 500
 MAX_BLOCKS = MAX_MATCHES = 500
+_AROUND = 40
 # The parts of a paragraph that aren't text -> what we call them.
 _OBJECTS = {"inlineObjectElement": "image", "person": "person", "richLink": "file_link", "dateElement": "date",
             "footnoteReference": "footnote", "pageBreak": "page_break", "columnBreak": "column_break",
-            "horizontalRule": "horizontal_rule", "equation": "equation", "autoText": "page_number",
+            "horizontalRule": "horizontal_rule", "equation": "equation",
             "dropdown": "dropdown"}
+_AUTO_TEXT = {"PAGE_NUMBER": "page_number", "PAGE_COUNT": "page_count"}
 _NOT_OBJECTS = {"startIndex", "endIndex", "textRun"}
 _SEGMENTS = (("headers", "header"), ("footers", "footer"), ("footnotes", "footnote"))
 
@@ -44,11 +46,12 @@ class Block:
 
 @dataclass(frozen=True, repr=False)
 class Structure:
-    revision_id: str | None                     # None when this person can only view the document
+    revision_id: str | None                     # None when Google gives this person none, as for a viewer
     tab_id: str | None
     tab_ids: tuple[str, ...]
     blocks: tuple[Block, ...]
     matches: tuple[tuple[int, int], ...] | None = None
+    around: tuple[str, ...] = ()                # the words around each of the first MAX_MATCHES
     in_contents: int = 0                        # how many matches were left out for being in the contents
     counts_suggestions: bool = True             # False when Google showed the document without them
 
@@ -69,22 +72,28 @@ def read(document: dict, tab_id: str | None = None, find: str | None = None) -> 
     for key, name in _SEGMENTS:
         for segment_id, segment in (part.get(key) or {}).items():
             blocks += [replace(b, segment=name, segment_id=segment_id) for b in _blocks(segment.get("content", []))]
-    matches, left_out = None, 0
+    matches: tuple[tuple[int, int], ...] | None = None
+    around: tuple[str, ...] = ()
+    left_out = 0
     if find is not None:
         contents = [(b.start, b.end) for b in blocks if b.kind == "table_of_contents"]
         places: list[tuple[int, int]] = []
+        last = 0
         for where, start, end in _anchoring.find_in_doc(document, find):
-            if where != tab_id or (places and start < places[-1][1]):       # overlaps the one before
+            if where != tab_id or start < last:         # another tab, or it overlaps the one before
                 continue
+            last = end
             if any(a <= start < b for a, b in contents):
                 left_out += 1
             else:
                 places.append((start, end))
         matches = tuple(places)
+        runs = list(_anchoring.runs_in((part.get("body") or {}).get("content", [])))
+        around = tuple(_anchoring.between(runs, a - _AROUND, b + _AROUND) or "" for a, b in places[:MAX_MATCHES])
         blocks = [b for b in blocks if b.segment == "body" and b.kind == "paragraph"
                   and any(b.start < end and start < b.end for start, end in matches)]
     inline = document.get("suggestionsViewMode", "SUGGESTIONS_INLINE") == "SUGGESTIONS_INLINE"
-    return Structure(document.get("revisionId"), tab_id, ids, tuple(blocks), matches, left_out, inline)
+    return Structure(document.get("revisionId"), tab_id, ids, tuple(blocks), matches, around, left_out, inline)
 
 
 def _tabs(document: dict) -> Iterator[tuple[str | None, dict]]:
@@ -130,8 +139,12 @@ def _paragraph(paragraph: dict, at: dict[str, Any]) -> Block:
         "paragraph", text=text[:MAX_TEXT], shortened=len(text) > MAX_TEXT,
         style=(paragraph.get("paragraphStyle") or {}).get("namedStyleType"),
         list_level=None if bullet is None else bullet.get("nestingLevel", 0),
-        objects=tuple({"kind": _OBJECTS.get(key, "other"), "start": e.get("startIndex", 0)}
+        objects=tuple({"kind": _object(key, e[key]), "start": e.get("startIndex", 0)}
                       for e in elements for key in e if key not in _NOT_OBJECTS), **at)
+
+
+def _object(key: str, value: dict) -> str:
+    return _AUTO_TEXT.get(value.get("type", ""), "auto_text") if key == "autoText" else _OBJECTS.get(key, "other")
 
 
 def _marked(node: dict) -> bool:

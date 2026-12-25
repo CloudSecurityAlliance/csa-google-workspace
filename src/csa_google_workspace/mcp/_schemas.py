@@ -440,11 +440,12 @@ class BlockOut(TypedDict):
 class PlaceOut(TypedDict):
     start: int
     end: int
+    around: str                          # the words on each side, to tell one place from another
 
 
 class StructureOut(TypedDict):
     file_id: str
-    revision_id: str | None              # what the positions belong to; null when this person can only view
+    revision_id: str | None              # what the positions belong to; null when Google gives none, as for a viewer
     tab_id: str | None
     tab_ids: list[str]
     matches: list[PlaceOut] | None       # null when `find` wasn't given; the first 500
@@ -1062,18 +1063,21 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
     says = [f"{len(shown)} of {len(s.blocks)} part(s)."]
     if s.matches is not None:
         says = [f"Found {len(s.matches)} time(s)." if s.matches else
+                "Found only in the table of contents." if s.in_contents else
                 "That text is not in the body of this tab. Spacing or a quote mark may differ."]
         if len(s.matches) > MAX_MATCHES:
             says = [f"Showing the first {MAX_MATCHES} of {len(s.matches)} places. Give a longer phrase."]
         if s.in_contents:
-            says.append(f"{s.in_contents} more in the table of contents, left out because editing there doesn't "
-                        "change the heading.")
+            says.append(f"{s.in_contents} {'more ' if s.matches else ''}in the table of contents, left out "
+                        "because editing there doesn't change the heading.")
     if not s.counts_suggestions:
         says.append("Google showed the document without suggested text, so these positions don't count it.")
     if s.revision_id is None:
-        says.append("Google gave no revision, which means this person can only view the document.")
+        says.append("Google gave no revision, as it does for somebody who can only view, so an edit can't be "
+                    "tied to it.")
     return {"file_id": file_id, "revision_id": s.revision_id, "tab_id": s.tab_id, "tab_ids": list(s.tab_ids),
-            "matches": None if s.matches is None else [{"start": a, "end": b} for a, b in s.matches[:MAX_MATCHES]],
+            "matches": None if s.matches is None else [
+                {"start": a, "end": b, "around": words} for (a, b), words in zip(s.matches, s.around, strict=False)],
             "match_count": None if s.matches is None else len(s.matches),
             "blocks": [_block_out(b) for b in shown],
             "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}

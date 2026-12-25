@@ -80,6 +80,10 @@ def _suggesting(doc: Any, suggest: bool) -> dict[str, bool]:
     return {"suggest": True} if suggest else {}
 
 
+def _unchanged_since(revision_id: str | None) -> dict[str, str]:
+    return {"revision_id": revision_id} if revision_id else {}
+
+
 def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> None:
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
@@ -334,7 +338,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         their cells, headers, footers and footnotes. To read a document, use `read_file_content` instead.
 
         Use this before `insert_text` or `delete_range`, which need a position. NEVER COUNT CHARACTERS YOURSELF:
-        pass `find` with the exact text, and `matches` gives where it starts and ends. `find` looks in the body
+        pass `find` with the exact text, and `matches` gives where it starts and ends, with the words
+        around it. Check those when there is more than one. `find` looks in the body
         only, and matches capitals exactly. It leaves out
         the table of contents, which repeats every heading; `in_contents` marks those parts.
 
@@ -344,8 +349,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
           - They count suggested text too, unless `detail` says otherwise. An emoji is two.
           - A header, a footer and each footnote counts from its own start: check `segment`. `insert_text` and
             `delete_range` reach the body only.
-          - EVERY EDIT MOVES WHAT COMES AFTER IT, by you or by anybody. Read again after each one, or make several
-            edits from the end of the document backwards.
+          - EVERY EDIT MOVES WHAT COMES AFTER IT, by you or by anybody. Read again after each one, and pass
+            `revision_id` to the editing tool as `revisionId`, so that Google refuses if anything moved.
 
         `tabId` picks a tab, and without it you get the FIRST; `tab_ids` lists them all. Give the same tab to the
         editing tool. A long document comes in pieces: pass `next` as `startAt` until it is null.
@@ -441,7 +446,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
     @app.tool(annotations=WRITE)
     @_errors
     def insert_text(fileId: str, text: str, index: int, tabId: str | None = None,
-                    suggest: bool = False) -> EditOut:
+                    suggest: bool = False, revisionId: str | None = None) -> EditOut:
         """Insert text into a GOOGLE DOC at a character index.
 
         Distinct from `append_text`, which always goes to the end, and from `replace_text`, which
@@ -449,8 +454,12 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         `index` is a Docs API character offset, not a line or paragraph number. It counts UTF-16
         units, so an emoji is two. When you can name the text instead, `replace_text` is safer.
-        `read_document_structure` gives positions. Index 1 is the start
-        of the body, since 0 is the document itself.
+        `read_document_structure` gives positions. Index 1 is the start of the body, since 0 is the
+        document itself.
+
+        `revisionId`, from `read_document_structure`, makes Google refuse if the document has changed since you
+        read the position. ALWAYS PASS IT with a position from there. If it is refused, nothing was changed: read
+        the structure again and use the new position and revision.
 
         `tabId` says which tab the index is in. WITHOUT IT THE FIRST TAB IS USED, which on a
         multi-tab document is a silent wrong answer — `list_document_tabs` tells you whether
@@ -466,7 +475,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         Requires `content.write`."""
         doc = get_workspace().open(fileId)
-        _require(doc, "insert_text", "text insertion")(text, index, tabId, **_suggesting(doc, suggest))
+        _require(doc, "insert_text", "text insertion")(
+            text, index, tabId, **_suggesting(doc, suggest), **_unchanged_since(revisionId))
         where = f" in tab {tabId}" if tabId else ""
         did = "suggested inserting" if suggest else "inserted"
         return {"file_id": fileId, "type": doc.type, "occurrences_changed": 1,
@@ -475,12 +485,16 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
     @app.tool(annotations=DESTRUCTIVE)
     @_errors
     def delete_range(fileId: str, startIndex: int, endIndex: int, tabId: str | None = None,
-                     suggest: bool = False) -> EditOut:
+                     suggest: bool = False, revisionId: str | None = None) -> EditOut:
         """Delete a span of GOOGLE DOC content between two character indices. **Destructive.**
 
         CONFIRM THE RANGE WITH THE USER FIRST, and say how much text it covers. Character
         offsets are not something a person can eyeball: `1` to `4000` looks much like `1` to
         `400`, and one of them removes the document. Get them from `read_document_structure`, with `find`.
+
+        `revisionId`, from `read_document_structure`, makes Google refuse if the document has changed since you
+        read the position. ALWAYS PASS IT with a position from there. If it is refused, nothing was changed: read
+        the structure again and use the new position and revision.
 
         `tabId` targets a specific tab. **Without it this applies to the FIRST tab** — so on a
         multi-tab document, omitting it can silently delete from the wrong tab. Get ids from
@@ -493,7 +507,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         No trash, no undo through this API. Requires `content.delete`, or `content.write` to suggest."""
         doc = get_workspace().open(fileId)
-        _require(doc, "delete_range", "range deletion")(startIndex, endIndex, tabId, **_suggesting(doc, suggest))
+        _require(doc, "delete_range", "range deletion")(
+            startIndex, endIndex, tabId, **_suggesting(doc, suggest), **_unchanged_since(revisionId))
         return {"file_id": fileId, "type": doc.type, "occurrences_changed": 1,
                 "detail": f"{'suggested deleting' if suggest else 'deleted'} characters {startIndex}-{endIndex}"
                           + (f" in tab {tabId}" if tabId else " in the first tab")}

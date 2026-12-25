@@ -24,16 +24,16 @@ def _units(text: str) -> int:
     return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
-def _runs(content: list) -> Iterator[tuple[int, str]]:
+def runs_in(content: list) -> Iterator[tuple[int, str]]:
     for el in content:
         for pe in (el.get("paragraph") or {}).get("elements", []):
             if "textRun" in pe:
                 yield pe.get("startIndex", 0), pe["textRun"].get("content", "")
         for row in (el.get("table") or {}).get("tableRows", []):
             for cell in row.get("tableCells", []):
-                yield from _runs(cell.get("content", []))
+                yield from runs_in(cell.get("content", []))
         # A contents entry repeats its heading, so the same words are then in two places.
-        yield from _runs((el.get("tableOfContents") or {}).get("content", []))
+        yield from runs_in((el.get("tableOfContents") or {}).get("content", []))
 
 
 def _matches(runs: list[tuple[int, str]], quote: str) -> list[tuple[int, int]]:
@@ -66,7 +66,7 @@ def find_in_doc(document: dict, quote: str) -> list[tuple[str | None, int, int]]
     def walk(tab: dict) -> None:
         body = (tab.get("documentTab") or {}).get("body") or {}
         tab_id = (tab.get("tabProperties") or {}).get("tabId")
-        found.extend((tab_id, a, b) for a, b in _matches(list(_runs(body.get("content", []))), quote))
+        found.extend((tab_id, a, b) for a, b in _matches(list(runs_in(body.get("content", []))), quote))
         for child in tab.get("childTabs") or []:
             walk(child)
 
@@ -75,12 +75,14 @@ def find_in_doc(document: dict, quote: str) -> list[tuple[str | None, int, int]]
             walk(tab)
     else:
         content = (document.get("body") or {}).get("content", [])
-        found.extend((None, a, b) for a, b in _matches(list(_runs(content)), quote))
+        found.extend((None, a, b) for a, b in _matches(list(runs_in(content)), quote))
     return found
 
 
-def _between(runs: Iterable[tuple[int, str]], start: int, end: int) -> str | None:
-    return "".join(content.encode("utf-16-le")[max(start - at, 0) * 2:(end - at) * 2].decode("utf-16-le")
+def between(runs: Iterable[tuple[int, str]], start: int, end: int) -> str | None:
+    return "".join(content.encode("utf-16-le")[max(start - at, 0) * 2:(end - at) * 2]
+                   .decode("utf-16-le", "ignore")     # the edge may cut an emoji in half
+
                    for at, content in runs if at < end) or None
 
 
@@ -93,7 +95,7 @@ def text_at(document: dict, tab_id: str | None, start: int, end: int) -> str | N
         pending.extend(tab.get("childTabs") or [])
         if (tab.get("tabProperties") or {}).get("tabId") == tab_id:
             body = (tab.get("documentTab") or {}).get("body") or {}
-            return _between(_runs(body.get("content", [])), start, end)
+            return between(runs_in(body.get("content", [])), start, end)
     return None
 
 
@@ -112,7 +114,7 @@ def slide_text_at(presentation: dict, object_id: str, start: int | None, end: in
     """As `text_at`, for one shape. None when the comment is on the whole object."""
     if start is None or end is None:
         return None
-    return _between([run for box, runs in _boxes(presentation) if box == object_id for run in runs], start, end)
+    return between([run for box, runs in _boxes(presentation) if box == object_id for run in runs], start, end)
 
 
 def find_in_slides(presentation: dict, quote: str) -> list[tuple[str, int, int]]:

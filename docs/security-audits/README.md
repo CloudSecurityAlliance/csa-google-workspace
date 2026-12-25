@@ -56,7 +56,7 @@ looked for, which is the reason this table exists.
 | `src/csa_google_workspace/` — top level | **partial** — 22/31 at 2026-09-01 · 60% of lines |
 | `documents/` — per-type content | 2026-07-22 · claude-code |
 | `mcp/` — server, auth flow, config, resources | **partial** — 15/16 at 2026-09-01 · 74% of lines |
-| `mcp/_tools/` — the tool registrations | 2026-08-27 · claude-code · 47% of lines |
+| `mcp/_tools/` — the tool registrations | 2026-08-27 · claude-code · 46% of lines |
 | `demo/` | 2026-08-27 · claude-code · 78% of lines |
 | `tests/` as code | **partial** — 13/179 at 2026-09-01 · 10% of lines |
 | `.github/workflows/` | 2026-12-23 · codex · 98% of lines |
