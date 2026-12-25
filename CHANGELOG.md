@@ -31,9 +31,9 @@
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.
 
 ### Added
-- **Older versions of a file can be read** (#389). `list_revisions` says which ones Drive still has, when each was saved and by
+- **Older versions of a file can be read** (#389). `list_revisions` says which ones Google lists, when each was saved and by
   whom. `read_file_content`, `download_file_content` and `save_file` take a `revisionId` to get one. It isn't a complete
-  history, because Google merges small edits and drops old versions. Nothing here can restore, keep or delete a version.
+  history: a file edited for a few days often has only its first version and the current one. Nothing here can restore, keep or delete a version.
 - **`CSA_GW_MODE`: `safe`, `work` or `admin`** (#570). `safe` reads and adds things (new files, copies, comments, replies) and
   changes nothing that exists. `configure --mode safe` writes the choice into Claude Desktop's settings,
   replacing a profile or capability list saved there. The server says

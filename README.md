@@ -939,7 +939,7 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `read_file_content` | A file's text | ✅ | ✅ | ✅ ² |
 | `download_file_content` | Raw bytes as base64, converted on the way out, for a file up to 1 MiB | ✅ | ✅ | ✅ |
 | `save_file` | Save it on your machine, up to 100 MiB | ✗ | ✗ | ✅ |
-| `list_revisions` | Older versions Drive still has. The three tools above can read one. Google has added `list_file_revisions` since this comparison | ✗ | ✗ | ✅ |
+| `list_revisions` | The versions Google lists, which is not every change. The three tools above can read one. Google has added `list_file_revisions` since this comparison | ✗ | ✗ | ✅ |
 | `create_file` | Create or upload a **new** file | ✅ | ✅ | ✅ ⁶ |
 | `copy_file` | Duplicate a file | ✅ | ✅ | ✅ |
 | `update_file` | Rename and move. **Metadata only** | ✗ | ✅ | ✅ ⁷ |
@@ -1138,8 +1138,6 @@ Sequencing is in [`TODO.md`](./TODO.md); the two tables together are the roadmap
 | `start_approval` | Ask named reviewers to approve a document, with a due date | `drive.approvals.start` | ✗ | ✗ | ✗ *planned* |
 | `respond_to_approval` | Approve, decline, or comment on an approval as a reviewer | `drive.approvals.approve` / `.decline` / `.comment` | ✗ | ✗ | ✗ *planned* |
 | `reassign_approval` | Hand a review to someone else; cancel one you started | `drive.approvals.reassign` / `.cancel` | ✗ | ✗ | ✗ *planned* |
-| `list_revisions` | Version history — who changed what, when | `drive.revisions.list` / `.get` | ✗ | ✗ | ✗ *planned* |
-| `read_revision` | The text of an earlier version, so two can be compared | `drive.revisions.get` (+ export) | ✗ | ✗ | ✗ *planned* |
 | `pin_revision` | Mark a version `keepForever` so autocleanup cannot drop it | `drive.revisions.update` | ✗ | ✗ | ✗ *planned* |
 | `list_changes` | What changed across a Drive since a token — a sweep that reads only the delta | `drive.changes.list` + `getStartPageToken` | ✗ | ✗ | ✗ *planned* |
 | `get_slide_image` | Render a slide to a PNG, so a model can actually *see* a deck | `slides…pages.getThumbnail` | ✗ | ✗ | ✗ *planned* |

@@ -1,8 +1,9 @@
 """Past versions of a file, as Drive keeps them (#389). Reading only.
 
-Drive merges small edits and drops old versions, so this says what a file looked like at some points, not
-everything that happened to it. An uploaded file's old version is its bytes. A Google file's is an export, and
-only through the links Google gives for that version: `alt=media` answers 404 (measured 2026-12-24).
+Drive merges edits and leaves versions out, so this says what a file looked like at some points, not everything
+that happened to it. A Google file edited for a few days usually has two or three; one edited for weeks, often a dozen
+or more (counted on 120 files, 2026-12-24). An uploaded file's old version is its bytes. A Google file's is an
+export, and only through the links Google gives for that version: `alt=media` answers 404 (measured 2026-12-24).
 """
 from __future__ import annotations
 

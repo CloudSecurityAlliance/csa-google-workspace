@@ -131,8 +131,9 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
              "up, so trying it wastes a turn on a predictable failure.",
              group=kind),
         Step("list_revisions", lambda s, key=key: {"fileId": s[key]},
-             f"See which older versions of the {label} Drive still has",
-             "When each was saved and by whom. Google merges small edits, so this is not every change. "
+             f"See which versions of the {label} Google lists",
+             "When each was saved and by whom. The first is the current one. Google merges edits, so "
+             "this is not every change. "
              "Any of them can be read, downloaded or saved.",
              group=kind),
     ]

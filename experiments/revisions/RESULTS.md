@@ -29,6 +29,11 @@ So for an actively-edited Google Doc, ***"read a past revision" means "read the 
 created in."*** That is a very different capability from the one the phrase suggests, and any tool
 description has to say so.
 
+> **Measured again 2026-12-24, on 120 real files: long-lived files keep more.** Counts only, from the files one account had
+> viewed most recently. Of 40 Docs, 35 listed two or three versions or fewer, but of the six edited over more than a week, four
+> listed 14, 30, 39 and 59. The four Sheets edited that long listed 4, 10, 26 and 52, and most such decks 5 or more. So "the state
+> it was created in" is right for a Doc edited over hours or days, and too pessimistic for one edited over weeks.
+
 *(Scope: one document, one account, edits by a single author, gaps up to five minutes. Whether a
 multi-author document, or gaps of hours, or a Workspace plan with different retention behaves
 differently is NOT established here. What is established is that "edits far apart get their own

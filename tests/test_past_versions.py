@@ -1,14 +1,19 @@
 """Past versions of a file: what there is, and reading one (#389)."""
 import asyncio
 import base64
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from google.oauth2.credentials import Credentials
 
 from csa_google_workspace import Workspace
 from csa_google_workspace import exceptions as exc
+from csa_google_workspace._services import ServiceRegistry
 from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.mcp import settings_from_env
 from csa_google_workspace.mcp.server import create_server
+from csa_google_workspace.policy import PolicyBackend
 
 DOC, SHEET, UPLOAD = "doc1", "sheet1", "up1"
 G = "application/vnd.google-apps."
@@ -24,9 +29,10 @@ def backend():
         documents={DOC: {"body": {"content": []}}},
         revisions={
             DOC: [{"id": "1", "modifiedTime": "2026-01-01T00:00:00Z", "mimeType": G + "document",
-                   "lastModifyingUser": WHO, "content": {"text/markdown": b"\xef\xbb\xbfold \x1b[2Kwords"}},
+                   "lastModifyingUser": WHO,
+                   "content": {"text/plain": b"\xef\xbb\xbfold \x1b[2Kwords", "text/markdown": b"# old"}},
                   {"id": "7", "modifiedTime": "2026-02-01T00:00:00Z", "mimeType": G + "document",
-                   "content": {"text/markdown": b"new words"}}],
+                   "content": {"text/plain": b"x" * (1024 * 1024 + 1), "text/markdown": b"y" * (1024 * 1024 + 1)}}],
             SHEET: [{"id": "3", "mimeType": G + "spreadsheet", "content": {"text/csv": b"a,b\r\n1,2"}}],
             UPLOAD: [{"id": "0B1", "modifiedTime": "2026-01-01T00:00:00Z", "mimeType": "text/plain", "size": "5",
                       "keepForever": True, "content": {None: b"first"}},
@@ -44,7 +50,7 @@ def test_versions_are_listed_newest_first_with_who_and_when():
     assert [r["revision_id"] for r in out["revisions"]] == ["7", "1"] and out["count"] == 2
     assert out["revisions"][1]["modified_by"] == {"display_name": "Ann", "email": "ann@example.com", "me": False}
     assert out["revisions"][0]["modified_by"] is None
-    assert "not every change" in out["detail"]
+    assert "not every change" in out["detail"] and "CURRENT" in out["detail"]
 
 
 def test_an_uploaded_file_says_what_is_kept_and_how_big_it_is():
@@ -120,7 +126,11 @@ class Services:
 
     def __init__(self, *answers, status="200"):
         self.answers, self.asked, self.sent, self.status = list(answers), [], [], status
-        self.drive, self._http = self, self
+        self.drive, self.type, self.limits = self, "text/plain", []
+
+    def capped_http(self, limit):
+        self.limits.append(limit)
+        return type("Signed", (), {"request": self.request, "http": type("Http", (), {"close": lambda _: None})()})()
 
     def revisions(self):
         return self
@@ -135,7 +145,7 @@ class Services:
     def request(self, uri, method="GET", body=None, headers=None, **_):
         self.sent.append(uri)
         import httplib2
-        return httplib2.Response({"status": self.status}), b"exported"
+        return httplib2.Response({"status": self.status, "content-type": self.type + "; charset=utf-8"}), b"exported"
 
 
 def test_the_list_follows_pages():
@@ -156,7 +166,7 @@ def test_a_google_file_is_read_through_the_link_google_gives():
                                   "https://a@docs.google.com/x"])
 def test_the_sign_in_is_never_sent_anywhere_else(link):
     s = Services({"exportLinks": {"text/plain": link}})
-    with pytest.raises(exc.CsaWorkspaceError, match="unexpected address"):
+    with pytest.raises(exc.ConnectionProblemError, match="unexpected address"):
         ApiBackend(s).read_revision("f", "1", "text/plain")
     assert s.sent == []
 
@@ -165,3 +175,96 @@ def test_a_refusal_from_that_link_is_reported_like_any_other():
     s = Services({"exportLinks": {"text/plain": "https://docs.google.com/x"}}, status="404")
     with pytest.raises(exc.NotFoundError):
         ApiBackend(s).read_revision("f", "1", "text/plain")
+
+
+def test_googles_own_list_of_formats_is_given_when_one_is_missing():
+    s = Services({"exportLinks": {"text/plain": "https://docs.google.com/x"}})
+    with pytest.raises(ValueError, match="It offers: text/plain"):
+        ApiBackend(s).read_revision("f", "1", "application/pdf")
+
+
+def test_a_web_page_is_not_taken_for_the_file():
+    s = Services({"exportLinks": {"text/plain": "https://docs.google.com/x"}})
+    s.type = "text/html"
+    with pytest.raises(exc.ConnectionProblemError, match="web page"):
+        ApiBackend(s).read_revision("f", "1", "text/plain")
+
+
+def test_with_no_limit_given_there_is_still_one(monkeypatch):
+    monkeypatch.setattr("csa_google_workspace.backend.MAX_EXPORT_BYTES", 4)
+    s = Services({"exportLinks": {"text/plain": "https://docs.google.com/x"}})
+    with pytest.raises(ValueError, match="over"):
+        ApiBackend(s).read_revision("f", "1", "text/plain")
+    assert s.limits == [5]
+
+
+@pytest.mark.parametrize("tool", ["read_file_content", "download_file_content"])
+def test_a_version_whose_export_is_too_big_is_refused(tool):
+    with pytest.raises(Exception, match="over the 1 MiB limit"):
+        call(tool, fileId=DOC, revisionId="7")
+
+
+def test_the_version_is_in_the_saved_name_however_long_the_title(tmp_path):
+    b = backend()
+    b._files[UPLOAD]["name"] = "long " * 40 + ".pdf"
+    app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path)}))
+    out = asyncio.run(app.call_tool("save_file", {"fileId": UPLOAD, "revisionId": "0B1"})).structured_content
+    assert out["written_path"].endswith("version 0B1.txt")
+
+
+@pytest.mark.parametrize("tool, more", [("list_revisions", {}), ("read_file_content", {"revisionId": "1"}),
+                                        ("download_file_content", {"revisionId": "1"}),
+                                        ("save_file", {"revisionId": "1"})])
+def test_a_file_outside_the_read_list_is_refused(tool, more, tmp_path):
+    settings = settings_from_env({"CSA_GW_ALLOWLIST_READ": "https://docs.google.com/document/d/1OnlyThisFileMayBeRead0123456789/edit",
+                                  "CSA_GW_EXPORT_DIR": str(tmp_path)})
+    b = backend()
+    app = create_server(lambda: Workspace(PolicyBackend(b, settings.policy)), settings=settings)
+    with pytest.raises(Exception, match="not in the read allowlist"):
+        asyncio.run(app.call_tool(tool, {"fileId": DOC, **more}))
+
+
+# --- the capped connection, against a real local server --------------------------------------
+
+@pytest.fixture
+def local():
+    """Serves 100 KB at /big, and sends /away to a second address."""
+    seen, servers = [], []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.server.server_port, self.headers.get("authorization")))
+            self.send_response(302 if self.path == "/away" else 200)
+            if self.path == "/away":
+                self.send_header("Location", f"http://127.0.0.1:{servers[1].server_port}/big")
+            body = b"" if self.path == "/away" else b"x" * 100_000
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except OSError:
+                pass            # the reader stopped early, as it should
+
+        def log_message(self, *_):
+            pass
+    servers += [HTTPServer(("127.0.0.1", 0), Handler) for _ in range(2)]
+    for s in servers:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{servers[0].server_port}", seen
+    for s in servers:
+        s.shutdown()
+        s.server_close()
+
+
+def test_reading_stops_at_the_limit(local):
+    address, seen = local
+    _, content = ServiceRegistry(Credentials(token="t")).capped_http(10).request(address + "/big")
+    assert len(content) == 10 and seen[0][1] == "Bearer t"
+
+
+def test_a_redirect_to_another_address_leaves_the_sign_in_behind(local):
+    address, seen = local
+    _, content = ServiceRegistry(Credentials(token="t")).capped_http(10).request(address + "/away")
+    assert len(content) == 10
+    assert [sign_in for _, sign_in in seen] == ["Bearer t", None] and seen[0][0] != seen[1][0]

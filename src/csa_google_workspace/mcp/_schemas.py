@@ -127,8 +127,8 @@ class RevisionOut(TypedDict):
 
 
 class RevisionsOut(TypedDict):
-    revisions: list[RevisionOut]      # newest first
-    count: int                        # all there are, which can be more than are listed
+    revisions: list[RevisionOut]      # newest first; the first is normally the current version
+    count: int                        # how many Google listed. There may be others it leaves out
     detail: str
 
 
@@ -1012,9 +1012,10 @@ def revisions_out(revisions: list, limit: int) -> RevisionsOut:
                            "mime_type": r.mime_type, "size_bytes": r.size_bytes, "kept_forever": r.kept_forever}
                           for r in shown],
             "count": len(revisions),
-            "detail": some + "These are the versions Drive still has, not every change: Google merges small edits "
-                             "and drops old versions. The person named made the last change in that version, and "
-                             "others may have changed it too."}
+            "detail": some + "The newest is normally the CURRENT version. This is not every change: Google merges "
+                             "edits and leaves versions out, and a file's own version history in the browser may show "
+                             "more. The person named made the last change in that version, and others may have "
+                             "changed it too."}
 
 
 def file_ref_out(ref: Any) -> FileRefOut:

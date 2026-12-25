@@ -16,6 +16,10 @@ from . import exceptions as exc
 JsonDict = dict[str, Any]
 
 
+# The most of an old version that is read when nobody set a limit.
+MAX_EXPORT_BYTES = 100 * 1024 * 1024
+
+
 class Backend(Protocol):
     def get_about_user(self) -> JsonDict: ...
     def get_file_metadata(self, file_id: str) -> JsonDict: ...
@@ -318,7 +322,8 @@ class FakeBackend:
         offered = self.get_revision(file_id, revision_id).get("exportLinks") or {None}
         if mime_type not in offered:
             raise ValueError(f"Google doesn't offer that version as {mime_type}. It offers: {', '.join(offered)}.")
-        return next(r for r in self._revisions[file_id] if r["id"] == revision_id)["content"][mime_type]
+        return next(r for r in self._revisions[file_id] if r["id"] == revision_id)["content"][mime_type][
+            :None if max_bytes is None else max_bytes + 1]
 
     def export_file(self, file_id, mime_type):
         """A seeded export if there is one, otherwise render what this fake holds.
@@ -957,9 +962,9 @@ class ApiBackend:
             fileId=file_id, revisionId=revision_id, fields=self._REVISION_FIELDS + ",exportLinks").execute)
 
     def read_revision(self, file_id, revision_id, mime_type=None, max_bytes=None):
-        drive = self._services.drive
         if mime_type is None:
-            return self._bytes(drive.revisions().get_media(fileId=file_id, revisionId=revision_id), max_bytes)
+            media = self._services.drive.revisions().get_media(fileId=file_id, revisionId=revision_id)
+            return self._bytes(media, max_bytes)
         links = self.get_revision(file_id, revision_id).get("exportLinks") or {}
         if mime_type not in links:
             raise ValueError(f"Google doesn't offer that version as {mime_type}. It offers: "
@@ -967,8 +972,26 @@ class ApiBackend:
         # The request carries the sign-in, so it goes to Google's own address and nowhere else.
         address = urlsplit(links[mime_type])
         if (address.scheme, address.netloc) != ("https", "docs.google.com"):
-            raise exc.CsaWorkspaceError("Google gave an unexpected address for that version, so it was not opened.")
-        return _errors.call(HttpRequest(drive._http, lambda _resp, content: content, links[mime_type]).execute)
+            raise exc.ConnectionProblemError(
+                "Google gave an unexpected address for that version, so it was not opened.")
+        # Google caps an ordinary export at 10 MB. This link has no such cap, so ours is all there is.
+        http = self._services.capped_http((MAX_EXPORT_BYTES if max_bytes is None else max_bytes) + 1)
+
+        def contents(resp, content):
+            got = resp.get("content-type", "").partition(";")[0].strip().lower()
+            if got == "text/html" != mime_type:         # a sign-in or error page, not the file
+                raise exc.ConnectionProblemError("Google sent a web page instead of that version, so it was not used.")
+            return content
+        # Compressed, a cut-off answer could not be read at all.
+        request = HttpRequest(http, contents, links[mime_type], headers={"accept-encoding": "identity"})
+        try:
+            data = _errors.call(request.execute)
+        finally:
+            http.http.close()
+        if max_bytes is None and len(data) > MAX_EXPORT_BYTES:
+            raise ValueError(f"that version is over {MAX_EXPORT_BYTES // 2**20} MiB as {mime_type}. Pass max_bytes to "
+                             "accept more.")
+        return data
 
     def _bytes(self, request, max_bytes):
         if max_bytes is None:

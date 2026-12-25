@@ -36,6 +36,11 @@ class ServiceRegistry:
             self._cache[name] = self._builder(name, _SPECS[name], credentials=self._credentials)
         return self._cache[name]
 
+    def capped_http(self, limit: int):
+        """For one signed-in read that stops after `limit` bytes. Google's own client reads everything."""
+        scoped = with_scopes_if_required(self._credentials, scopes_for(read_only=False))
+        return google_auth_httplib2.AuthorizedHttp(scoped, http=SendOnceHttp(limit))
+
     @property
     def drive(self):
         return self._get("drive")

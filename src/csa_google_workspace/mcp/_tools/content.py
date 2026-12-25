@@ -276,8 +276,10 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         a suggestion**. A preview is a preview. Use
         `list_suggestions` for the individual edits and their ids.
 
-        `revisionId` reads an older version, from `list_revisions`. A spreadsheet's older version gives its
-        first tab only, and none of the other options apply to one.
+        `revisionId` reads one version, if this server has `list_revisions` to find it. The text comes from
+        Google's own export, so small differences in layout from the current version are not edits: to compare two
+        versions, read both with `revisionId`. A spreadsheet gives its first tab only, a version may be at most
+        1 MiB, and none of the other options apply.
 
         `tab` and `suggestions` cannot be combined — one is Sheets-only and the other
         Docs-only, so together they are always a mistake.
@@ -305,7 +307,12 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         if not ref.openable:
             raise exc.UnsupportedOperation(_cannot_read(ref.name, ref.mime_type))
         if revisionId is not None:
-            data = workspace.files.read_revision(fileId, revisionId, mime_type=DEFAULT_EXPORT[str(ref.type)])
+            data = workspace.files.read_revision(
+                fileId, revisionId, mime_type="text/csv" if ref.type == "spreadsheet" else _formats.PLAIN,
+                max_bytes=MAX_DOWNLOAD_BYTES)
+            if len(data) > MAX_DOWNLOAD_BYTES:
+                raise ToolError(f"that version of {ref.name!r} is over the {_mib(MAX_DOWNLOAD_BYTES)} MiB limit for "
+                                f"its text.{' Use save_file with the same revisionId.' if can_save else ''}")
             return {"text": data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")}
         doc = workspace.open(fileId)
         as_text = _require(doc, "as_text", "text extraction")
@@ -336,15 +343,18 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
     @app.tool(annotations=READ)
     @_errors
     def list_revisions(fileId: str, limit: int = 50) -> RevisionsOut:
-        """The older versions of a file that Drive still has: when each was saved, and who saved it.
+        """The versions of a file that Google lists: when each was saved, and who saved it.
 
         For "what did this say last month?", "who changed it?" or "get me the version from before the
         review". Pass a `revision_id` to `read_file_content`, `download_file_content` or `save_file` as
         `revisionId`. Works on Google files and on uploaded ones.
 
-        NOT A COMPLETE HISTORY. Google merges small edits into one version and drops old ones, so a change
-        that isn't here may still have happened. `modified_by` is who made the last change in a version, not
-        everybody who worked on it. Don't present this as proof of who did what.
+        THE FIRST ONE LISTED IS NORMALLY THE CURRENT VERSION, not an older one.
+
+        NOT A COMPLETE HISTORY. A Google file edited for a few days often lists only its first version and the
+        current one. So the version from just before a change may not be here: say so, and don't offer the nearest one
+        as if it were. The file's version history in the browser may show more. `modified_by` is who made the
+        last change in a version, not everybody who worked on it: it is no proof of who did what.
 
         `limit` is how many to list, newest first; `count` says how many there are. This tool only reads:
         nothing here can restore, keep or delete a version."""
@@ -363,7 +373,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             # Only what would work: saving may be hidden or off, and an upload has no text to read.
             ways = ["use save_file to put it on this machine"] \
                 if can_save and limit < MAX_SAVED_BYTES and (size or 0) <= MAX_SAVED_BYTES else []
-            if ref.openable:
+            if ref.openable and not old:
                 ways.append("use read_file_content for the text")
             way = " or ".join(ways) or "open it in Drive and download it there"
             return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what}"
@@ -391,11 +401,12 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             doc = workspace.open(fileId)
             mime = _formats.resolve(exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN),
                                     doc.type)      # raises, naming the legal formats
-            data = workspace.files.read_revision(fileId, old.id, mime_type=mime) if old else doc.export(mime)
+            data = (workspace.files.read_revision(fileId, old.id, mime_type=mime, max_bytes=limit) if old
+                    else doc.export(mime))
         # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
         # metadata trusts the thing it is guarding against.
         if len(data) > limit:
-            raise ToolError(too_big(len(data) if ref.openable else None))    # an upload was stopped early
+            raise ToolError(too_big(len(data) if ref.openable and not old else None))   # the others stopped early
         return ref, mime, data
 
     @app.tool(annotations=READ)
@@ -414,7 +425,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         type — a document exports Markdown, a slide deck does not; ask for one a file cannot
         produce and the error lists what it can.
 
-        `revisionId` gets an older version, from `list_revisions`.
+        `revisionId` gets one version, if this server has `list_revisions` to find it.
 
         To read a file's text, prefer `read_file_content` — smaller, and no decoding. Use
         this when you need the bytes: a PDF to hand on, a DOCX to archive, or Markdown to
@@ -440,7 +451,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
 
         `exportMimeType` is as for `download_file_content`: "docx", "pdf", "markdown" and so on for a
         Google Doc, Sheet or deck, and left out for an uploaded file, which is saved as it is.
-        `revisionId` saves an older version, from `list_revisions`, and puts its id in the name."""
+        `revisionId` saves one version, from `list_revisions`, and ends the name with its id unless you give
+        `fileName`."""
         if not local_write:
             raise ValueError(
                 "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
@@ -453,11 +465,11 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file", revisionId)
         suffix = _SUFFIXES.get(mime, ".bin")
         name = fileName or (ref.name if ref.openable else PurePath(ref.name).stem)
-        if revisionId is not None and not fileName:
-            name = f"{name.removesuffix(suffix)} version {revisionId}"
         # Never a path. The contents are often somebody else's, and a folder of the model's choosing
         # would let them arrive as, say, a project's instruction file.
         stem = _export._slug(name.removesuffix(suffix))
+        if revisionId is not None and not fileName:
+            stem += f" version {revisionId}"        # after the title is shortened, so it is never cut off
         if not ref.openable and suffix == ".html":
             suffix = ".html.txt"            # somebody's own page could run a script when opened; a Doc's can't
         wanted = folder / f"{stem}{suffix}"
