@@ -13,7 +13,7 @@ a fetch per hit. `FileRef.open()` is the upgrade when you actually want one.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from . import _inventory
@@ -255,7 +255,8 @@ class FileCollection:
     def changes(self, marker: str | None = None, *, limit: int = 100) -> _changes.Changes:
         """What changed since `marker`. With no marker, just the marker to start from."""
         if marker is None:
-            return _changes.Changes([], self._backend.get_changes_marker()["startPageToken"], False)
+            now = datetime.now(UTC)
+            return _changes.Changes([], self._backend.get_changes_marker()["startPageToken"], False, now)
         return _changes.read(self._backend, self._wrap, _parse_time, marker, limit)
 
     def inventory(self, *, query: str | None = None, file_ids: list[str] | None = None,

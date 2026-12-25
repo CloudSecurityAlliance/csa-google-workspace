@@ -722,15 +722,17 @@ class PolicyBackend:
         if scope.all_files or not isinstance(result, dict):
             return result
         if "changes" in result:          # a removed file has only its id, and a shared drive is never on the list
-            return {**result, "changes": [c for c in result["changes"] if scope.allows(c.get("fileId") or "")]}
-        if "files" not in result:
+            key, id_key = "changes", "fileId"
+        elif "files" in result:
+            key, id_key = "files", "id"
+        else:
             return result
-        kept = [f for f in result["files"] if scope.allows(f.get("id", ""))]
-        dropped = len(result["files"]) - len(kept)
+        kept = [f for f in result[key] if scope.allows(f.get(id_key) or "")]
+        dropped = len(result[key]) - len(kept)
         if dropped:
             log.warning("policy filtered %d result(s) from %s: outside the read allowlist",
                         dropped, name)
-        return {**result, "files": kept}
+        return {**result, key: kept}
 
     def _denied(self, name: str, file_id: str, access: str, scope: Scope) -> Exception:
         which = "CSA_GW_ALLOWLIST_READ" if access == READ else "CSA_GW_ALLOWLIST_MODIFY"

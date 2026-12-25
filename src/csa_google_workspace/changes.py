@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -18,9 +18,9 @@ class Change:
     id: str
     kind: str                            # file | shared_drive
     time: datetime | None
-    removed: bool                        # deleted, or this person can no longer open it: Google doesn't say which
+    removed: bool                        # usually deleted, or no longer shared with this person: Google doesn't say
     trashed: bool | None = None          # None when Google didn't say
-    file: FileRef | None = None          # None for a removed file, and for a shared drive
+    file: FileRef | None = None          # None for a shared drive, and for a file that can't be opened
     drive_name: str | None = None
 
     def __repr__(self) -> str:           # no names, as for `FileRef`
@@ -32,6 +32,7 @@ class Changes:
     changes: list[Change]
     marker: str                          # give this next time
     more: bool                           # there are more to read now
+    as_of: datetime | None = None        # when it was read to the end; None if there are more
 
     def __repr__(self) -> str:
         return f"Changes({len(self.changes)} change(s), more={self.more})"
@@ -46,6 +47,7 @@ def checked_marker(marker: str) -> str:
 
 def read(backend: Any, wrap: Any, parse_time: Any, marker: str, limit: int) -> Changes:
     found: list[Change] = []
+    started = datetime.now(UTC)
     marker, more = checked_marker(marker), True
     for _ in range(MAX_PAGES):
         page = backend.list_changes(marker, page_size=limit - len(found))
@@ -54,7 +56,7 @@ def read(backend: Any, wrap: Any, parse_time: Any, marker: str, limit: int) -> C
         marker = page["nextPageToken"] if more else page.get("newStartPageToken", marker)
         if not more or len(found) >= limit:
             break
-    return Changes(found, marker, more)
+    return Changes(found, marker, more, None if more else started)
 
 
 def _change(raw: dict[str, Any], wrap: Any, parse_time: Any) -> Change:

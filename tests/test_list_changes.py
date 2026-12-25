@@ -1,5 +1,6 @@
 """What changed in Drive since a point (#583)."""
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -50,6 +51,25 @@ def test_a_marker_gives_what_changed_and_a_new_marker():
     assert first["time"].startswith("2026-12-01") and first["file"]["modified_time"].startswith("2026-11-01")
     assert (gone["removed"], gone["trashed"], gone["file"]) == (True, None, None)
     assert (drive["kind"], drive["drive_name"], drive["file"]) == ("shared_drive", "Research", None)
+
+
+def test_the_answer_says_when_it_was_read_so_edits_can_be_compared_with_it():
+    now = datetime.now(UTC)
+    for out in (call(), call(marker="0")):
+        assert abs((datetime.fromisoformat(out["as_of"]) - now).total_seconds()) < 60
+    assert call(marker="0", limit=1)["as_of"] is None      # not read to the end yet
+
+
+def test_a_removed_file_that_can_still_be_opened_keeps_its_details(monkeypatch):
+    monkeypatch.setitem(globals(), "CHANGES", [{**file_change("a"), "removed": True}])
+    one = call(marker="0")["changes"][0]
+    assert one["removed"] is True and one["file"]["name"] == "File a"
+
+
+def test_hidden_changes_are_counted_in_the_log_and_not_named(caplog):
+    call({"CSA_GW_ALLOWLIST_READ": f"https://docs.google.com/document/d/{SEEN}/edit"}, marker="0")
+    said = [r.getMessage() for r in caplog.records if "list_changes" in r.getMessage()]
+    assert len(said) == 1 and "3 result(s)" in said[0] and "gone" not in said[0] and "File" not in said[0]
 
 
 def test_nothing_changed_says_so():
@@ -117,8 +137,10 @@ def test_a_short_page_is_not_the_end():
     got = Workspace(ApiBackend(s)).files.changes("1", limit=10)
     assert [c.id for c in got.changes] == ["a"] and (got.marker, got.more) == ("9", False)
     assert [a["pageToken"] for a in s.asked] == ["1", "~!x-5"] and [a["pageSize"] for a in s.asked] == [10, 10]
-    assert all(s.asked[0][k] is True for k in ("includeItemsFromAllDrives", "supportsAllDrives", "includeRemoved"))
-    assert all(f in s.asked[0]["fields"] for f in ("nextPageToken", "newStartPageToken", "removed", "fileId", "changeType"))
+    assert all(s.asked[0][k] is True for k in ("includeItemsFromAllDrives", "supportsAllDrives", "includeRemoved",
+                                                "includeCorpusRemovals"))
+    fields = s.asked[0]["fields"]
+    assert all(f in fields for f in ("nextPageToken", "newStartPageToken", "removed", "fileId", "changeType"))
 
 
 def test_a_marker_google_gave_is_always_accepted_back():

@@ -760,7 +760,7 @@ class ApiBackend:
         """One page. One entry per file, oldest first (measured 2026-12-25). The page may be short, or empty,
         with more to come."""
         return _errors.call(self._services.drive.changes().list(
-            pageToken=marker, pageSize=page_size, includeRemoved=True, spaces="drive",
+            pageToken=marker, pageSize=page_size, includeRemoved=True, includeCorpusRemovals=True, spaces="drive",
             includeItemsFromAllDrives=True, supportsAllDrives=True,
             fields="nextPageToken,newStartPageToken,changes(changeType,time,removed,fileId,driveId,drive(id,name),"
                    f"file({self._CHANGED_FILE_FIELDS}))").execute)
