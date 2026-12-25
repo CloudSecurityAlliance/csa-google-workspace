@@ -136,9 +136,9 @@ What it does about it, and what it does not:
   itself something that can be mistyped or redirected. A path-shaped value is diagnosed as a
   mistake rather than read.
   Matched by **file id**, so a **copy** of an allowlisted document is not included, and entries
-  survive renames and moves. `search_files` results are **filtered** to the read scope rather
+  survive renames and moves. `search_files` and `list_changes` results are **filtered** to the read scope rather
   than merely unopenable — a file outside it must not be named either, or search enumerates what
-  the policy excludes. Denials log at WARNING; denials are the security signal.
+  the policy excludes. `list_shared_drives` is refused. Denials log at WARNING; denials are the security signal.
   **Folders are not supported and are rejected loudly.** A folder URL cannot be treated as an
   opaque id — it would match nothing, so the entry would protect nothing while looking like
   protection. Folder support needs the ancestor-traversal, shortcut-aliasing and

@@ -547,7 +547,8 @@ Five more things worth knowing:
   moves.
 - **`search_files` results are filtered** to the read scope, not just made unopenable. A file
   outside it must not be *named* either, or search becomes a way to enumerate what the policy
-  excludes. `list_shared_drives` is refused for the same reason.
+  excludes. `list_changes` is filtered the same way, and
+  `list_shared_drives` is refused.
 - **An attempted-but-broken list fails closed.** One bad line, or a list with no usable entries,
   is a hard error and never a quiet fallback to unrestricted access. This is the narrow, true form
   of the "fails closed" claim; it does **not** extend to an unset variable — see the first bullet.

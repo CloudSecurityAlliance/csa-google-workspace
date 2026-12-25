@@ -1078,7 +1078,8 @@ def changes_out(got: Any, *, first: bool) -> ChangesOut:
         detail = ("This is where to start from. Keep the marker and `as_of`, and give the marker next time to see "
                   "what changed.")
     elif got.more:
-        detail = f"{len(got.changes)} change(s), and there are more. Call again with this marker to carry on."
+        detail = (f"{len(got.changes)} change(s), and there are more. Call again with this marker to carry on, and "
+                  "keep the `as_of` you started with until the list is finished.")
     elif got.changes:
         detail = f"{len(got.changes)} change(s). Keep the marker and `as_of` for next time."
     else:

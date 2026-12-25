@@ -60,6 +60,22 @@ def test_the_answer_says_when_it_was_read_so_edits_can_be_compared_with_it():
     assert call(marker="0", limit=1)["as_of"] is None      # not read to the end yet
 
 
+@pytest.mark.parametrize("marker", [None, "1"])
+def test_the_time_is_taken_before_reading_so_an_edit_during_it_counts_as_later(marker):
+    asked = []
+
+    class Slow(Services):
+        def _next(self, **kw):
+            asked.append(datetime.now(UTC))
+            return super()._next(**kw)
+        list = getStartPageToken = _next
+
+    s = Slow(*([{"startPageToken": "7"}] if marker is None else
+               [{"changes": [], "nextPageToken": "5"}, {"changes": [], "newStartPageToken": "9"}]))
+    got = Workspace(ApiBackend(s)).files.changes(marker)
+    assert got.as_of is not None and got.as_of <= asked[0]
+
+
 def test_a_removed_file_that_can_still_be_opened_keeps_its_details(monkeypatch):
     monkeypatch.setitem(globals(), "CHANGES", [{**file_change("a"), "removed": True}])
     one = call(marker="0")["changes"][0]

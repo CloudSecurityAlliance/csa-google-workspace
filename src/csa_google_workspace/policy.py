@@ -381,7 +381,7 @@ _GATES: dict[str, Gate] = {
     # sees whatever the user's credentials see.
     # Who the credential belongs to. The ACCOUNT axis, not a file one - there is no file id to
     # check, which is what `READS_LISTING` means here; the name is about the axis, not about
-    # returning a list. `_filter_listing` passes a result with no "files" key through untouched,
+    # returning a list. `_filter_listing` passes a result with no "files" or "changes" through,
     # so nothing is filtered and nothing needs a special case.
     #
     # Ungated like every other read: #82 is damage containment, not confidentiality. Withholding
