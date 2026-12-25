@@ -17,6 +17,8 @@ relies on is checked by the live tests in `tests/integration/test_all_types_live
 - **One bad edit cancels the whole list.** A good edit sent with an impossible one was not made.
 - **What an edit leaves out, Google fills in.** Without `matchCase`, replacing US changed because. Without
   `rowIndex`, the first row was deleted. `update_document` asks for every such field.
+- `insertDate` shows the day in UTC. A `timeZoneId` is refused unless `timeFormat` is
+  `TIME_FORMAT_HOUR_MINUTE_TIMEZONE`.
 - **Deleting a table row deletes every row a merged cell in it reaches,** and the table goes with its last row.
 - `replaceAllText` changed every tab, header and footnote.
 - Google also accepts `update_text_style` for `updateTextStyle`. `update_document` refuses that spelling, so that each kind has one name.

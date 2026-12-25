@@ -535,11 +535,12 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         deleteFooter and the dropdown ones. createHeader and createFooter take it in `sectionBreakLocation`, with
         index 0, and updateDocumentTabProperties in `tabProperties`.
         EVERY PLACE ALSO SAYS WHICH PART IT IS IN, with the `segment_id` you read as `segmentId`: null for the body.
-        (`sectionBreakLocation` has none.) Anything else Google would fill in by itself is asked for too.
+        (`sectionBreakLocation` has none.) A refusal names everything that is missing.
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`; must give `matchCase`),
-                    deleteContentRange, insertDate, insertRichLink (to a Drive file, WHOSE TITLE
+                    deleteContentRange, insertDate (`timestamp` is read AS UTC, so give midnight UTC of the
+                    day meant), insertRichLink (to a Drive file, WHOSE TITLE
                     THEN SHOWS TO EVERYONE WHO CAN READ THIS ONE),
                     insertPageBreak, insertSectionBreak
           style     updateTextStyle, updateParagraphStyle, updateNamedStyle, updateDocumentStyle,

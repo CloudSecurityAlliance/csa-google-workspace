@@ -366,6 +366,7 @@ def test_every_edit_names_its_tab(edit):
 
 
 PLACE = {"index": 1, **BODY}
+ZONED = "TIME_FORMAT_HOUR_MINUTE_TIMEZONE"
 
 
 @pytest.mark.parametrize("edit, says", [
@@ -382,6 +383,10 @@ PLACE = {"index": 1, **BODY}
     ({"insertTableColumn": {"tableCellLocation": {"tableStartLocation": PLACE, "rowIndex": 0, "columnIndex": 0},
                             "insertRight": "yes"}}, "insertRight"),
     ({"deleteHeader": {"tabId": "t.0", "headerId": " "}}, "headerId"),
+    ({"insertDropdown": {"dropdownDefinitionId": "d", "location": PLACE}}, "selectedOptionId.*first option"),
+    ({"insertDate": {"dateElementProperties": {}, "location": PLACE}}, "timestamp"),
+    ({"insertDate": {"dateElementProperties": {"timestamp": "2026-12-25T00:00:00Z", "timeFormat": ZONED},
+                     "location": PLACE}}, "timeZoneId.*UTC"),
     ({"insertText": {"text": "", "location": PLACE}}, "text")])
 def test_nothing_google_would_fill_in_is_left_out(edit, says):
     backend = fake()
@@ -401,7 +406,9 @@ def test_every_field_is_asked_for_or_known_to_be_safe_to_leave_out():
     given = {kind: set(api[api["Request"]["properties"][kind]["$ref"]]["properties"]) for kind in docs_edits.KINDS}
     for part, name in {"range": "Range", "location": "Location", "endOfSegmentLocation": "EndOfSegmentLocation",
                        "tableStartLocation": "Location", "sectionBreakLocation": "Location", "tableRange": "TableRange",
-                       "tableCellLocation": "TableCellLocation", "containsText": "SubstringMatchCriteria"}.items():
+                       "tableCellLocation": "TableCellLocation", "containsText": "SubstringMatchCriteria",
+                       "tabProperties": "TabProperties", "namedStyle": "NamedStyle",
+                       "dateElementProperties": "DateElementProperties"}.items():
         given[part] = set(api[name]["properties"])
     for name, fields in given.items():
         asked = set(docs_edits.NEEDS[name].replace("|", " ").split())
@@ -412,6 +419,28 @@ def test_every_field_is_asked_for_or_known_to_be_safe_to_leave_out():
               api[api["Request"]["properties"][kind]["$ref"]]["properties"].items()
               if "tabId" in api.get(v.get("$ref"), {}).get("properties", {})}
     assert all("tabId" in docs_edits.NEEDS[place].split() for place in places)
+
+
+@pytest.mark.parametrize("schema, field, words", [
+    ("InsertDropdownRequest", "selectedOptionId", "default to selecting the first option"),
+    ("DateElementProperties", "timeZoneId", "default time zone is `etc/UTC`"),
+    ("DateElementProperties", "locale", "default locale is `en`"),
+    ("DateElementProperties", "timeFormat", "no time should be shown"),
+    ("DateElementProperties", "dateFormat", "MMM d, y"),
+    ("ReplaceAllTextRequest", "tabsCriteria", "When omitted, the replacement applies to all tabs"),
+    ("DeleteHeaderRequest", "tabId", "When omitted, the request is applied to the first tab"),
+    ("Location", "segmentId", "An empty segment ID signifies the document's body")])
+def test_the_defaults_we_state_are_the_ones_google_describes(schema, field, words):
+    """The rest were measured: `test_google_fills_in_what_an_edit_leaves_out_live`."""
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    assert words in api[schema]["properties"][field]["description"]
+
+
+@pytest.mark.parametrize("more", [{}, {"timeFormat": ZONED, "timeZoneId": "America/Denver"}])
+def test_a_date_needs_a_time_zone_only_when_it_shows_one(more):
+    """Google refuses a time zone without that format."""
+    call(fake(), [{"insertDate": {"dateElementProperties": {"timestamp": "2026-12-25T00:00:00Z", **more},
+                                  "location": PLACE}}])
 
 
 def test_one_tab_can_be_named():

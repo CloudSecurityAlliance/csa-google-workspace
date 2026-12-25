@@ -483,7 +483,15 @@ def test_update_document_builds_a_page_live():
         yes, no = (o["optionId"] for o in made["dropdownDefinitionProperties"]["options"])
         d.update([{"insertText": {"text": "Draft", "location": {"segmentId": header, "index": 0, "tabId": now.tab_id}}},
                   {"insertDropdown": {"dropdownDefinitionId": made["dropdownDefinitionId"], "location": place,
-                                      "selectedOptionId": yes}}], now.revision_id)
+                                      "selectedOptionId": yes}},
+                  {"insertDate": {"dateElementProperties": {"timestamp": "2026-12-25T01:00:00Z"},
+                                  "location": place}},
+                  {"insertDate": {"dateElementProperties": {
+                      "timestamp": "2026-12-25T01:00:00Z", "timeZoneId": "America/Denver",
+                      "timeFormat": "TIME_FORMAT_HOUR_MINUTE_TIMEZONE"}, "location": place}}],
+                 now.revision_id)
+        shown = str(ws._backend.get_document_under_review(fid))
+        assert "'Dec 25, 2026'" in shown and "Dec 24, 2026" in shown                # in UTC, and in Denver
         now = d.structure()
         assert any(b.segment == "header" and b.text == "Draft\n" for b in now.blocks)
         drop = next(o["id"] for b in now.blocks for o in b.objects if o["kind"] == "dropdown")

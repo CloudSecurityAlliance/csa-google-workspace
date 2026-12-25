@@ -37,7 +37,8 @@ _EDITS = {
     "createNamedRange": "name range", "deleteNamedRange": "namedRangeId",
     "createDropdownDefinition": "tabId dropdownDefinition",
     "updateDropdownDefinitionProperties": "tabId dropdownDefinitionId dropdownDefinitionProperties fields",
-    "deleteDropdownDefinition": "tabId dropdownDefinitionId", "insertDropdown": f"dropdownDefinitionId {_WHERE}",
+    "deleteDropdownDefinition": "tabId dropdownDefinitionId",
+    "insertDropdown": f"dropdownDefinitionId selectedOptionId {_WHERE}",
     "updateDropdownProperties": "tabId dropdownId dropdownProperties fields",
     "addDocumentTab": "", "updateDocumentTabProperties": "tabProperties fields",
 }
@@ -50,17 +51,25 @@ NEEDS = {
     "tableRange": "tableCellLocation rowSpan columnSpan",
     "tableCellLocation": "tableStartLocation rowIndex columnIndex",
     "containsText": "text matchCase", "tabProperties": "tabId", "namedStyle": "namedStyleType",
+    "dateElementProperties": "timestamp",
 }
 # What may be left out, and what Google does then.
 OPTIONAL = {
     "replaceAllText": {"tabsCriteria": "every tab, as the tool says"},
-    "addDocumentTab": {"tabProperties": "an untitled tab at the end"},
-    "insertDropdown": {"selectedOptionId": "nothing is chosen"},
+    "addDocumentTab": {"tabProperties": "Google names it, such as Tab 2, and picks its place"},
+    "dateElementProperties": {"dateFormat": "Dec 25, 2026", "timeFormat": "no time is shown", "locale": "English",
+                              "timeZoneId": "UTC. Google refuses one unless `timeFormat` shows it",
+                              "displayText": "Google writes it"},
+    "tabProperties": dict.fromkeys(("title", "index", "parentTabId", "iconEmoji", "nestingLevel"),
+                                   "unchanged, unless `fields` names it"),
+    "namedStyle": dict.fromkeys(("textStyle", "paragraphStyle"), "unchanged, unless `fields` names it"),
     "updateDropdownDefinitionProperties": {"selectedOptionIdReplacements": "refused if a removed option is in use"},
     "deleteNamedRange": {"name": "refused here", "tabsCriteria": "refused here"},
     "sectionBreakLocation": {"segmentId": "always the body"},
 }
 _WHY = {
+    "selectedOptionId": "Without `selectedOptionId` Google picks the first option, which nobody chose.",
+    "timeZoneId": "Without `timeZoneId` Google shows the time in UTC.",
     "tabId": "Without `tabId` Google uses the first tab; `read_document_structure` returns it.",
     "segmentId": "`segmentId` is null for the body. A header, footer or footnote counts from its own start, and "
                  "without it Google uses the body.",
@@ -167,6 +176,8 @@ def linked_file(body: Any) -> str | None:
 
 def _missing(name: str, node: dict[str, Any]) -> Iterator[str]:
     """What this edit, or this part of one, should have given and didn't."""
+    if str(node.get("timeFormat", "")).endswith("_TIMEZONE") and not _given("timeZoneId", node.get("timeZoneId")):
+        yield "timeZoneId"
     for need in NEEDS[name].split():
         either = need.split("|")
         given = [one for one in either if one in node]
