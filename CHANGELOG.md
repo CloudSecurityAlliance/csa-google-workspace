@@ -6,24 +6,31 @@
 > are not a record of what was released.
 >
 > **On PyPI:** 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4, 0.2.5, 0.3.1, 0.11.0,
-> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0, 0.57.0, 0.58.0, 0.59.0. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
+> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0, 0.57.0, 0.58.0, 0.59.0, 0.59.1. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
-## Unreleased
+## 2026-12-25 — v0.59.1 (the file inventory says what it can't tell)
+
+If you used `export_file_inventory` with an email address before this version, don't rely on a 0 in `comments_by_subject`. Run it again.
 
 ### Fixed
-- **`export_file_inventory` no longer says that somebody wrote 0 comments, or didn't make the last edit, when it can't know**
-  (#575). Drive usually gives no email address for who wrote a comment, so a search by address could count 0 for a person who wrote
+- **`export_file_inventory` no longer says that somebody wrote 0 comments, or didn't make the last edit, when Drive gives it
+  nothing to go by** (#575). Drive usually gives no email address for who wrote a comment, so a search by address could count 0 for a person who wrote
   many. It now goes by the name that address has on the files listed, and says so in a new column, `comments_matched_on`. When it
-  can't be told, or the comments can't be read, the cell is blank and a caveat says why. Another caveat warns when the person was found on none of the files.
+  can't be told, or the comments can't be read, the cell is blank and a caveat says why. Another
+  caveat warns when the person was found on none of the files. Going by name is still a guess, for a 0 or FALSE as well as for a
+  match, and a caveat says so.
 - **An inventory says what it left out** (#575): files past `limit`, and a search with more results than that.
-- **A rate limit or a lost connection no longer loses the whole inventory** (#575). What was read is kept, and the files not reached are listed or, for
-  a search, mentioned. If that stops the new Google Sheet, the table comes back as CSV.
+- **A rate limit or a lost connection no longer loses the whole inventory** (#575). What was read is kept, and the files
+  not reached are listed or, for a search, mentioned.
+- **If Google refuses or fails to make the new Sheet for an inventory, the table comes back as CSV** (#575). The call no longer
+  fails; `detail` says what happened.
 - **A rate, daily or sharing limit that Google sends as "403" is no longer called "permission denied"** (#575). A short one is
   tried again, like any rate limit. For the other two, the message says which it is and what to do. For Python callers it is a
   `RateLimitError`, not an `AccessError`.
 - When the cells of a spreadsheet's comments can't be found, one list of comments no longer tries again for every comment.
+- **For Python callers:** `CommentCollection` takes `places`, a function that returns `{comment id: Location}`, instead of `locate`.
 
 ## 2026-12-25 — v0.59.0 (editing the layout of Docs, Slides and Sheets)
 
