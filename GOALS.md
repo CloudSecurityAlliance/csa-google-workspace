@@ -53,10 +53,9 @@ arrive having already failed to build this themselves).
   the documented example set, a regression canary against Google changing behaviour, and the fixture
   set for native-API work ([#388](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/388)).
   Probing currently depends on private documents, which is why some claims are unverifiable by anyone else.
-- **Close the capability gaps that have a known upstream route** — past revisions
-  ([#389](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/389)), Drive's approvals
-  resource ([#413](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/413)), comments
-  surviving `copy_file` ([#339](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/339)),
+- **Close the capability gaps that have a known upstream route** — Drive's approvals
+  resource ([#413](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/413)), most kinds of edit
+  ([#550](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/550)),
   Slides anchors we currently resolve and discard ([#427](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/427)).
 - **Prompt injection treated as a first-class surface, not a footnote.** Document content is
   attacker-controlled and is rendered to the model as the document's own words

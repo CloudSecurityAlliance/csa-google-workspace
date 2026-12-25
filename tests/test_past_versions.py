@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from google.oauth2.credentials import Credentials
+from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
 from csa_google_workspace import exceptions as exc
@@ -322,3 +323,23 @@ def test_text_that_is_too_big_says_where_to_get_it_when_saving_is_off():
     app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_LOCAL_WRITE": "0"}))
     with pytest.raises(Exception, match="version history"):
         asyncio.run(app.call_tool("read_file_content", {"fileId": DOC, "revisionId": "7"}))
+
+
+def test_a_refused_old_version_names_only_what_gives_that_version():
+    with pytest.raises(ToolError) as refused:
+        call("read_file_content", fileId=UPLOAD, revisionId="0B1")
+    said = str(refused.value)
+    assert "download_file_content" in said and "same revisionId" in said and "Open with" not in said
+
+
+def test_a_refused_folder_is_not_told_about_versions():
+    folder = FakeBackend({"d1": {"id": "d1", "name": "F", "mimeType": G + "folder"}})
+    app = create_server(lambda: Workspace(folder), settings=settings_from_env({}))
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(app.call_tool("read_file_content", {"fileId": "d1", "revisionId": "1"}))
+    assert "revisionId" not in str(refused.value)
+
+
+def test_the_contract_says_an_old_version_is_a_different_text():
+    out = call("describe_output_contract")
+    assert "read_file_content(revisionId=...)" in out["renderings"] and "CURRENT" in out["detail"]

@@ -884,15 +884,18 @@ EXPORT_COLUMN_ADDED_IN = {
 }
 
 # WHICH TEXT each surface returns, because a consumer comparing one against another needs to
-# know they are not interchangeable - and the answer is less alarming than it looks: there are
-# TWO renderings, not three. `read_file_content` and `context` are the SAME one.
+# know they are not interchangeable. There are three: `read_file_content` of the current version and
+# `context` are the SAME one, and the Markdown export and an old version's text each differ.
 RENDERINGS = {
     "read_file_content":
         "docs-api-text: the Docs API's structured content walked and concatenated. No escaping, "
         "no emphasis markers.",
     "export_comments.context / list_comments(context=true).context":
         "docs-api-text PLUS the selection markers - the SAME rendering as read_file_content. "
-        "Strip the two markers and it is a literal substring of it.",
+        "Strip the two markers and it is a literal substring of it, for the current version.",
+    "read_file_content(revisionId=...)":
+        "google-text-export: Google's own plain-text export (CSV for a spreadsheet) of an old version. A comment's "
+        "context may not be a substring of it.",
     "download_file_content(exportMimeType='text/markdown')":
         "drive-export-markdown: Drive's own converter. DIFFERENT - it escapes punctuation "
         "(`=` becomes `\\=`) and adds emphasis markers. Do not compare this against the other "
@@ -925,8 +928,9 @@ def contract_out(version: str) -> ContractOut:
             f"it WILL gain more - `spanning` arrived in 0.48.0 because a quote crossing a "
             f"paragraph boundary was being reported as absent from its own document. Degrade "
             f"on an unrecognised value rather than raising, or re-read this before upgrading. "
-            f"The export column set grows the same way. And there are TWO text renderings, not "
-            f"three: read_file_content and context are the same one."),
+            f"The export column set grows the same way. And there are three text renderings: "
+            f"read_file_content of the CURRENT version and context are the same one, and the Markdown "
+            f"export and an old version (`revisionId`) each differ."),
     }
 
 
