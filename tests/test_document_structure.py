@@ -1,6 +1,7 @@
 """A document's parts and where each one is (#588)."""
 import asyncio
 import json
+import time
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -124,6 +125,35 @@ def test_floating_images_are_reported():
         "objectIds": ["b", "c"]}})
     (block,) = call(document={"tabs": [tab("t.0", "One", [held])]})["blocks"]
     assert block["objects"] == [{"kind": "floating_image", "start": 5}] * 3 and block["suggested"] is True
+
+
+def test_without_a_revision_it_says_that_changes_between_pieces_cannot_be_seen():
+    viewer = {k: v for k, v in DOCUMENT.items() if k != "revisionId"}
+    assert "between pieces" in call(document=viewer, limit=2)["detail"]
+    assert "between pieces" not in call(document=viewer)["detail"]
+
+
+def test_an_answer_too_big_to_send_is_refused_with_what_to_do():
+    big = [para(1 + 501 * i, "漢" * 500 + "\n", extra=[{"startIndex": 1, "person": {}}] * 60) for i in range(500)]
+    doc = {"tabs": [tab("t.0", "One", big)]}
+    with pytest.raises(ToolError, match="smaller `limit`"):
+        call(document=doc, limit=500)
+    assert len(call(document=doc, limit=50)["blocks"]) == 50
+
+
+def test_a_common_letter_in_a_long_document_is_still_quick():
+    doc = {"tabs": [tab("t.0", "One", [para(1 + 100 * i, "a " * 49 + "a\n") for i in range(4000)])]}
+    began = time.monotonic()
+    out = call(document=doc, find="a", limit=1)
+    assert out["match_count"] == 200_000 and out["count"] == 4000
+    assert time.monotonic() - began < 5
+
+
+def test_the_advice_for_replacing_finds_the_old_text_again():
+    settings = settings_from_env({"CSA_GW_CAPABILITIES": "default,content.delete"})
+    app = create_server(lambda: None, settings=settings)
+    text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "insert_text")
+    assert "read again with `find`" in text and "hasn't moved" not in text and "NOT WITH `suggest=true`" in text
 
 
 def test_long_text_is_shortened_and_says_so():

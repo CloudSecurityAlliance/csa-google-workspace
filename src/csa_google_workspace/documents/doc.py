@@ -39,8 +39,8 @@ class Doc(Document):
         self._backend.accept_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
 
     def reject_suggestion(self, suggestion_id: str, fingerprint: str) -> None:
-        """Drop a suggestion, leaving the document as it was. Its author can do this without being an editor,
-        and Google then gives no revision to tie the decision to; the fingerprint is still checked."""
+        """Drop a suggestion, leaving the document as it was. Its author can do this without being an editor.
+        The decision is tied to the revision when Google gives one, and the fingerprint is always checked."""
         self._backend.reject_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
 
     def _decidable(self, suggestion_id: str, fingerprint: str) -> str | None:

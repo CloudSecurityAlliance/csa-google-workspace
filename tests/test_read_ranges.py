@@ -60,7 +60,7 @@ def sent(result):
 @pytest.mark.parametrize("cell", ["1", "é\"", "x" * 500])
 def test_no_answer_is_bigger_than_the_limit_and_none_is_cut(monkeypatch, cell):
     limit = 200_000
-    monkeypatch.setattr(content_write, "MAX_RANGES_BYTES", limit)
+    monkeypatch.setattr(content_write, "MAX_ANSWER_BYTES", limit)
 
     def ask(rows):
         fake = FakeBackend({SHEET: {"id": SHEET, "name": "S", "mimeType": G + "spreadsheet"}},

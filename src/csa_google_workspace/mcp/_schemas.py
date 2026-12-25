@@ -1075,6 +1075,8 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
     if s.revision_id is None:
         says.append("Google gave no revision, as it does for somebody who can only view, so an edit can't be "
                     "tied to it.")
+        if start_at or end < len(s.blocks):
+            says.append("For the same reason, a change made between pieces can't be noticed.")
     return {"file_id": file_id, "revision_id": s.revision_id, "tab_id": s.tab_id, "tab_ids": list(s.tab_ids),
             "matches": None if s.matches is None else [
                 {"start": a, "end": b, "around": words} for (a, b), words in zip(s.matches, s.around, strict=False)],

@@ -1,6 +1,7 @@
 """What a Google Doc is made of, and where each part is (#588). Read from the raw API answer."""
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import Any
@@ -89,9 +90,13 @@ def read(document: dict, tab_id: str | None = None, find: str | None = None) -> 
                 places.append((start, end))
         matches = tuple(places)
         runs = list(_anchoring.runs_in((part.get("body") or {}).get("content", [])))
-        around = tuple(_anchoring.between(runs, a - _AROUND, b + _AROUND) or "" for a, b in places[:MAX_MATCHES])
+        begins = [start for start, _ in runs]           # both lists are in document order, so search, don't scan
+        around = tuple(_anchoring.between(runs[max(bisect_right(begins, a - _AROUND) - 1, 0):
+                                               bisect_left(begins, b + _AROUND)], a - _AROUND, b + _AROUND) or ""
+                       for a, b in places[:MAX_MATCHES])
+        ends = [end for _, end in places]
         blocks = [b for b in blocks if b.segment == "body" and b.kind == "paragraph"
-                  and any(b.start < end and start < b.end for start, end in matches)]
+                  and (i := bisect_right(ends, b.start)) < len(places) and places[i][0] < b.end]
     inline = document.get("suggestionsViewMode", "SUGGESTIONS_INLINE") == "SUGGESTIONS_INLINE"
     return Structure(document.get("revisionId"), tab_id, ids, tuple(blocks), matches, around, left_out, inline)
 
