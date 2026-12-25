@@ -64,6 +64,10 @@ _SUFFIXES = {
     "text/tab-separated-values": ".tsv", "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif"}
 
 
+# When nothing here can fetch an old version. "Download it" alone would give the current one.
+_OLD_IN_DRIVE = "Get it from the version history in Drive; an ordinary download gives the current version."
+
+
 def _mib(n: int) -> int:
     """Whole MiB, rounded UP, so a file just over the cap does not report as exactly the cap
     and read like an off-by-one in the check."""
@@ -312,7 +316,7 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
                 max_bytes=MAX_DOWNLOAD_BYTES)
             if len(data) > MAX_DOWNLOAD_BYTES:
                 raise ToolError(f"that version of {ref.name!r} is over the {_mib(MAX_DOWNLOAD_BYTES)} MiB limit for "
-                                f"its text.{' Use save_file with the same revisionId.' if can_save else ''}")
+                                f"its text. {'Use save_file with the same revisionId.' if can_save else _OLD_IN_DRIVE}")
             return {"text": data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")}
         doc = workspace.open(fileId)
         as_text = _require(doc, "as_text", "text extraction")
@@ -378,10 +382,10 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             way = " or ".join(ways) or "open it in Drive and download it there"
             if old:
                 way = (f"{way}, with the same revisionId" if ways else
-                       "get it from the version history in Drive; an ordinary download gives the current version")
+                       _OLD_IN_DRIVE)
             return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what}"
                     f"{f' ({_mib(size)} MiB)' if size else ''}. "
-                    f"{way[0].upper()}{way[1:]}.")
+                    f"{way[0].upper()}{way[1:].removesuffix('.')}.")
 
         if not ref.openable:
             if exportMimeType:

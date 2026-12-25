@@ -305,3 +305,20 @@ def test_with_no_tool_for_it_the_advice_is_not_an_ordinary_download():
     app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_LOCAL_WRITE": "0"}))
     with pytest.raises(Exception, match="version history"):
         asyncio.run(app.call_tool("download_file_content", {"fileId": DOC, "revisionId": "7"}))
+
+
+@pytest.mark.parametrize("tool", ["download_file_content", "save_file"])
+def test_a_version_too_big_even_to_save_is_not_sent_to_save_file(tool, tmp_path):
+    b = backend()
+    b._revisions[UPLOAD][0]["size"] = str(101 * 1024 * 1024)
+    app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path)}))
+    with pytest.raises(Exception, match="version history") as e:
+        asyncio.run(app.call_tool(tool, {"fileId": UPLOAD, "revisionId": "0B1"}))
+    assert "save_file to" not in str(e.value)
+
+
+def test_text_that_is_too_big_says_where_to_get_it_when_saving_is_off():
+    b = backend()
+    app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_LOCAL_WRITE": "0"}))
+    with pytest.raises(Exception, match="version history"):
+        asyncio.run(app.call_tool("read_file_content", {"fileId": DOC, "revisionId": "7"}))
