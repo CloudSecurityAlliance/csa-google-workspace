@@ -304,6 +304,14 @@ def _mine_already_said(comment: Any, text: str) -> bool:
     return False
 
 
+def _said_since(comment: Any, text: str, seen: set[str]) -> bool:
+    """Has ANYBODY posted this exact reply since the run began? Then it is the same register (#560).
+
+    Unlike an older identical reply from somebody else, which may be their own "Fixed."."""
+    wanted = _norm(text)
+    return any(reply.id not in seen and _norm(reply.content) == wanted for reply in (comment.replies or []))
+
+
 def _find_reply(comment: Any, reply_id: str) -> Any:
     """The reply object on a thread, or None. Replies obtained through a `Workspace` carry the
     backend, so `.delete()` works on them; a hand-built one would raise `DetachedError`."""
@@ -462,6 +470,15 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                     report.rows.append(_finish(result, notes))
                     continue
 
+                # Somebody else may be applying the same register right now (#560), and the comments were
+                # read before the first row. So read this thread again just before posting to it.
+                seen = {reply.id for reply in (comment.replies or [])}
+                to_reply = reply_text and (force or not truthy(row.get("reply_comment_completed")))
+                to_resolve = ((resolve is ACT and not comment.resolved)
+                              or (resolve is REVERSE and comment.resolved))
+                if apply and (to_reply or to_resolve):
+                    comment = document.comments.get(thread)
+
                 # Reply BEFORE resolve: resolving posts its own visible action-reply, so the
                 # substantive one has to land first or the thread reads backwards.
                 if reply_text:
@@ -476,6 +493,10 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
                         # The crash case: posted, then died before the tick.
                         notes.append("an identical reply from you is already on this thread; "
                                      "skipped (pass force to post it anyway)")
+                        row["reply_comment_completed"] = DONE
+                    elif not force and _said_since(comment, reply_text, seen):
+                        notes.append("somebody else posted this same reply while this ran, probably from the "
+                                     "same register; skipped (pass force to post it anyway)")
                         row["reply_comment_completed"] = DONE
                     elif apply:
                         comment.reply(reply_text)

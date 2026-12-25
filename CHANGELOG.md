@@ -44,6 +44,8 @@
   says to try again. Before, the message was only "Error executing tool". A sign-in that ends partway through says so, too.
 - **A tool that made its change and then failed says so.** Some tools change a file and then read it back. If the reading
   failed, the error could be taken to mean that nothing had happened.
+- **Two people applying the same register at once no longer post a reply twice** (#560). `apply_comment_actions` reads each
+  thread again just before posting, and skips a reply that somebody posted while it ran. A gap of a moment remains.
 - **`comments_by_cell` reports a lost connection** instead of answering that a cell has no comments.
 - **`apply_comment_actions` no longer says "nothing was changed" about a row whose answer was lost.** It says the row may
   have been done, and that running it again won't post the same reply twice.
