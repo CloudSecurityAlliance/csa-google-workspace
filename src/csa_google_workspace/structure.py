@@ -135,12 +135,16 @@ def _paragraph(paragraph: dict, at: dict[str, Any]) -> Block:
     elements = paragraph.get("elements", [])
     text = "".join((e.get("textRun") or {}).get("content", "") for e in elements)
     bullet = paragraph.get("bullet")
+    floating = [*paragraph.get("positionedObjectIds", []),
+                *(i for some in paragraph.get("suggestedPositionedObjectIds", {}).values()
+                  for i in some.get("objectIds", []))]
     return Block(
         "paragraph", text=text[:MAX_TEXT], shortened=len(text) > MAX_TEXT,
         style=(paragraph.get("paragraphStyle") or {}).get("namedStyleType"),
         list_level=None if bullet is None else bullet.get("nestingLevel", 0),
-        objects=tuple({"kind": _object(key, e[key]), "start": e.get("startIndex", 0)}
-                      for e in elements for key in e if key not in _NOT_OBJECTS), **at)
+        objects=(*({"kind": "floating_image", "start": at["start"]} for _ in floating),
+                 *({"kind": _object(key, e[key]), "start": e.get("startIndex", 0)}
+                   for e in elements for key in e if key not in _NOT_OBJECTS)), **at)
 
 
 def _object(key: str, value: dict) -> str:

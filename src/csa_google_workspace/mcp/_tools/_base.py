@@ -154,6 +154,10 @@ def _recorded(fn, kwargs):
                 f"Google failed without saying whether it finished, so if this was a change it may have "
                 f"happened. Look before trying again: {e}")
         raise _refused(fn, started, e, ToolError(said)) from e
+    except exc.CsaWorkspaceError as e:
+        # Every other error of ours: too long, too many requests, a service switched off, and any added
+        # later. All were written for a person, and without this the SDK drops the message (#589).
+        raise _refused(fn, started, e, ToolError(str(e))) from e
     except ValueError as e:
         # The library raises plain ValueError for a bad argument value (an unknown
         # `order_by`, an empty query, `as_text(suggestions="maybe")`). Without this

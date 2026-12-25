@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from googleapiclient.errors import HttpError
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
@@ -47,6 +48,13 @@ def call(env=None, file=DOC, document=DOCUMENT, **args):
                         SHEET: {"id": SHEET, "name": "S", "mimeType": G + "spreadsheet"}}, documents={DOC: document})
     app = create_server(lambda: Workspace(PolicyBackend(fake, settings.policy)), settings=settings)
     return asyncio.run(app.call_tool("read_document_structure", {"fileId": file, **args})).structured_content
+
+
+def edit(backend, tool, **args):
+    backend.get_file_metadata = lambda *a, **k: {"id": DOC, "name": "D", "mimeType": G + "document"}
+    settings = settings_from_env({"CSA_GW_CAPABILITIES": "default,content.delete"})
+    app = create_server(lambda: Workspace(PolicyBackend(backend, settings.policy)), settings=settings)
+    return asyncio.run(app.call_tool(tool, {"fileId": DOC, **args}))
 
 
 def test_each_part_has_its_place_and_style():
@@ -102,6 +110,20 @@ def test_a_long_document_comes_in_pieces_and_none_is_missed():
         seen, at = seen + out["blocks"], out["next"]
         assert out["count"] == len(whole)
     assert seen == whole
+
+
+def test_a_later_piece_is_refused_if_the_document_changed_in_between():
+    assert call(startAt=2, revisionId="rev-9")["blocks"][0]["start"] == 9
+    with pytest.raises(ToolError, match="changed since.*startAt 0"):
+        call(startAt=2, revisionId="rev-8")
+
+
+def test_floating_images_are_reported():
+    held = para(5, "text\n")
+    held["paragraph"].update(positionedObjectIds=["a"], suggestedPositionedObjectIds={"suggest.1": {
+        "objectIds": ["b", "c"]}})
+    (block,) = call(document={"tabs": [tab("t.0", "One", [held])]})["blocks"]
+    assert block["objects"] == [{"kind": "floating_image", "start": 5}] * 3 and block["suggested"] is True
 
 
 def test_long_text_is_shortened_and_says_so():
@@ -196,14 +218,29 @@ def test_a_page_number_and_a_page_count_are_told_apart(kind, name):
 def test_an_edit_can_be_tied_to_the_revision_its_position_came_from(tool, args, suggest, revision):
     service = Mock()
     service.docs.documents().batchUpdate().execute.return_value = {"replies": [{}]}
-    backend = ApiBackend(service)
-    backend.get_file_metadata = lambda *a, **k: {"id": DOC, "name": "D", "mimeType": G + "document"}
-    settings = settings_from_env({"CSA_GW_CAPABILITIES": "default,content.delete"})
-    app = create_server(lambda: Workspace(PolicyBackend(backend, settings.policy)), settings=settings)
-    asyncio.run(app.call_tool(tool, {"fileId": DOC, "suggest": suggest, "revisionId": revision, **args}))
+    edit(ApiBackend(service), tool, suggest=suggest, revisionId=revision, **args)
     control = service.docs.documents().batchUpdate.call_args.kwargs["body"].get("writeControl", {})
     assert control == {**({"writeMode": "SUGGEST"} if suggest else {}),
                        **({"requiredRevisionId": revision} if revision else {})}
+
+
+@pytest.mark.parametrize("suggest", [False, True])
+@pytest.mark.parametrize("tool, args", [("insert_text", {"text": "a", "index": 1}),
+                                        ("delete_range", {"startIndex": 1, "endIndex": 2})])
+def test_an_edit_from_an_old_position_is_refused_and_not_tried_again(tool, args, suggest):
+    service = Mock()
+    execute = service.docs.documents().batchUpdate().execute
+    execute.side_effect = HttpError(Mock(status=400, reason=""), json.dumps({"error": {
+        "message": "The required revision ID 'x' does not match the latest revision."}}).encode())
+    with pytest.raises(ToolError, match="Google rejected the request.*latest revision"):
+        edit(ApiBackend(service), tool, suggest=suggest, revisionId="x", **args)
+    assert execute.call_count == 1
+    fake = FakeBackend({DOC: {}}, documents={DOC: DOCUMENT})
+    with pytest.raises(ToolError, match="latest revision"):
+        edit(fake, tool, suggest=suggest, revisionId="x", **args)
+    assert not fake._writes
+    edit(fake, tool, suggest=suggest, revisionId="rev-9", **args)
+    assert len(fake._writes) == 1
 
 
 def test_places_never_overlap():

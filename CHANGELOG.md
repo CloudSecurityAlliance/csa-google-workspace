@@ -19,6 +19,12 @@
 - **`insert_text` and `delete_range` take a `revisionId`** (#588). Google then refuses the edit if the document has changed
   since the position was read, instead of editing the wrong place.
 
+### Fixed
+- **A refusal always says why** (#589). A comment that was too long, too many requests, and a Google service that is
+  switched off all came back as "Error executing tool", with the reason left out.
+- The advice for replacing a passage now inserts the new text before deleting the old, so that a failure half-way leaves
+  both texts, not neither (#588).
+
 ## 2026-12-25 — v0.58.0 (formulas, what changed, shared drives by name, older versions)
 
 Four new things to read. Every mode has them, no existing tool loses anything, and nobody needs to sign in again.

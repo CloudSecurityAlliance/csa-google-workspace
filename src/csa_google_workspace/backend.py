@@ -201,7 +201,12 @@ class FakeBackend:
         return {"revisionId": "rev-1", **self.get_document(file_id, "SUGGESTIONS_INLINE"),
                 "suggestions": copy.deepcopy(self._suggestion_threads.get(file_id, []))}
 
+    def _refuse_if_changed(self, file_id, revision_id):
+        if revision_id and revision_id != self._documents.get(file_id, {}).get("revisionId"):
+            raise exc.ApiError(400, "", "The required revision ID does not match the latest revision.")
+
     def docs_suggest(self, file_id, requests, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id)
         self._writes.append((file_id, "docs-suggest", requests))
         reply = self._replace_all_text_reply(file_id, requests)
         if not any(r.get("replaceAllText", {}).get("occurrencesChanged", 1) for r in reply["replies"]):
@@ -522,6 +527,7 @@ class FakeBackend:
         tabs.remove(tab)
 
     def docs_delete_range(self, file_id, start, end, tab_id=None, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id)
         self._writes.append(("docs_delete_range", file_id, start, end, tab_id))
 
     def list_file_labels(self, file_id):
@@ -652,6 +658,7 @@ class FakeBackend:
         return {"replies": replies}
 
     def docs_batch_update(self, file_id, requests, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id)
         self._writes.append((file_id, "docs", requests))
         return self._replace_all_text_reply(file_id, requests)
 
@@ -793,8 +800,8 @@ class ApiBackend:
 
     @staticmethod
     def _if_unchanged(revision_id):
-        """Google refuses the write if the document has changed since that revision. It gives a revision only
-        to people who can edit."""
+        """Google refuses the write if the document has changed since that revision. It gives none to people
+        who can only view."""
         return {"requiredRevisionId": revision_id} if revision_id else {}
 
     def docs_suggest(self, file_id, requests, revision_id=None):
