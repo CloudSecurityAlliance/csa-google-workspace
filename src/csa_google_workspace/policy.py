@@ -408,6 +408,9 @@ _GATES: dict[str, Gate] = {
     # an entire drive and every file in it, which makes them the broadest control this library
     # could touch and the last one it should be able to change.
     "get_drive": READS_LISTING,
+    # Names every drive the person can see, so it is refused when reading is limited to some files. `get_drive`
+    # isn't: it needs an id, which comes from a file that may be read or from the person.
+    "list_drives": READS_LISTING,
     "get_label_definition": READS_LISTING,
     "search_files": READS_LISTING,
     "list_comments": READS_FILE,
@@ -670,6 +673,11 @@ class PolicyBackend:
                                 name, file_id, gate.access)
                     raise self._denied(name, file_id, gate.access, scope)
 
+            if name == "list_drives" and not scope.all_files:
+                raise exc.AccessError(
+                    "listing shared drives is refused: this server may read only certain files, and drive names would "
+                    "show what is outside them. An operator can change CSA_GW_ALLOWLIST_READ. It cannot be "
+                    "changed from here.")
             unchecked = self._check_folder(name, args, kwargs)
             result = inner(*args, **kwargs)
             if unchecked and (kwargs.get(_PLACES[name]) or unchecked & set(result.get("parents") or [])):

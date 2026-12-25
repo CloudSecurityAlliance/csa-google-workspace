@@ -336,6 +336,17 @@ class SharedDriveOut(TypedDict):
     detail: str
 
 
+class SharedDriveItemOut(TypedDict):
+    drive_id: str
+    name: str | None
+
+
+class SharedDrivesOut(TypedDict):
+    drives: list[SharedDriveItemOut]
+    count: int                        # how many match, which may be more than are listed
+    detail: str
+
+
 class NotesOut(TypedDict):
     notes: list[NoteOut]
     count: int
@@ -956,6 +967,18 @@ def shared_drive_out(d: Any) -> SharedDriveOut:
             "admin_managed_restrictions": d.admin_managed_restrictions,
             "download_restricted_for_readers": d.download_restricted_for_readers,
             "download_restricted_for_writers": d.download_restricted_for_writers}
+
+
+def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:
+    shown = drives[:limit]
+    if not drives:
+        detail = ("No shared drive matches. Only the ones this person is a member of are listed, so one may exist "
+                  "that they can't see.")
+    elif len(shown) < len(drives):
+        detail = f"Showing {len(shown)} of {len(drives)}. Give part of the name, or raise `limit`."
+    else:
+        detail = f"{len(drives)} shared drive(s)."
+    return {"drives": [{"drive_id": d.id, "name": d.name} for d in shown], "count": len(drives), "detail": detail}
 
 
 def notes_out(notes: list) -> NotesOut:

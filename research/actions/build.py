@@ -148,7 +148,7 @@ HAVE = {  # action -> tool(s) here
     "files.listLabels": "list_labels", "permissions.list": "get_file_permissions",
     "permissions.create": "share_file", "permissions.update": "update_file_permission",
     "permissions.delete": "unshare_file", "accessproposals.list": "list_access_proposals",
-    "accessproposals.resolve": "resolve_access_proposal", "drives.get": "get_shared_drive",
+    "accessproposals.resolve": "resolve_access_proposal", "drives.get": "get_shared_drive", "drives.list": "list_shared_drives",
     "comments.list": "list_comments, export_comments, comments_by_cell", "comments.get": "get_comment",
     "comments.create": "create_comment", "comments.update": "edit_comment", "comments.delete": "delete_comment",
     "replies.create": "reply_comment, resolve_comment, reopen_comment, apply_comment_actions",

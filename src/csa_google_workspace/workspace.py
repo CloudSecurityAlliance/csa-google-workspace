@@ -85,6 +85,14 @@ class Workspace:
         """
         return SharedDrive.from_api(self._backend.get_drive(drive_id))
 
+    def shared_drives(self, name: str | None = None) -> list[SharedDrive]:
+        """The shared drives this person can see, by name. `name` is any part of one, in any case. Their
+        restrictions are not included: use `shared_drive` for one drive's."""
+        wanted = (name or "").strip().casefold()
+        found = [SharedDrive.from_api(d) for d in self._backend.list_drives()]
+        return sorted((d for d in found if wanted in (d.name or "").casefold()),
+                      key=lambda d: (d.name or "").casefold())
+
     def open(self, file_id_or_url: str) -> Document:
         file_id = parse_file_id(file_id_or_url)
         meta = self._backend.get_file_metadata(file_id)

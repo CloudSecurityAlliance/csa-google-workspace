@@ -68,6 +68,7 @@ ARGS: dict[str, dict] = {
     # normal answer for an ordinary user asking about a drive they are not a member of, and the
     # one a smoke test can actually stage.
     "get_shared_drive":      {"driveId": DRIVE},
+    "list_shared_drives":    {},
     "export_comments":       {"fileId": DOC},
     # `query=` rather than `fileIds=`, because the query path is the one a caller
     # reaches for first; the id path is covered in test_work_handoff_inventory.py

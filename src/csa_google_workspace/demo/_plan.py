@@ -83,6 +83,11 @@ def account_opening() -> list[Step]:
              "this server can hold sharing and trashing rights over every file the credential "
              "reaches - a wrong-account token should be caught before it acts, not after.",
              group="account"),
+        Step("list_shared_drives", lambda s: {"limit": 1},
+             "Count the shared drives you can see",
+             "Names are matched by any part, so a drive can be found without knowing its id. It is refused when "
+             "this server may read only certain files.",
+             optional=True, group="account"),
         Step("describe_configuration", lambda s: {},
              "Ask the server what it is allowed to do",
              "Every refusal later is explained by this. It reports the version, the OS, which "

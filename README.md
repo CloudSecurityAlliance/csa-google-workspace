@@ -62,7 +62,7 @@ suggestions (make, read, accept, reject). See
 [`CHANGELOG.md`](./CHANGELOG.md); design and phased plans under
 [`docs/superpowers/`](./docs/superpowers/).
 
-**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **62
+**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **63
 tools**, so an AI client can read documents, triage and write comments, and edit content through
 the library. Content writes landed in 0.13.0 and reading Docs suggestions in 0.20.0, so the server now
 reaches everything the library does. Install with the `[mcp]` extra; see below.
@@ -547,7 +547,7 @@ Five more things worth knowing:
   moves.
 - **`search_files` results are filtered** to the read scope, not just made unopenable. A file
   outside it must not be *named* either, or search becomes a way to enumerate what the policy
-  excludes.
+  excludes. `list_shared_drives` is refused for the same reason.
 - **An attempted-but-broken list fails closed.** One bad line, or a list with no usable entries,
   is a hard error and never a quiet fallback to unrestricted access. This is the narrow, true form
   of the "fails closed" claim; it does **not** extend to an unset variable — see the first bullet.
@@ -624,12 +624,12 @@ guess — and so the model can explain a refusal instead of retrying it:
 Allowlist *reasons* are deliberately absent from all three: they are written for whoever
 reviews the configuration and may name people or unannounced work.
 
-**Tools** — 62, each with structured output and read-only/destructive annotations
+**Tools** — 63, each with structured output and read-only/destructive annotations
 (`tests/test_readme_tools.py` keeps this list equal to what the server actually registers):
 
 | | |
 |---|---|
-| **Find** | `search_files` · `list_recent_files` · `get_file_metadata` · `get_file_permissions` · `export_file_inventory` — the last one is the *work-handoff* question: a dated table of every file one person edited or commented on |
+| **Find** | `search_files` · `list_recent_files` · `list_shared_drives` · `get_file_metadata` · `get_file_permissions` · `export_file_inventory` — the last one is the *work-handoff* question: a dated table of every file one person edited or commented on |
 | **Read** | `read_file_content` · `read_range` · `download_file_content` · `save_file` · `list_revisions` · `list_slides` · `comments_by_cell` · `list_suggestions` · `list_notes` — the last one is a *different annotation type*: no author, no thread, not repliable, not resolvable |
 | **Introspection** | `describe_configuration` · `describe_output_contract` — the second reports the **shape** results take: both result vocabularies (**open**, and they gain members), the export column list, and which of the two text renderings each tool returns. Call it before pinning anything about a payload, and again after upgrading |
 | **Google-side controls** (read-only) | `list_protected_ranges` · `get_file_restrictions` · `get_shared_drive` — **what Google will refuse**, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds *every* client; our own gates bind only our own calls. Read-only by construction: there is no write counterpart and no capability that enables one |
@@ -798,9 +798,9 @@ Counting rather than claiming, because the table below is long enough to be misc
 
 | | Google's server | Claude's connector | **csa-google-workspace** |
 |---|---|---|---|
-| MCP tools | 8 | 11 | **62** |
+| MCP tools | 8 | 11 | **63** |
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
-| Tools they do not have | — | — | **51** |
+| Tools they do not have | — | — | **52** |
 
 **Every tool either of them shipped then is here**, under the same name.
 The ones they did not have include comment tools, five content-write tools,
@@ -857,7 +857,7 @@ Hosted platforms — **Composio, Klavis AI, Pipedream, Zapier** — wrap the sam
 
 **Two of these are bigger than this project, and it is worth saying which.**
 `taylorwilsdon` covers 12+ Google services with 3095★ and enterprise auth (service accounts,
-Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 62 — Shared Drives,
+Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 63 — Shared Drives,
 revisions, Sheets formatting, Slides authoring, PDF ingestion, Calendar. If you want breadth,
 those are the answer and this is not.
 
