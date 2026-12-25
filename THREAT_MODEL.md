@@ -81,6 +81,8 @@ the link, a whole organisation, or somebody outside the account's own. What rema
 - The folder is checked just before the change. Somebody can share it more widely afterwards.
 - "Outside" is judged by the domain of the address, so a second domain of the same organisation counts as outside. For a
   service account, which only the Python library can use, everybody is outside.
+- At a public mail service, everybody else is outside. A service missing from the list in `_folder_sharing.py` is taken for
+  an organisation, so strangers there would count as colleagues. Workspace accounts are not affected.
 
 ### What the v0.56 audit changed (2026-12-23)
 

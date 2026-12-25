@@ -63,7 +63,7 @@ def _who(grant: dict, me: str) -> str | None:
         return "anyone with the link"
     if grant.get("type") == "domain":
         same = organisation and _domain(grant.get("domain")) == organisation
-        return f"everyone in {organisation}" if same else outside
+        return f"everyone in {organisation}" if same else "a whole organisation or audience"
     address = str(grant.get("emailAddress") or "").lower()
     if address and (address == me or _domain(address) == organisation):
         return None

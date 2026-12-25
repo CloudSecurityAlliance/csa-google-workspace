@@ -395,7 +395,7 @@ saved there; it replaces a saved `CSA_GW_PROFILE` or `CSA_GW_CAPABILITIES`. In o
 that would open the file to anyone with the link, a whole organisation, or somebody outside yours. Folders shared with
 named colleagues or a group in your organisation are allowed, and so is a move or copy that gives nobody new access. "Your
 organisation" means addresses at the same domain as the signed-in account, so a colleague at a second domain counts as
-outside. If Google won't say who can open the folder, the file is put there and the result says it couldn't be checked.
+outside. With a personal address such as gmail.com, everybody else does. If Google won't say who can open the folder, the file is put there and the result says it couldn't be checked.
 
 If `CSA_GW_CAPABILITIES` or `CSA_GW_PROFILE` is also set, it comes first and the mode is ignored; the server says
 so. `CSA_GW_READ_ONLY=1` comes before all of them.

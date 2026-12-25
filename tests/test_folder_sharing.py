@@ -89,7 +89,7 @@ class TestAWidelySharedFolder:
 
     @pytest.mark.parametrize("who, says", [
         (LINK, "anyone with the link"), (EVERYONE, "everyone in example.org"),
-        (OUTSIDER, "somebody outside example.org"), (OTHER_ORG, "somebody outside example.org")])
+        (OUTSIDER, "somebody outside example.org"), (OTHER_ORG, "a whole organisation or audience")])
     def test_says_who_would_gain_access_without_naming_a_person(self, who, says):
         with pytest.raises(exc.ReadOnlyError) as refused:
             PLACE["copy"](files(Drive(folder=[who])))
@@ -154,16 +154,15 @@ class TestEverydayFolders:
         with pytest.raises(exc.ReadOnlyError, match="somebody else"):
             PLACE["create"](files(Drive(folder=[mine, other], me=f"me@{service}")))
 
-    @pytest.mark.parametrize("call", [
-        lambda f: f.create("New", "document"), lambda f: f.copy("src", parent_id="root"),
-        lambda f: f.update("src", name="Renamed"),
-        lambda f: f.update("src", remove_parent_id="dst")])
-    def test_no_folder_means_no_extra_request(self, call):
+    @pytest.mark.parametrize("call, looked", [
+        (lambda f: f.create("New", "document"), []), (lambda f: f.copy("src", parent_id="root"), ["root"]),
+        (lambda f: f.update("src", name="Renamed"), []), (lambda f: f.update("src", remove_parent_id="dst"), [])])
+    def test_no_folder_means_no_extra_request(self, call, looked):
         drive = Drive()
         drive._permissions["root"] = [ME]
         drive._files["root"] = {"id": "root", "mimeType": FOLDER}
         call(files(drive))
-        assert drive.looked in ([], ["root"])
+        assert drive.looked == looked
 
 
 class TestWhatTheyAlreadyHad:
