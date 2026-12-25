@@ -41,8 +41,8 @@ So the surface with the weaker feedback loop gets the stronger promise.
 capability silently changes what an existing configuration permits, so it is a breaking change
 even though no name changed. `tests/test_policy_matrix.py` exists to make that visible.
 
-**Profile membership is NOT covered.** `reader` / `commenter` / `editor` / `full` are curated
-sets and may be recurated — as they were in v0.21.0, when the line was redrawn on
+**Profile and mode membership is NOT covered.** `reader` / `commenter` / `editor` / `full` and
+`safe` / `work` / `admin` are curated sets and may be recurated — as they were in v0.21.0, when the line was redrawn on
 *recoverability*. A recuration is announced in the CHANGELOG and gets a minor version at
 minimum. If you need an exact set, name capabilities explicitly with
 `CSA_GW_CAPABILITIES`, which is a complete list rather than a delta precisely so it cannot

@@ -41,15 +41,11 @@ What to expect while it is pre-1.0.0:
 
 Practical advice, none of it hypothetical:
 
-- **Nothing is off by default, and an unconfigured install has your full Drive reach.** All
-  eleven capabilities are on and both allowlists permit every file; **narrowing is what you
-  configure** — [start here](#which-one-to-reach-for). That is coherent because a capability
-  enabled here is not a permission granted (every call runs as you, against Drive's own ACLs),
-  but it does mean a default install adds no bound of its own. `CSA_GW_READ_ONLY=1` is the one
-  variable that changes the most for the least effort.
-  *(This bullet said the opposite — "every destructive capability is off until an operator names
-  it, and the file allowlists fail closed" — for the eleven releases after v0.31.0 reversed it.
-  Found by an external correctness review, 2026-09-01, as RR-003.)*
+- **A new install starts in Work mode, on every file you can reach.** It can edit, trash, and delete
+  tabs and comments. It cannot share. Choose the [mode](#modes) when you install, and
+  [limit which files it may change](#which-one-to-reach-for). Every call runs as you, against Drive's
+  own permissions, so no mode can do more than you can. `CSA_GW_READ_ONLY=1` is the one variable that
+  changes the most for the least effort.
 - **`apply_comment_actions` defaults to a dry run.** Read what it says it would do before passing
   `apply`. This posts under your name to a document your colleagues are reading.
 - **Try the write path on a document you can afford to break first.** Then use it in anger.
@@ -260,6 +256,8 @@ In order. Most installs need only the first, and each line is independently usef
 | Want | Set | Why this one |
 |---|---|---|
 | **triage / read and report only** | `CSA_GW_READ_ONLY=1` | The strongest and simplest. The guarantee is *which credential exists* — a separate token cache and `.readonly` OAuth scopes — not which code path runs, so there is no write authority to reach even if something else is misconfigured |
+| **add things, never change what exists** | `CSA_GW_MODE=safe` | New files, copies, comments and replies |
+| **share files too** | `CSA_GW_MODE=admin` | Work mode, the default, leaves sharing out |
 | **comment, but never edit the document** | `CSA_GW_PROFILE=commenter` | Additive only; a resolve leaves a visible reply |
 | **edit, but never share or destroy history** | `CSA_GW_PROFILE=writer` | Everything *recoverable*. Drive's own Editor cannot share either |
 | **one capability off an otherwise-right profile** | `CSA_GW_CAPABILITIES=…` | An explicit **complete** list, not a delta, so it reviews like code |
@@ -340,19 +338,17 @@ This library needs full `drive` scope by design — it opens arbitrary files the
 `drive.file` cannot reach (`SECURITY.md`, *Scope breadth*). Having given up Google's upstream
 enforcement, it owes you an equivalent, and these are it.
 
-**Everything is on out of the box; narrowing is what you configure.** That is deliberate, and
-the reason it is coherent rather than a shrug: **a capability enabled here is not a permission
-granted.** Every call still runs as you, against Google's own ACLs — `organizer` on a file where
-you are merely a Commenter still cannot edit it, because the API returns 403 and nothing here
-changes that. This is a ceiling *below* Drive's, never an expansion of it, so "everything on"
-means *subtract nothing; let Drive decide*.
+**A new install starts in Work mode, on every file you can reach.** A capability enabled here is not a
+permission granted: every call still runs as you, against Google's own permissions. `admin` on a file where
+you are only a Commenter still cannot edit it, because Google refuses it.
 
 | Variable | Bounds | Unset | Narrow it when |
 |---|---|---|---|
 | `CSA_GW_ALLOWLIST_READ` | which files may be **read** | **every file** | you want the agent seeing less than you can — a project, a working set |
 | `CSA_GW_ALLOWLIST_MODIFY` | which files may be **changed, added to or deleted** | **every file** | almost always. This is the one worth a short explicit list — see below |
-| `CSA_GW_PROFILE` | **what kind** of mutation, by name — see the table below | everything on | you want an unattended run acting as a commenter rather than as yourself |
-| `CSA_GW_CAPABILITIES` | the same, as an explicit list. Overrides the profile | see profile | a profile is nearly right and you need one capability off |
+| `CSA_GW_MODE` | **what kind** of change: `safe`, `work` or `admin` — see below | **`work`** | you want it only to add things (`safe`), or also to share (`admin`) |
+| `CSA_GW_PROFILE` | the same, by Google's role names. Overrides the mode | the mode decides | you want an unattended run acting as a commenter rather than as yourself |
+| `CSA_GW_CAPABILITIES` | the same, as an explicit list. Overrides both | the mode decides | a profile is nearly right and you need one capability off |
 | `CSA_GW_READ_ONLY=1` | the blunt one — no writes, and narrower OAuth scopes | writes are **on** | you want the narrowest possible posture in one variable |
 | `CSA_GW_LOCAL_READ` / `CSA_GW_LOCAL_WRITE` | whether registers may be read from, and registers and downloads (`save_file`) written to, **this machine** | on | your data-handling policy says review material stays inside the client. **Not a disclosure control** — the model can read the same content through other tools |
 | `CSA_GW_FLAVOUR` | which **tool surface** to publish — `full` (default), `google`, `claude` | `full` | you want a drop-in for one of the vendor servers: those tools and no others, **advertised as well as allowed** |
@@ -381,7 +377,25 @@ comment in a file you read is the attacker's input, and the modify allowlist is 
 the blast radius. `READ="*"` with a short, explicit `MODIFY` is a coherent posture. The reverse
 is not, and `*` on both is the configuration this section exists to talk you out of.
 
-**Profiles**, so "what may this install do?" has a short answer:
+#### Modes
+
+Pick one when you install. Each includes the one before it:
+
+| Mode | May |
+|---|---|
+| `safe` | read, and add: a new file, a copy, a comment or a reply. Nothing that exists is changed |
+| **`work`** (the default) | the above, plus edit content, delete tabs and ranges, resolve, edit and delete comments, and rename, move and trash files |
+| `admin` | the above, plus share files, change or remove access, answer access requests and protect ranges |
+
+For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it for you. In other clients, set
+`CSA_GW_MODE` in the server's `env` block. A refused action says which mode allows it.
+
+**Moving a file can change who sees it**, because it takes on its new folder's access. Work mode can move files.
+
+If `CSA_GW_CAPABILITIES` or `CSA_GW_PROFILE` is also set, it comes first and the mode is ignored; the server says
+so. `CSA_GW_READ_ONLY=1` comes before all of them.
+
+**Profiles** are the finer-grained version, for an install that should act like a particular Drive role:
 
 **These are Google Drive's own roles, named as the Drive API names them** — so the word in your
 configuration is the word `get_file_permissions` returns, and you are not holding two models.
@@ -429,8 +443,7 @@ would be a named default for *"which of your files an agent may change"*.
 Each is a ceiling and none can widen another: a capability that is off cannot be reached by
 listing a file, and a file outside `MODIFY` cannot be reached by enabling a capability.
 
-**Nothing is required.** Install it and it works, with the same reach you have. If that is what
-you want, there is no configuration section for you.
+**Nothing is required.** Install it and it works in Work mode, on every file you can reach.
 
 **A worked example of narrowing**, for an unattended job that should comment on two documents
 and change nothing else:
@@ -536,7 +549,6 @@ Five more things worth knowing:
 - **An attempted-but-broken list fails closed.** One bad line, or a list with no usable entries,
   is a hard error and never a quiet fallback to unrestricted access. This is the narrow, true form
   of the "fails closed" claim; it does **not** extend to an unset variable — see the first bullet.
-  *(Both of these bullets asserted the pre-v0.31.0 model until 2026-09-01, RR-003.)*
 - **Folders are not supported yet** and a folder URL is rejected loudly rather than silently
   matching nothing. The reasons are involved enough to be written down — see `TODO.md`,
   *"Folders in the allowlist"*.
@@ -625,7 +637,7 @@ reviews the configuration and may name people or unannounced work.
 | **Suggestions** (Docs) | `accept_suggestion` 🔒 · `reject_suggestion` — make one with `suggest=true` on `replace_text`, `insert_text`, `append_text` or `delete_range`. Accepting costs `content.delete`, because accepting a suggested deletion removes the text |
 | **Destroy structure** 🔒 | `delete_range` · `delete_tab` · `delete_document_tab` — `content.delete`. Separate from `content.write` because these reach what editing cannot: removing a tab or a Docs range. **Not a general "destruction" bound** — see the note below |
 | **Create** | `create_file` · `copy_file` |
-| **File lifecycle** 🔒 | `update_file` · `trash_file` · `share_file` · `update_file_permission` · `unshare_file` — each **on by default**, each still needing its capability *and* the file in the modify allowlist |
+| **File lifecycle** 🔒 | `update_file` · `trash_file` · `share_file` · `update_file_permission` · `unshare_file` — renaming, moving and trashing are on in Work mode, the default; sharing needs Admin. Each still needs its capability *and* the file in the modify allowlist |
 | **Access requests** | `list_access_proposals` · `resolve_access_proposal` 🔒 — answering "can I have access?"; approving is sharing, so it costs `file.share` |
 | **Classification** | `list_labels` — Drive labels resolved to names. **Read-only by construction**: the write scope is never requested |
 | **The server itself** | `describe_configuration` · `preview_allowlist` · `read_server_resource` · `authenticate` · `auth_status` · `whoami` · `report_a_problem` · `demonstration_plan` |
@@ -798,7 +810,7 @@ The ones they did not have include comment tools, five content-write tools,
 **Counting tools is the wrong way to compare these three**, though, and that row is here mainly
 to retire the question. The Google and Claude counts are from **2026-08**, ours is current; Google's servers
 have grown since, and the next section says how. What an operator should look at is what can change, share or destroy a file:
-`update_file`, `share_file`, `trash_file`. They exist here and are **on by default**; each needs its
+`update_file`, `share_file`, `trash_file`. All three exist here, and Work mode, the default, leaves out sharing; each needs its
 capability and the file listed for modify, and either can be switched off
 ([#82](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/82)). *Having* a
 tool and *being permitted to call it* are separate facts in this server, and that is the
@@ -971,7 +983,7 @@ change their comments.
 ⁶ Creates Google-native files — Doc, Sheet, deck or folder — with an optional **Markdown** body
 that Drive converts into real headings, lists and tables. Not arbitrary media upload: Google's
 `drive.files.create` takes bytes, and this does not.
-⁷ Present, and **on by default** — narrowing is what an operator configures (v0.31.0). Each needs
+⁷ Present. `file.update` is on in Work mode, the default; `file.share` needs Admin. Each needs
 its own capability (`file.update`, `file.share`) *and* the file listed for modify, so an allowlist
 bounds them even when the capability is on.
 
@@ -982,10 +994,6 @@ Drive's bin holds a trashed file for 30 days for its owner to restore — so bot
 recipient took is not, so it is **`organizer`** only. Drive draws the same line — its own Editor
 cannot share either.
 
-*(This footnote said "off in every profile but `full`" and that the "default `editor` profile
-cannot rename, share or trash anything". All three parts were wrong by v0.31.0: nothing is off by
-default, there is no default profile, and `writer` may rename and trash. It also contradicted the
-profile table above it in this same file.)*
 ⁸ `list_suggestions` returns them as objects; `read_file_content(suggestions="accepted")`
 renders what the document would say. Neither changes the document: `accept_suggestion` and
 `reject_suggestion` do (v0.56).

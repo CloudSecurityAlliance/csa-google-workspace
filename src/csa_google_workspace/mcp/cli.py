@@ -8,13 +8,15 @@ exactly one verb, and the parsing must not be the interesting part of this file.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
 
+from ..policy import MODES
 from . import _logging
-from ._config import WorkspaceProvider, settings_from_env, startup_warnings
+from ._config import MODE_VAR, WorkspaceProvider, mode_ignored, settings_from_env, startup_warnings
 from .server import create_server
 
 USAGE = """usage: csa-google-workspace-mcp [login [--force]]
@@ -25,6 +27,7 @@ USAGE = """usage: csa-google-workspace-mcp [login [--force]]
   demo            create real files and walk every operation, narrated
   demo --auto     the same, unattended - it is also the end-to-end test
   configure       write a working Claude Desktop config (absolute path + policy)
+  configure --mode safe   the same, and choose the mode: safe, work or admin
   configure --print   show the JSON without writing anything
   describe        print the EFFECTIVE policy - what this install may actually do
   --version       print the installed version and exit
@@ -38,6 +41,11 @@ environment:
                          consent is cached separately (token.readonly.json), so a
                          read-write token will NOT be reused - log in again with this
                          set. Your read-write token is left untouched.
+  CSA_GW_MODE            what this install is for. Each includes the one before it:
+                         safe   read, and add: new files, copies, comments, replies
+                         work   also edit, delete tabs and comments, rename, move, trash
+                         admin  also share files and change who has access
+                         UNSET MEANS work. The next two settings come before it.
   CSA_GW_PROFILE         a named capability set, using Drive's OWN role names:
                          reader | commenter | writer | fileOrganizer | organizer.
                          reader may change nothing; commenter may comment, reply and
@@ -46,14 +54,11 @@ environment:
                          and deleting comments and deleting content, which Google gives
                          no way to undo; organizer adds sharing. `editor` and `full` are
                          accepted as aliases of writer and organizer.
-                         UNSET MEANS NO PROFILE - not a safe middle. See below.
+                         UNSET MEANS CSA_GW_MODE DECIDES.
   CSA_GW_CAPABILITIES    which mutations are permitted - the complete list, not a delta.
-                         UNSET MEANS EVERYTHING IS ON: all eleven capabilities,
-                         including the four Google gives no way to undo (comment.edit,
-                         comment.delete, content.delete, file.share). Narrowing is what
-                         you configure. Tokens: any capability name, plus `default`,
-                         `all`, `none`.
-                           default,file.trash          the usual set, plus trashing
+                         UNSET MEANS CSA_GW_MODE DECIDES. Tokens: any capability
+                         name, plus `default` (what work mode allows), `all`, `none`.
+                           default,file.share          work mode, plus sharing
                            comment.create,comment.reply  exactly these two
                            none                        no mutation at all
   CSA_GW_ALLOWLIST_READ    which files may be READ
@@ -123,11 +128,25 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         # absolute path) for months, which asked the user to know their own home directory and
         # hand-edit shared JSON. This writes it instead.
         from ._desktop import SERVER_KEY, config_path, configure, launch_command
-        rest = argv[1:]
-        show_only = bool(rest) and rest[0] in ("--print", "--dry-run", "-n")
-        if rest and not show_only:
-            print(f"unknown argument: {rest[0]}\n\n{USAGE}", file=sys.stderr)
+        parser = argparse.ArgumentParser(prog="csa-google-workspace-mcp configure", add_help=False,
+                                         allow_abbrev=False, exit_on_error=False)
+        parser.add_argument("--print", "--dry-run", "-n", action="store_true", dest="show_only")
+        parser.add_argument("--mode", type=str.lower, choices=list(MODES))
+        try:
+            options, unknown = parser.parse_known_args(argv[1:])
+        except argparse.ArgumentError as e:
+            print(f"{e}\nThe modes are {', '.join(MODES)}.", file=sys.stderr)
             return 2
+        if unknown:
+            print(f"unknown argument: {unknown[0]}\n\n{USAGE}", file=sys.stderr)
+            return 2
+        show_only = options.show_only
+        if options.mode:
+            env = {**env, MODE_VAR: options.mode}
+            settings = settings_from_env(env)
+        ignored = mode_ignored(settings)
+        if ignored:
+            print(ignored, file=sys.stderr)
         command, how = launch_command()
         try:
             result = configure(env=env, dry_run=show_only)
@@ -162,17 +181,13 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
                   f"({', '.join(carried)}) - Claude Desktop has no shell, so this is the "
                   f"only place it reads them", file=out)
         else:
-            # This told the operator the OPPOSITE of runtime behaviour, at the moment they
-            # set the server up - "nothing is reachable until you set CSA_GW_ALLOWLIST_READ"
-            # when in fact everything is. Found as RR-003, 2026-09-01. A wrong sentence in a
-            # file nobody opens is a defect; a wrong sentence printed during setup is somebody
-            # believing they are scoped when they are not.
+            # A wrong sentence here is somebody believing they are scoped when they are not (RR-003).
             print("no CSA_GW_* variables set here, so none were carried - Desktop will use "
-                  "THE DEFAULTS, WHICH ARE OPEN: every capability on, and both allowlists "
-                  "permitting every file this account can reach. Narrowing is what you "
-                  "configure - set CSA_GW_READ_ONLY=1 for the narrowest useful posture, or "
-                  "CSA_GW_PROFILE / CSA_GW_ALLOWLIST_MODIFY to scope it. Run `describe` to "
-                  "see what an install actually permits.", file=out)
+                  "the defaults: Work mode, on every file this account can reach. It can edit, "
+                  "trash and delete tabs and comments; sharing is off. Choose with "
+                  "`configure --mode safe`, `work` or `admin`, limit the files with "
+                  "CSA_GW_ALLOWLIST_MODIFY, or set CSA_GW_READ_ONLY=1 for no changes at all. "
+                  "Run `describe` to see what an install actually permits.", file=out)
         print("restart Claude Desktop for this to take effect", file=out)
         return 0
     if argv and argv[0] == "demo":

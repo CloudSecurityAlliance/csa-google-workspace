@@ -112,7 +112,7 @@ class TestTheDefaultInstallIsToldWhatIsEnabled:
     def test_a_default_install_gets_a_capability_line(self):
         settings = settings_from_env({})
         assert settings.capability_source == "default", "the premise of this test"
-        assert any("capabilities" in line for line in startup_warnings(settings))
+        assert any("Capabilities on" in line for line in startup_warnings(settings))
 
     def test_it_names_every_enabled_capability_rather_than_counting_them(self):
         text = "\n".join(self.notice())
@@ -124,16 +124,16 @@ class TestTheDefaultInstallIsToldWhatIsEnabled:
     def test_the_irreversible_ones_are_called_out_separately(self):
         text = "\n".join(self.notice())
         assert "CANNOT BE UNDONE" in text
-        for capability in IRREVERSIBLE:
+        for capability in IRREVERSIBLE & settings_from_env({}).policy.enabled:
             assert capability in text, capability
 
     def test_a_narrowed_install_does_not_get_the_default_line(self):
-        # The line says "ALL … by default". Saying it when the operator narrowed the set
+        # The line says "the default". Saying it when the operator narrowed the set
         # would be the RR-003 failure again: reporting a posture that is not in force.
         for env in ({"CSA_GW_PROFILE": "commenter"},
                     {"CSA_GW_CAPABILITIES": "comment.reply"}):
             text = "\n".join(self.notice(env))
-            assert "by default" not in text, env
+            assert "the default" not in text, env
 
 
 # --- #313: a refusal is logged by TYPE, never by message --------------------------------

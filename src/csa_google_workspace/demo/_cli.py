@@ -69,9 +69,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         from_env = False
     # UNATTENDED SHARING MUST BE EXPLICIT. `--auto` sets `confirm=None`, so an environment value
     # would grant a real person access to real files with nobody in the loop and nothing asked -
-    # and `file.share` has been on by default since v0.31.0, so the step is reachable on an
-    # unconfigured install. An interactive run still honours the variable, because there the
-    # confirmation prompt IS the check (CODX-2026-09-01-02).
+    # and the step is reachable on any install in Admin mode. An interactive run still honours
+    # the variable, because there the confirmation prompt IS the check (CODX-2026-09-01-02).
     #
     # Dropped rather than refused: the share step skips cleanly on an empty address, so an
     # existing unattended run keeps working and simply stops sharing. Exiting non-zero would

@@ -12,6 +12,19 @@
 
 ## Unreleased
 
+### Changed: read this before upgrading
+- **Sharing is off until you turn it on** (#570). An install with no settings used to be able to do everything. It now
+  starts in **Work** mode, which does everything except share files or change who has access. If you share files through
+  this server, set `CSA_GW_MODE=admin`.
+- **`default` inside `CSA_GW_CAPABILITIES` means Work mode's set**, so it no longer includes `file.share`. A list that also
+  names `file.share` is not affected, and neither is an install that sets `CSA_GW_PROFILE`.
+- The Python library is not changed.
+
+### Added
+- **`CSA_GW_MODE`: `safe`, `work` or `admin`** (#570). `safe` reads and adds things (new files, copies, comments, replies) and
+  changes nothing that exists. `configure --mode safe` writes the choice into Claude Desktop's settings. The server says
+  which mode it is in, and a refused action names the mode that allows it.
+
 ### Fixed
 - **A change is sent to Google only once** (#566). If the connection dropped before Google answered, the network library
   sent the request again by itself, so a comment, row, file or sharing email could be made twice while the tool reported
