@@ -1,5 +1,7 @@
 """A document's parts and where each one is (#588)."""
 import asyncio
+import json
+from pathlib import Path
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -114,15 +116,60 @@ def test_a_request_that_makes_no_sense_is_refused(args):
 
 def test_a_viewer_gets_no_revision_and_is_told():
     out = call(document={"tabs": [tab("t.0", "One", [para(1, "x\n")])]})
-    assert out["revision_id"] is None and "can't edit" in out["detail"]
+    assert out["revision_id"] is None and "only view" in out["detail"]
 
 
-def test_positions_count_suggested_text(monkeypatch):
+def test_google_picks_the_view_because_a_viewer_is_refused_the_inline_one(monkeypatch):
     asked = []
     real = FakeBackend.get_document
     monkeypatch.setattr(FakeBackend, "get_document", lambda s, i, mode=None: asked.append(mode) or real(s, i, mode))
     call()
-    assert asked == ["SUGGESTIONS_INLINE"]
+    assert asked == [None]
+
+
+@pytest.mark.parametrize("mode, says", [("SUGGESTIONS_INLINE", False), ("PREVIEW_WITHOUT_SUGGESTIONS", True)])
+def test_it_says_when_suggested_text_is_not_counted(mode, says):
+    assert ("suggested text" in call(document={**DOCUMENT, "suggestionsViewMode": mode})["detail"]) is says
+
+
+def test_an_entry_in_the_contents_is_not_taken_for_the_heading():
+    contents = {"startIndex": 1, "endIndex": 10, "tableOfContents": {"content": [para(2, "Budget\n")]}}
+    doc = {"revisionId": "r", "tabs": [tab("t.0", "One", [contents, para(10, "Budget\n", "HEADING_1")])]}
+    out = call(document=doc, find="Budget")
+    assert out["matches"] == [{"start": 10, "end": 16}] and [b["start"] for b in out["blocks"]] == [10]
+    assert "1 more" in out["detail"] and "contents" in out["detail"]
+    assert [(b["start"], b["in_contents"]) for b in call(document=doc)["blocks"]] == [(1, True), (2, True), (10, False)]
+
+
+def test_a_suggested_table_row_or_cell_is_marked_and_so_is_what_it_holds():
+    def table(where):
+        cells = [{"content": [para(23, "a\n")]}, {"content": [para(26, "b\n")]}]
+        row, whole = {"tableCells": cells}, {"rows": 1, "columns": 2}
+        {"table": whole, "row": row, "cell": cells[0]}[where]["suggestedDeletionIds"] = ["suggest.2"]
+        doc = [{"startIndex": 20, "endIndex": 40, "table": {**whole, "tableRows": [row]}}]
+        return [b["suggested"] for b in call(document={"tabs": [tab("t.0", "One", doc)]})["blocks"]]
+    assert table("table") == [True, True, True] and table("row") == [True, True, True]
+    assert table("cell") == [True, True, False]
+
+
+def test_every_thing_google_can_put_in_a_paragraph_is_reported():
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    kinds = [k for k, v in api["ParagraphElement"]["properties"].items() if "$ref" in v and k != "textRun"]
+    assert "dropdown" in kinds
+    for kind in [*kinds, "somethingNew"]:
+        doc = {"tabs": [tab("t.0", "One", [para(1, "x", extra=[{"startIndex": 2, "endIndex": 3, kind: {}}])])]}
+        (one,) = call(document=doc)["blocks"][0]["objects"]
+        assert one["start"] == 2 and (one["kind"] == "other") is (kind == "somethingNew"), kind
+
+
+def test_places_never_overlap():
+    doc = {"tabs": [tab("t.0", "One", [para(1, "=====\n")])]}
+    assert call(document=doc, find="==")["matches"] == [{"start": 1, "end": 3}, {"start": 3, "end": 5}]
+
+
+def test_a_very_common_phrase_gives_the_first_places_and_says_how_many_there_are():
+    out = call(document={"tabs": [tab("t.0", "One", [para(1, "a " * 700)])]}, find="a")
+    assert len(out["matches"]) == 500 and out["match_count"] == 700 and "first 500 of 700" in out["detail"]
 
 
 def test_a_spreadsheet_is_refused_and_the_read_list_is_kept():

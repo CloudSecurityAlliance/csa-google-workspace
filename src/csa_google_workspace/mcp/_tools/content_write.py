@@ -335,12 +335,13 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
 
         Use this before `insert_text` or `delete_range`, which need a position. NEVER COUNT CHARACTERS YOURSELF:
         pass `find` with the exact text, and `matches` gives where it starts and ends. `find` looks in the body
-        only, and matches capitals exactly.
+        only, and matches capitals exactly. It leaves out
+        the table of contents, which repeats every heading; `in_contents` marks those parts.
 
         Positions:
           - `end` is one past the last character, and a paragraph's text includes its line break. To add text at
             the end of a paragraph, insert at `end - 1`.
-          - They count suggested text too, and an emoji is two.
+          - They count suggested text too, unless `detail` says otherwise. An emoji is two.
           - A header, a footer and each footnote counts from its own start: check `segment`. `insert_text` and
             `delete_range` reach the body only.
           - EVERY EDIT MOVES WHAT COMES AFTER IT, by you or by anybody. Read again after each one, or make several

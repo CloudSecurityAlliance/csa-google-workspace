@@ -9,11 +9,13 @@ from . import _anchoring
 from . import exceptions as exc
 
 MAX_TEXT = 500
-MAX_BLOCKS = 500
+MAX_BLOCKS = MAX_MATCHES = 500
 # The parts of a paragraph that aren't text -> what we call them.
 _OBJECTS = {"inlineObjectElement": "image", "person": "person", "richLink": "file_link", "dateElement": "date",
             "footnoteReference": "footnote", "pageBreak": "page_break", "columnBreak": "column_break",
-            "horizontalRule": "horizontal_rule", "equation": "equation", "autoText": "page_number"}
+            "horizontalRule": "horizontal_rule", "equation": "equation", "autoText": "page_number",
+            "dropdown": "dropdown"}
+_NOT_OBJECTS = {"startIndex", "endIndex", "textRun"}
 _SEGMENTS = (("headers", "header"), ("footers", "footer"), ("footnotes", "footnote"))
 
 
@@ -29,7 +31,8 @@ class Block:
     shortened: bool = False
     style: str | None = None
     list_level: int | None = None               # 0 is the outermost; None when it isn't a list item
-    suggested: bool = False                     # part of it is a suggestion nobody has decided on
+    suggested: bool = False                     # all or part of it is a suggestion nobody has decided on
+    in_contents: bool = False                   # an entry in the table of contents, not the heading it names
     rows: int | None = None
     columns: int | None = None
     cell: dict[str, int] | None = None          # which table and cell it is in
@@ -41,11 +44,13 @@ class Block:
 
 @dataclass(frozen=True, repr=False)
 class Structure:
-    revision_id: str | None                     # None when this person can't edit the document
+    revision_id: str | None                     # None when this person can only view the document
     tab_id: str | None
     tab_ids: tuple[str, ...]
     blocks: tuple[Block, ...]
     matches: tuple[tuple[int, int], ...] | None = None
+    in_contents: int = 0                        # how many matches were left out for being in the contents
+    counts_suggestions: bool = True             # False when Google showed the document without them
 
     def __repr__(self) -> str:
         return f"Structure({len(self.blocks)} block(s))"
@@ -64,12 +69,22 @@ def read(document: dict, tab_id: str | None = None, find: str | None = None) -> 
     for key, name in _SEGMENTS:
         for segment_id, segment in (part.get(key) or {}).items():
             blocks += [replace(b, segment=name, segment_id=segment_id) for b in _blocks(segment.get("content", []))]
-    matches = None
+    matches, left_out = None, 0
     if find is not None:
-        matches = tuple((a, b) for where, a, b in _anchoring.find_in_doc(document, find) if where == tab_id)
+        contents = [(b.start, b.end) for b in blocks if b.kind == "table_of_contents"]
+        places: list[tuple[int, int]] = []
+        for where, start, end in _anchoring.find_in_doc(document, find):
+            if where != tab_id or (places and start < places[-1][1]):       # overlaps the one before
+                continue
+            if any(a <= start < b for a, b in contents):
+                left_out += 1
+            else:
+                places.append((start, end))
+        matches = tuple(places)
         blocks = [b for b in blocks if b.segment == "body" and b.kind == "paragraph"
                   and any(b.start < end and start < b.end for start, end in matches)]
-    return Structure(document.get("revisionId"), tab_id, ids, tuple(blocks), matches)
+    inline = document.get("suggestionsViewMode", "SUGGESTIONS_INLINE") == "SUGGESTIONS_INLINE"
+    return Structure(document.get("revisionId"), tab_id, ids, tuple(blocks), matches, left_out, inline)
 
 
 def _tabs(document: dict) -> Iterator[tuple[str | None, dict]]:
@@ -80,10 +95,13 @@ def _tabs(document: dict) -> Iterator[tuple[str | None, dict]]:
     return walk(document["tabs"]) if document.get("tabs") else iter([(None, document)])
 
 
-def _blocks(content: list, cell: dict[str, int] | None = None) -> Iterator[Block]:
+def _blocks(content: list, inside: dict[str, Any] | None = None) -> Iterator[Block]:
+    """`inside` is what a part takes from the table or contents holding it."""
+    inside = {"cell": None, "suggested": False, "in_contents": False, **(inside or {})}
     for el in content:
         # Google leaves out a start of 0.
-        at: dict[str, Any] = {"start": el.get("startIndex", 0), "end": el.get("endIndex", 0), "cell": cell}
+        at = {**inside, "start": el.get("startIndex", 0), "end": el.get("endIndex", 0)}
+        at["suggested"] = inside["suggested"] or _suggested(el)
         if "paragraph" in el:
             yield _paragraph(el["paragraph"], at)
         elif "table" in el:
@@ -91,10 +109,15 @@ def _blocks(content: list, cell: dict[str, int] | None = None) -> Iterator[Block
             yield Block("table", rows=table.get("rows"), columns=table.get("columns"), **at)
             for r, row in enumerate(table.get("tableRows", [])):
                 for c, one in enumerate(row.get("tableCells", [])):
-                    yield from _blocks(one.get("content", []), {"table_start": at["start"], "row": r, "column": c})
+                    marked = inside["suggested"] or any(_marked(part) for part in (table, row, one))
+                    yield from _blocks(one.get("content", []), {
+                        **inside, "suggested": marked,
+                        "cell": {"table_start": at["start"], "row": r, "column": c}})
         elif "tableOfContents" in el:
-            yield Block("table_of_contents", **at)
-            yield from _blocks(el["tableOfContents"].get("content", []), cell)
+            contents = el["tableOfContents"]
+            yield Block("table_of_contents", **{**at, "in_contents": True})
+            yield from _blocks(contents.get("content", []), {
+                **inside, "suggested": inside["suggested"] or _marked(contents), "in_contents": True})
         else:
             yield Block("section_break" if "sectionBreak" in el else "other", **at)
 
@@ -107,13 +130,17 @@ def _paragraph(paragraph: dict, at: dict[str, Any]) -> Block:
         "paragraph", text=text[:MAX_TEXT], shortened=len(text) > MAX_TEXT,
         style=(paragraph.get("paragraphStyle") or {}).get("namedStyleType"),
         list_level=None if bullet is None else bullet.get("nestingLevel", 0),
-        suggested=_suggested(paragraph),
-        objects=tuple({"kind": name, "start": e.get("startIndex", 0)} for e in elements
-                      for key, name in _OBJECTS.items() if key in e), **at)
+        objects=tuple({"kind": _OBJECTS.get(key, "other"), "start": e.get("startIndex", 0)}
+                      for e in elements for key in e if key not in _NOT_OBJECTS), **at)
+
+
+def _marked(node: dict) -> bool:
+    """Google marks a suggestion with a field named `suggested...` on whatever it touches."""
+    return any(key.startswith("suggested") and value for key, value in node.items())
 
 
 def _suggested(node: Any) -> bool:
-    """Google marks a suggestion with a field named `suggested...` on whatever it touches."""
+    """Whether this, or anything in it, is marked."""
     if isinstance(node, dict):
-        return any((key.startswith("suggested") and bool(value)) or _suggested(value) for key, value in node.items())
+        return _marked(node) or any(_suggested(value) for value in node.values())
     return isinstance(node, list) and any(_suggested(item) for item in node)

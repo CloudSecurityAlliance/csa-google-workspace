@@ -14,6 +14,7 @@ from typing import Any, TypedDict
 
 from .. import _context, _export
 from ..comments import ANCHOR_FILE
+from ..structure import MAX_MATCHES
 from . import _untrusted
 
 
@@ -428,7 +429,8 @@ class BlockOut(TypedDict):
     shortened: bool                      # `text` was cut; `start` and `end` still cover all of it
     style: str | None                    # Google's name: NORMAL_TEXT, TITLE, HEADING_1 ...
     list_level: int | None               # 0 is the outermost; null when it isn't a list item
-    suggested: bool                      # part of it is a suggestion nobody has decided on
+    suggested: bool                      # all or part of it is a suggestion nobody has decided on
+    in_contents: bool                    # an entry in the table of contents, not the heading it names
     rows: int | None
     columns: int | None
     cell: CellPlaceOut | None
@@ -442,10 +444,11 @@ class PlaceOut(TypedDict):
 
 class StructureOut(TypedDict):
     file_id: str
-    revision_id: str | None              # what the positions belong to; null when this person can't edit
+    revision_id: str | None              # what the positions belong to; null when this person can only view
     tab_id: str | None
     tab_ids: list[str]
-    matches: list[PlaceOut] | None       # null when `find` wasn't given
+    matches: list[PlaceOut] | None       # null when `find` wasn't given; the first 500
+    match_count: int | None              # how many there are in all
     blocks: list[BlockOut]
     count: int                           # how many blocks there are in all
     next: int | None                     # give as `startAt` to carry on; null at the end
@@ -1050,8 +1053,8 @@ def shared_drive_out(d: Any) -> SharedDriveOut:
 def _block_out(b: Any) -> BlockOut:
     return {"kind": b.kind, "start": b.start, "end": b.end, "segment": b.segment, "segment_id": b.segment_id,
             "text": b.text, "shortened": b.shortened, "style": b.style, "list_level": b.list_level,
-            "suggested": b.suggested, "rows": b.rows, "columns": b.columns, "cell": b.cell,
-            "objects": list(b.objects)}
+            "suggested": b.suggested, "in_contents": b.in_contents, "rows": b.rows, "columns": b.columns,
+            "cell": b.cell, "objects": list(b.objects)}
 
 
 def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureOut:
@@ -1060,10 +1063,18 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
     if s.matches is not None:
         says = [f"Found {len(s.matches)} time(s)." if s.matches else
                 "That text is not in the body of this tab. Spacing or a quote mark may differ."]
+        if len(s.matches) > MAX_MATCHES:
+            says = [f"Showing the first {MAX_MATCHES} of {len(s.matches)} places. Give a longer phrase."]
+        if s.in_contents:
+            says.append(f"{s.in_contents} more in the table of contents, left out because editing there doesn't "
+                        "change the heading.")
+    if not s.counts_suggestions:
+        says.append("Google showed the document without suggested text, so these positions don't count it.")
     if s.revision_id is None:
-        says.append("Google gave no revision, which means this person can't edit the document.")
+        says.append("Google gave no revision, which means this person can only view the document.")
     return {"file_id": file_id, "revision_id": s.revision_id, "tab_id": s.tab_id, "tab_ids": list(s.tab_ids),
-            "matches": None if s.matches is None else [{"start": a, "end": b} for a, b in s.matches],
+            "matches": None if s.matches is None else [{"start": a, "end": b} for a, b in s.matches[:MAX_MATCHES]],
+            "match_count": None if s.matches is None else len(s.matches),
             "blocks": [_block_out(b) for b in shown],
             "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
 

@@ -65,7 +65,7 @@ Earlier drafts called this a *TypeScript* MCP server and *comments-only* — bot
 - `permissions.py` — `Permission` + `PermissionsMixin` (`doc.permissions`). A uniform Drive concern, so a mixin — the same shape as `CommentsMixin`.
 - `access_proposals.py` — **v0.33.0**: `AccessProposal` + `AccessProposalsMixin`. Answering *"can I have access?"* — the OWNER's side, since the API has `get`/`list`/`resolve` and **no `create`**. `accept()`/`deny()` rather than `resolve(action=…)`, because Google's enum has an `ACTION_UNSPECIFIED` member and this repo has been bitten twice by that shape. **`request_message` is the sharpest untrusted input here**: free text from somebody with *no access to the file*, reaching a model deciding whether to grant them some.
 - `structure.py` — what a Doc is made of and where each part is (#588). Read-only. Positions come from Google's own numbers, never
-  from counting, and are read with suggestions inline, which is how Google counts when it writes.
+  from counting. Google picks the view: suggestions inline, or without them for a viewer, who is refused the inline one.
 - `changes.py` — what changed in Drive since a point (#583). Read-only. A page can be short or empty with more to come,
   and an entry isn't always an edit.
 - `revisions.py` — past versions of a file (#389). Read-only. A Google file's old version is read only through the export link Google gives, and
