@@ -125,6 +125,7 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "list_tabs": None,
     "list_document_tabs": None,
     "read_range": None,
+    "read_ranges": None,
     "add_tab": CONTENT_WRITE,
     "add_document_tab": CONTENT_WRITE,
     "insert_text": CONTENT_WRITE,

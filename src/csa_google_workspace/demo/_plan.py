@@ -258,6 +258,10 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                  "Cheaper and more precise than `read_file_content`, which renders every tab "
                  "of the workbook as text. Use it when you know where you are looking.",
                  group=kind),
+            Step("read_ranges", lambda s: {"fileId": s["spreadsheet_id"], "a1Ranges": ["A1:A3", "B1:B3"],
+                                           "show": "formulas"},
+                 "Read two ranges at once, showing formulas",
+                 "A number typed over a formula looks the same on screen. This is how to tell.", group=kind),
             Step("list_tabs", lambda s: {"fileId": s["spreadsheet_id"]},
                  "List the Sheet's tabs",
                  "Watch `hidden`: a hidden tab still exists, still holds data, and still "

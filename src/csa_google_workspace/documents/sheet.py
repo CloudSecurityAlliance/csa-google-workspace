@@ -1,6 +1,7 @@
 import logging
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from .. import _anchoring, _cellmap
 from .. import exceptions as exc
@@ -39,6 +40,22 @@ class Note:
     def __repr__(self) -> str:
         # Redacted like every model here: a note is document content and embedders log these.
         return f"Note(tab={self.tab!r}, cell={self.cell!r}, text_chars={len(self.text)})"
+
+
+# What to show -> Google's name for it.
+SHOW = {"displayed": "FORMATTED_VALUE", "raw": "UNFORMATTED_VALUE", "formulas": "FORMULA"}
+MAX_RANGES = 100
+
+
+@dataclass(repr=False)
+class RangeValues:
+    """One range's cells. `a1_range` is what Google read: it stops at the sheet's real edge."""
+    asked: str
+    a1_range: str
+    values: list[list[Any]]
+
+    def __repr__(self) -> str:           # cells are content, and a range can name a tab
+        return f"RangeValues({len(self.values)} row(s))"
 
 
 class Sheet(Document):
@@ -181,6 +198,18 @@ class Sheet(Document):
 
     def values(self, a1_range: str) -> list:
         return self._backend.get_values(self.id, a1_range)
+
+    def ranges(self, a1_ranges: list[str], *, show: str = "displayed") -> list[RangeValues]:
+        """Several ranges in one request, in the order asked. `show` is `displayed`, `raw` or `formulas`."""
+        if show not in SHOW:
+            raise ValueError(f"show must be one of {', '.join(SHOW)}")
+        if not 1 <= len(a1_ranges) <= MAX_RANGES or not all(r.strip() for r in a1_ranges):
+            raise ValueError(f"a1Ranges must hold 1 to {MAX_RANGES} ranges, none of them blank")
+        got = self._backend.get_ranges(self.id, a1_ranges, SHOW[show])
+        if len(got) != len(a1_ranges):   # they are matched by position, so never guess
+            raise ValueError(f"asked for {len(a1_ranges)} ranges and Google returned {len(got)}; try again")
+        return [RangeValues(asked, g.get("range", asked), g.get("values", []))
+                for asked, g in zip(a1_ranges, got, strict=True)]
 
     def _quote_tab(self, title: str) -> str:
         # In A1 notation a tab name may go unquoted only if it reads as a plain

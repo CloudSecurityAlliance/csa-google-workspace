@@ -96,6 +96,7 @@ class Backend(Protocol):
     def list_changes(self, marker: str, *, page_size: int = 100) -> JsonDict: ...
     def get_sheet_notes(self, file_id: str) -> JsonDict: ...
     def get_values(self, file_id: str, a1_range: str) -> list[list[Any]]: ...
+    def get_ranges(self, file_id: str, a1_ranges: list[str], render: str = "FORMATTED_VALUE") -> list[JsonDict]: ...
     def get_presentation(self, file_id: str) -> JsonDict: ...
     def docs_batch_update(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
     def sheets_values_update(self, file_id: str, a1_range: str, values: list[list[Any]],
@@ -358,7 +359,7 @@ class FakeBackend:
             return seeded
         self.get_file_metadata(file_id)              # NotFoundError for an unknown file
         if file_id in self._spreadsheets:
-            rows = [v for (fid, _), v in self._values.items() if fid == file_id]
+            rows = [v for key, v in self._values.items() if key[0] == file_id]
             flat = rows[0] if rows else []
             return "\n".join(",".join(str(c) for c in row) for row in flat).encode()
         if file_id in self._documents:
@@ -616,6 +617,11 @@ class FakeBackend:
 
     def get_values(self, file_id, a1_range):
         return copy.deepcopy(self._values.get((file_id, a1_range), []))
+
+    def get_ranges(self, file_id, a1_ranges, render="FORMATTED_VALUE"):
+        # Seed `values` with (file, range) for what is displayed, or (file, range, render) for the others.
+        return [{"range": r, "values": copy.deepcopy(self._values.get(
+            (file_id, r) if render == "FORMATTED_VALUE" else (file_id, r, render), []))} for r in a1_ranges]
 
     def get_presentation(self, file_id):
         return self._fixture(self._presentations, file_id, "presentation")
@@ -1372,6 +1378,13 @@ class ApiBackend:
         resp = _errors.call(self._services.sheets.spreadsheets().values()
                             .get(spreadsheetId=file_id, range=a1_range).execute)
         return resp.get("values", [])
+
+    def get_ranges(self, file_id, a1_ranges, render="FORMATTED_VALUE"):
+        """Several ranges in the order asked. One bad range fails the whole call (measured 2026-12-25)."""
+        return _errors.call(self._services.sheets.spreadsheets().values().batchGet(
+            spreadsheetId=file_id, ranges=list(a1_ranges), valueRenderOption=render,
+            # Otherwise a date is a count of days since 1899. Google ignores this for displayed values.
+            dateTimeRenderOption="FORMATTED_STRING").execute).get("valueRanges", [])
 
     def get_presentation(self, file_id):
         return _errors.call(self._services.slides.presentations().get(presentationId=file_id).execute)
