@@ -1,9 +1,12 @@
 """A change is sent to Google at most once, and a lost answer is reported as one (#566)."""
+import contextlib
 import json
 import re
 import socket
 import threading
+import time
 
+import google.auth.credentials
 import httplib2
 import pytest
 from google.oauth2.credentials import Credentials
@@ -115,6 +118,40 @@ def test_reconnecting_to_send_again_is_refused():
             again()
 
 
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_late_answer_is_never_given_to_the_next_request(method):
+    """After a timeout the connection must go: the old answer may still arrive on it."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    slow_was_read = threading.Event()
+
+    def serve(conn):
+        with conn:
+            while data := conn.recv(65536):
+                path = data.split(b" ")[1] if b" /" in data else b""
+                if path == b"/slow":
+                    slow_was_read.set()
+                    time.sleep(0.4)
+                if path:
+                    with contextlib.suppress(OSError):
+                        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s" % (len(path), path))
+
+    def accept():
+        with contextlib.suppress(OSError):
+            while True:
+                threading.Thread(target=serve, args=(listener.accept()[0],), daemon=True).start()
+    threading.Thread(target=accept, daemon=True).start()
+    url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+    client = SendOnceHttp()
+    client.timeout = 0.2
+    with pytest.raises(LostAnswerError):
+        client.request(url + "/slow", method)
+    assert slow_was_read.is_set()
+    time.sleep(0.4)
+    client.timeout = 5
+    assert client.request(url + "/next", "GET")[1] == b"/next"
+    listener.close()
+
+
 _SEE_OTHER = b"HTTP/1.1 303 See Other\r\nLocation: /there\r\nContent-Length: 0\r\n\r\n"
 
 
@@ -217,12 +254,20 @@ def test_a_mistake_of_ours_is_not_dressed_up_as_a_network_problem():
             _errors.call(_raises(error))
 
 
-def test_a_scopeless_service_account_still_gets_its_scopes(monkeypatch):
-    asked = []
-    monkeypatch.setattr("csa_google_workspace._services.with_scopes_if_required",
-                        lambda creds, scopes: asked.extend(scopes) or creds)
-    assert ServiceRegistry(Credentials(token="t")).drive
-    assert any(s.endswith("/auth/drive") for s in asked)
+def test_a_service_account_without_scopes_still_gets_them():
+    class _Scopeless(google.auth.credentials.Scoped, google.auth.credentials.Credentials):
+        scopes_given = None
+        requires_scopes = property(lambda self: self.scopes_given is None)
+
+        def with_scopes(self, scopes, default_scopes=None):
+            made = _Scopeless()
+            made.scopes_given = scopes
+            return made
+
+        def refresh(self, request):
+            raise AssertionError("not needed")
+    used = ServiceRegistry(_Scopeless()).drive._http.credentials
+    assert any(s.endswith("/auth/drive") for s in used.scopes_given)
 
 
 # --- a tool made of several steps -------------------------------------------------------------------
@@ -248,6 +293,20 @@ def test_a_tool_that_changed_something_and_then_failed_says_so(fails):
     assert str(e.value) == "not found: gone"
 
 
+def test_a_mistake_of_ours_after_a_change_says_so_without_quoting_content():
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from csa_google_workspace.mcp._tools._base import _errors as wrap
+    backend = _backend(_Server([True]))
+
+    def a_tool():
+        backend.create_comment("F", "hello")
+        raise KeyError("a secret title")
+    with pytest.raises(ToolError, match="PARTLY DONE.*an unexpected KeyError") as e:
+        wrap(a_tool)()
+    assert "secret" not in str(e.value)
+
+
 @pytest.mark.parametrize("error", [exc.OutcomeUnknownError("look first"), exc.ConnectionProblemError("no route")])
 def test_the_person_sees_the_reason(error):
     from mcp.server.mcpserver.exceptions import ToolError
@@ -264,10 +323,6 @@ def _fake():
         def export_file(self, *args, **kwargs):
             raise exc.ConnectionProblemError("no route")
 
-        def get_file_metadata(self, file_id):
-            if file_id == "lost":
-                raise exc.ConnectionProblemError("no route")
-            return super().get_file_metadata(file_id)
     return _NoConnection(files={"S": {"id": "S", "name": "n",
                                       "mimeType": "application/vnd.google-apps.spreadsheet"}})
 
@@ -280,11 +335,10 @@ def test_a_lost_connection_is_not_reported_as_a_cell_without_comments():
         Workspace(backend).open("S").comments_by_cell("B11")
 
 
-def test_one_file_that_could_not_be_reached_does_not_lose_the_inventory():
+def test_a_comment_that_was_posted_is_not_reported_as_failed():
     from csa_google_workspace.workspace import Workspace
-    inventory = Workspace(_fake()).files.inventory(file_ids=["S", "lost"])
-    assert [u["detail"] for u in inventory.unreachable] == ["no route"]
-    assert len(inventory.rows) == 1
+    made = Workspace(_fake()).open("S").create_comment("why?")
+    assert made.content == "why?" and made.location is None
 
 
 # --- a batch of comment actions ---------------------------------------------------------------------
@@ -314,7 +368,7 @@ def test_a_row_whose_answer_was_lost_does_not_claim_nothing_changed(error):
     rows = [{"thread_id": thread, "reply_comment": "Fixed."}]
     first = apply_rows(document, rows, apply=True, force=False).rows[0]
     assert first.failed and "Nothing on this row was changed" not in first.detail
-    assert "may already be done" in first.detail and "checks the document first" in first.detail
+    assert "may be done in the document" in first.detail and "document is checked first" in first.detail
 
 
     # And the promise in that message is true: running it again doesn't post a second reply.
@@ -337,4 +391,26 @@ def test_a_forced_row_whose_answer_was_lost_says_to_look_first():
     thread = backend.create_comment("F", "a question")["id"]
     rows = [{"thread_id": thread, "reply_comment": "Fixed.", "reply_comment_completed": "TRUE"}]
     row = apply_rows(Workspace(backend).open("F"), rows, apply=True, force=True).rows[0]
-    assert "Look there first, and use force again only if" in row.detail and "is safe" not in row.detail
+    assert "use force again only if" in row.detail and "Re-run" not in row.detail
+
+
+def test_a_forced_reply_followed_by_a_failure_says_not_to_force_again():
+    from csa_google_workspace._apply import apply_rows
+    from csa_google_workspace.backend import FakeBackend
+    from csa_google_workspace.workspace import Workspace
+
+    class _CannotResolve(FakeBackend):
+        def create_reply(self, file_id, comment_id, content=None, action=None):
+            if action:
+                raise exc.OutcomeUnknownError("no usable answer")
+            return super().create_reply(file_id, comment_id, content, action)
+    backend = _CannotResolve(files={"F": {"id": "F", "name": "n",
+                                          "mimeType": "application/vnd.google-apps.document"}})
+    thread = backend.create_comment("F", "a question")["id"]
+    rows = [{"thread_id": thread, "reply_comment": "Fixed.", "resolve_comment": "TRUE"}]
+    row = apply_rows(Workspace(backend).open("F"), rows, apply=True, force=True).rows[0]
+    assert "ALREADY APPLIED on this row: replied" in row.detail and "WITHOUT force" in row.detail
+    assert "may be done in the document too" in row.detail and "Re-run" not in row.detail
+    # And that advice is right.
+    apply_rows(Workspace(backend).open("F"), rows, apply=True, force=False)
+    assert len(Workspace(backend).open("F").comments.get(thread).replies) == 1

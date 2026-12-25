@@ -41,7 +41,9 @@ class CommentsMixin:
         if self.read_only:
             raise exc.ReadOnlyError("workspace is read_only; cannot create a comment")
         d = self._backend.create_comment(self.id, content)
-        return self.comments._wrap(d)
+        # Without the locate hook: a comment made this way belongs to no cell, and in a Sheet the hook
+        # would download the workbook to find that out. If that failed, a posted comment would look failed.
+        return CommentCollection(self._backend, self.id, self.read_only)._wrap(d)
 
 
 class Document(CommentsMixin, PermissionsMixin, AccessProposalsMixin, LabelsMixin):

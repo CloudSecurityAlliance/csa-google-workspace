@@ -98,12 +98,15 @@ def _changes_kept_in_mind():
     with watching_changes() as done:
         try:
             yield
-        except (exc.CsaWorkspaceError, ValueError, ToolError) as e:
+        except Exception as e:
             if not done:
                 raise
+            # Our own mistakes too, by type only: their text can quote content (#313).
+            ours = isinstance(e, (exc.CsaWorkspaceError, ValueError, ToolError))
+            said = str(e) if ours else f"an unexpected {type(e).__name__}"
             raise _LaterStepFailed(
                 "PARTLY DONE. Google confirmed a change, and then a later step failed. Look at the file "
-                f"before trying again, or the change could be made twice. The later step said: {e}") from e
+                f"before trying again, or the change could be made twice. The later step said: {said}") from e
 
 
 @contextlib.contextmanager

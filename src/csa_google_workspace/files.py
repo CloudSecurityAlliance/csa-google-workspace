@@ -296,7 +296,7 @@ class FileCollection:
                 except exc.AccessError:
                     unreachable.append({"file_id": raw_id, "reason": _inventory.NO_ACCESS,
                                         "detail": "this account is not permitted to read it"})
-                except (exc.ApiError, exc.ConnectionProblemError) as e:
+                except exc.ApiError as e:
                     # Recorded rather than raised: one bad id must not lose the other 499
                     # rows. `_export`/`_apply` take the same line for the same reason.
                     unreachable.append({"file_id": raw_id, "reason": _inventory.FAILED,
@@ -312,7 +312,7 @@ class FileCollection:
                     continue           # a PDF or a folder has no Drive comments to read
                 try:
                     comments_by_file[ref.id] = list(workspace.open(ref.id).comments.all())
-                except (exc.NotFoundError, exc.AccessError, exc.ApiError, exc.ConnectionProblemError):
+                except (exc.NotFoundError, exc.AccessError, exc.ApiError):
                     # The file was listable and its comments were not. Not unreachable - the
                     # row is real - so the count stays blank and the caveat explains blank.
                     continue

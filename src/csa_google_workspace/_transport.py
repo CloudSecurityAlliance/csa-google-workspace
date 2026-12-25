@@ -71,6 +71,9 @@ class SendOnceHttp(httplib2.Http):
             response, content = super()._conn_request(conn, request_uri, method, body, headers)
         except Exception as e:
             # Everything: nothing of ours runs in there, and these failures share no base class.
+            # Closed first. Left open, a late answer to this request would be read as the answer to
+            # the next one. httplib2 closes it only for the timeout it recognises.
+            conn.close()
             unsent = (not once.sent if once else
                       isinstance(e, (httplib2.ServerNotFoundError, ConnectionRefusedError)))
             raise (NotSentError if unsent else LostAnswerError)(type(e).__name__) from e
