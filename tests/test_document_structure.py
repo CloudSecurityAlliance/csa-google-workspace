@@ -154,6 +154,37 @@ def test_the_advice_for_replacing_finds_the_old_text_again():
     app = create_server(lambda: None, settings=settings)
     text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "insert_text")
     assert "read again with `find`" in text and "hasn't moved" not in text and "NOT WITH `suggest=true`" in text
+    assert "whole document" in text
+    text = next(t.description for t in asyncio.run(app.list_tools()) if t.name == "replace_text")
+    assert "EVERY TAB" in text
+
+
+def test_find_in_another_tab_or_a_child_tab_gives_only_that_tabs_places():
+    child = tab("t.2", "Child", [para(1, "x Total\n")])
+    doc = {**DOCUMENT, "tabs": [DOCUMENT["tabs"][0], {**DOCUMENT["tabs"][1], "childTabs": [child]}]}
+    places = {i: [(m["start"], m["end"]) for m in call(document=doc, tabId=i, find="Total")["matches"]]
+              for i in ("t.1", "t.2")}
+    assert places == {"t.1": [(1, 6)], "t.2": [(3, 8)]}
+    assert call(document=doc)["tab_ids"] == ["t.0", "t.1", "t.2"]
+
+
+@pytest.mark.parametrize("tool, args", [("insert_text", {"text": "a", "index": 1}), ("read_document_structure", {}),
+                                        ("delete_range", {"startIndex": 1, "endIndex": 2})])
+def test_a_blank_revision_is_refused_not_taken_for_none(tool, args):
+    fake = FakeBackend({DOC: {}}, documents={DOC: DOCUMENT})
+    with pytest.raises(ToolError, match="revisionId"):
+        edit(fake, tool, revisionId=" ", **args)
+    assert not fake._writes
+
+
+@pytest.mark.parametrize("extra", [{}, {"revisionId": "r"}])
+def test_inserting_at_a_position_in_a_deck_is_refused_and_points_to_the_right_tool(extra):
+    fake = FakeBackend({DOC: {"id": DOC, "name": "P", "mimeType": G + "presentation"}})
+    settings = settings_from_env({})
+    app = create_server(lambda: Workspace(PolicyBackend(fake, settings.policy)), settings=settings)
+    with pytest.raises(ToolError, match="insert_slide_text"):
+        asyncio.run(app.call_tool("insert_text", {"fileId": DOC, "text": "a", "index": 1, **extra}))
+    assert not fake._writes
 
 
 def test_long_text_is_shortened_and_says_so():

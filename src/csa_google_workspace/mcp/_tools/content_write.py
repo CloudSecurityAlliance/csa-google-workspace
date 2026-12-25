@@ -81,7 +81,10 @@ def _suggesting(doc: Any, suggest: bool) -> dict[str, bool]:
 
 
 def _unchanged_since(revision_id: str | None) -> dict[str, str]:
-    return {"revision_id": revision_id} if revision_id else {}
+    """Blank is refused, not taken for "none given": that would drop the protection without a sign."""
+    if revision_id is not None and not revision_id.strip():
+        raise ValueError("revisionId must not be blank. Leave it out if there is none")
+    return {} if revision_id is None else {"revision_id": revision_id}
 
 
 def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> None:
@@ -90,6 +93,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
     def replace_text(fileId: str, find: str, replace: str, matchCase: bool = True,
                      suggest: bool = False) -> EditOut:
         """Replace every occurrence of `find` with `replace`, in a Doc or a Slides deck.
+
+        IN A DOC THAT MEANS EVERY TAB, headers, footers and footnotes too, not only the tab you read.
 
         The preferred way to edit: it needs no character offsets, so it cannot corrupt a
         document by being one index out. Returns how many occurrences changed — **zero is a
@@ -365,7 +370,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
             raise ValueError(f"limit must be between 1 and {MAX_BLOCKS}")
         doc = get_workspace().open(fileId)
         got = _require(doc, "structure", "reading the structure")(tabId, find=find)
-        if revisionId and revisionId != got.revision_id:
+        if _unchanged_since(revisionId) and revisionId != got.revision_id:
             raise exc.ConflictError("the document has changed since that revision, so earlier positions may be "
                                     "wrong. Read it again with startAt 0 and no revisionId.")
         out = structure_out(doc.id, got, startAt, limit)
@@ -475,19 +480,24 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         multi-tab document is a silent wrong answer — `list_document_tabs` tells you whether
         the document has more than one.
 
-        **TO REPLACE A PASSAGE,** use `replace_text` when its words appear once. Otherwise insert the new text
+        **TO REPLACE A PASSAGE,** `replace_text` changes every match in EVERY TAB, and `find` looks in one
+        tab's body only. So use it only when the words appear once in the whole document. Otherwise insert the new text
         at the passage's END (for a whole paragraph, `end - 1`, before its line break), then read again with `find`
         for the old text, check `around`, and `delete_range` with the position and revision FROM THAT ANSWER.
         Never reuse the first position: somebody may have typed above it. In that order a failure half-way
         leaves both texts, not neither. Name the same `tabId` throughout.
         NOT WITH `suggest=true`: Google merges a suggested insertion with a suggested deletion beside it, and
-        accepting can lose both. Use `replace_text` with `suggest=true` for that.
+        accepting can lose both. `replace_text` with `suggest=true` does it safely, in every place that matches.
 
         `suggest=true` writes it as a SUGGESTION instead: the document stays as it is until somebody
         accepts. Prefer it in a document other people own or are reviewing. Google Docs only.
 
         Requires `content.write`."""
         doc = get_workspace().open(fileId)
+        if not isinstance(doc, Doc):            # a deck has a method of this name that takes other things
+            raise exc.UnsupportedOperation(
+                f"nothing was changed: this edits Google Docs only, and this file is a {doc.type}. "
+                "For a deck, use `insert_slide_text`; for a spreadsheet, `update_cells`.")
         _require(doc, "insert_text", "text insertion")(
             text, index, tabId, **_suggesting(doc, suggest), **_unchanged_since(revisionId))
         where = f" in tab {tabId}" if tabId else ""

@@ -24,6 +24,9 @@
   switched off all came back as "Error executing tool", with the reason left out.
 - The advice for replacing a passage now inserts the new text before deleting the old, so that a failure half-way leaves
   both texts, not neither (#588).
+- `insert_text` on a slide deck is refused and points to `insert_slide_text`. It used to send its values to the wrong
+  places (#588).
+- `replace_text` now says that in a Doc it changes every tab, header, footer and footnote (#588).
 
 ## 2026-12-25 — v0.58.0 (formulas, what changed, shared drives by name, older versions)
 
