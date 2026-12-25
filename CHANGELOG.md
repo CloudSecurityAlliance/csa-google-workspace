@@ -12,7 +12,7 @@
 
 ## Unreleased
 
-## 2026-12-24 — v0.57.0 (safe, work and admin modes; a change is sent only once)
+## 2026-12-25 — v0.57.0 (safe, work and admin modes; a change is sent only once)
 
 ### Changed: read this before upgrading
 - **Sharing is off until you turn it on** (#570). An install with no settings used to be able to do everything. It now
