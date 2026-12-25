@@ -430,6 +430,7 @@ _GATES: dict[str, Gate] = {
     "get_spreadsheet": READS_FILE,
     "get_sheet_notes": READS_FILE,
     "get_values": READS_FILE,
+    "get_ranges": READS_FILE,
     "get_presentation": READS_FILE,
     # creation: nothing existing to damage, so not file-scoped. `copy_file` is the exception —
     # it reads a source, so that source must be in the READ scope. The copy it produces is a

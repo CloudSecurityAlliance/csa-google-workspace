@@ -407,6 +407,17 @@ class RangeOut(TypedDict):
     rows: int
 
 
+class RangeValuesOut(TypedDict):
+    asked: str
+    a1_range: str                                    # what was read: Google stops at the sheet's real edge
+    values: list[list[str | int | float | bool]]     # empty cells at the end of a row, or of the range, are left out
+    rows: int
+
+
+class RangesOut(TypedDict):
+    ranges: list[RangeValuesOut]                     # in the order asked
+
+
 class AllowlistEntryOut(TypedDict):
     file_id: str
     line: int

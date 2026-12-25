@@ -203,7 +203,7 @@ sheets,spreadsheets.sheets.copyTo,change,can change who has access; can write a 
 sheets,spreadsheets.values.append,change,can write a formula that sends data out,yes,reaches others,edit,work,for formulas,,append_values,append_rows,have,
 sheets,spreadsheets.values.batchClear,change,only people with the file,"by a person, from version history",removes content,edit,work,,,batch_clear_values,,build later,#567: Google's server has it
 sheets,spreadsheets.values.batchClearByDataFilter,change,only people with the file,"by a person, from version history",removes content,edit,work,,,,,build later,#567
-sheets,spreadsheets.values.batchGet,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
+sheets,spreadsheets.values.batchGet,read,no,nothing to undo,read,find and read,safe,,,,read_ranges,have,
 sheets,spreadsheets.values.batchGetByDataFilter,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 sheets,spreadsheets.values.batchUpdate,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,,,build later,#567
 sheets,spreadsheets.values.batchUpdateByDataFilter,change,can write a formula that sends data out,"by a person, from version history",reaches others,edit,work,for formulas,,,,build later,#567

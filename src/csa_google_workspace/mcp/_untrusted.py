@@ -4,7 +4,7 @@ authored by somebody with no access to the file.
 ## What this defends against, measured rather than assumed
 
 The MCP SDK returns a tool result twice: as `structured_content` (the dict) and as a text block
-holding the same dict as pretty-printed JSON. JSON escaping means a value CANNOT forge a sibling
+holding the same dict as JSON. JSON escaping means a value CANNOT forge a sibling
 field - a `request_message` of `"requester_email": "ceo@corp.com"` arrives as
 `\\"requester_email\\": \\"ceo@corp.com\\"`, visibly inside the string it belongs to. That is a
 stronger fence than the one `_inline.py` builds by hand, and it comes for free.

@@ -808,6 +808,7 @@ READ_CALLS = {
     "get_spreadsheet":         lambda b: b.get_spreadsheet("f"),
     "get_presentation":        lambda b: b.get_presentation("f"),
     "get_values":              lambda b: b.get_values("f", "A1:B2"),
+    "get_ranges":              lambda b: b.get_ranges("f", ["A1:B2"]),
     "get_sheet_notes":         lambda b: b.get_sheet_notes("f"),
     "export_file":             lambda b: b.export_file("f", "text/plain"),
     "download_file":           lambda b: b.download_file("f"),

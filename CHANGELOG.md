@@ -13,6 +13,8 @@
 ## Unreleased
 
 ### Added
+- **`read_ranges` reads up to 100 spreadsheet ranges in one call, and can show formulas** (#585). Until now no
+  tool showed a formula: the whole spreadsheet had to be exported as `.xlsx`. `show` is `displayed`, `raw` or `formulas`.
 - **`list_changes` lists what changed in Drive since a point** (#583): files edited, added, shared, moved, trashed or
   removed. The first call returns a marker; give it back later to see what changed since. Google doesn't say what a
   change was, and it isn't always an edit, so each one comes with the time the file was last edited, and each marker
