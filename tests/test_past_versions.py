@@ -84,7 +84,7 @@ def test_options_that_only_fit_the_current_version_are_refused(extra):
 
 
 def test_an_old_upload_has_no_text_to_read_here():
-    with pytest.raises(Exception, match="GOOGLE DOCS, SHEETS and SLIDES only.*the same revisionId"):
+    with pytest.raises(Exception, match="Google Docs, Sheets and Slides only.*the same revisionId"):
         call("read_file_content", fileId=UPLOAD, revisionId="0B1")
 
 
