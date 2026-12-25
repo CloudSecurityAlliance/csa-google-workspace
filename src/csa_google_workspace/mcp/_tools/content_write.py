@@ -519,7 +519,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
           {"updateParagraphStyle": {"range": {"startIndex": 1, "endIndex": 9, "tabId": "t.0"},
            "paragraphStyle": {"namedStyleType": "HEADING_1"}, "fields": "namedStyleType"}}
           {"insertTable": {"rows": 3, "columns": 2, "location": {"index": 9, "tabId": "t.0"}}}
-        An `update...` needs `fields`, naming what to change. A field named there without a value is RESET.
+        An `update...` needs `fields`, naming what to change. A field named there without a value is RESET, so `*`
+        is refused.
 
         Call `read_document_structure` first, for the positions and the `revision_id` FROM THE SAME ANSWER, which
         is `revisionId` here. Google refuses if the document has changed since.
@@ -570,7 +571,9 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         if not isinstance(doc, Doc):
             raise exc.UnsupportedOperation(
                 f"nothing was changed: this edits Google Docs only, and this file is a {doc.type}.")
-        _unchanged_since(revisionId)
+        if not revisionId.strip():
+            raise ValueError("revisionId is required: read the structure for it. If `revision_id` is null there, this "
+                             "person can't edit the document, or Google won't say what changed")
         return document_update_out(doc.id, requests, doc.update(requests, revisionId, suggest=suggest), suggest)
 
     @app.tool(annotations=DESTRUCTIVE)

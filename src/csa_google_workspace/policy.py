@@ -30,12 +30,11 @@ coverage so it fails in CI instead.
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import _folder_sharing
+from . import _folder_sharing, docs_edits
 from . import exceptions as exc
 from .allowlist import Entry, Listing
 
@@ -534,10 +533,6 @@ def _camel(kind: str) -> str:
     return first + "".join(word[:1].upper() + word[1:] for word in rest)
 
 
-# One address for a file and nothing after it that Google might read as another.
-_FILE_LINK = re.compile(r"https://(?:docs|drive)\.google\.com/\w+/d/([\w-]+)(?:/(?:edit|view))?")
-
-
 def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
     """The file each `insertRichLink` in a batch points to, or None when that isn't certain."""
     if name not in _BATCHES:
@@ -548,9 +543,7 @@ def _linked_files(name: str, args: tuple, kwargs: dict) -> list[str | None]:
             if _camel(kind) == "insertRichLink":
                 # Two spellings of one field, and we can't know which Google would use: not certain.
                 known = set(body or ()) <= {"location", "endOfSegmentLocation", "richLinkProperties"}
-                uri = ((body or {}).get("richLinkProperties") or {}).get("uri")
-                match = _FILE_LINK.fullmatch(uri) if known and isinstance(uri, str) else None
-                found.append(match[1] if match else None)
+                found.append(docs_edits.linked_file(body) if known else None)
     return found
 
 

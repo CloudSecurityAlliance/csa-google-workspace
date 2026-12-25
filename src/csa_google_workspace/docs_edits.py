@@ -1,12 +1,15 @@
 """Which of Google's kinds of document edit may be sent, and why the others may not (#591)."""
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 
 from . import exceptions as exc
 
 MAX_REQUESTS = 500
+# One address for a file and nothing after it that Google might read as another.
+_FILE_LINK = re.compile(r"https://(?:docs|drive)\.google\.com/\w+/d/([\w-]+)(?:/(?:edit|view))?")
 
 # What each did on Google, direct and as a suggestion: experiments/docs-edits/RESULTS.md.
 # A kind Google adds later is refused until somebody has looked at it and put it here or below.
@@ -87,12 +90,36 @@ def check(requests: list[dict[str, Any]]) -> None:
             if field not in FIELDS:
                 why = HELD_BACK.get(field, "it isn't a field this server knows. Names are exact, such as containsText")
                 raise exc.UnsupportedOperation(f"nothing was changed: request {i} has the field {field}, and {why}.")
-        if kind == "replaceAllText" and not isinstance((body.get("containsText") or {}).get("matchCase"), bool):
+        if "*" in str(body.get("fields", "")):
+            raise ValueError(f"nothing was changed: request {i} has * in `fields`, which resets everything it doesn't "
+                             "give. Name each field to change.")
+        if "tabsCriteria" in body and not _names_tabs(body["tabsCriteria"]):
+            raise ValueError(f"nothing was changed: request {i} must list `tabIds` in `tabsCriteria`, or leave "
+                             "`tabsCriteria` out to reach every tab.")
+        if kind == "insertRichLink" and linked_file(body) is None:
+            raise ValueError(f"nothing was changed: request {i} must link to a file in Drive, written as "
+                             "https://docs.google.com/document/d/ID/edit and nothing after it. For any other address, "
+                             "use updateTextStyle with a link.")
+        find = body.get("containsText")
+        if kind == "replaceAllText" and not (isinstance(find, dict) and isinstance(find.get("matchCase"), bool)):
             raise ValueError(f"nothing was changed: request {i} must give `matchCase` in `containsText`, true or "
                              "false. Without it Google ignores capitals, so replacing US would change because.")
         if kind == "deleteNamedRange" and set(body) != {"namedRangeId"}:
             raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
                              "`tabsCriteria`. A name reaches every range that has it, in every tab.")
+
+
+def linked_file(body: Any) -> str | None:
+    """The file an `insertRichLink` points to, or None when that isn't certain."""
+    link = body.get("richLinkProperties") if isinstance(body, dict) else None
+    uri = link.get("uri") if isinstance(link, dict) else None
+    match = _FILE_LINK.fullmatch(uri) if isinstance(uri, str) else None
+    return match[1] if match else None
+
+
+def _names_tabs(criteria: Any) -> bool:
+    ids = criteria.get("tabIds") if isinstance(criteria, dict) else None
+    return isinstance(ids, list) and bool(ids) and all(isinstance(i, str) and i.strip() for i in ids)
 
 
 def _fields(node: Any) -> Iterator[str]:

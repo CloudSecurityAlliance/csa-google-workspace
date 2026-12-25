@@ -55,7 +55,7 @@ def test_as_suggestions():
 @pytest.mark.parametrize("revision", ["", "  "])
 def test_a_revision_is_required(revision):
     backend = fake()
-    with pytest.raises(ToolError, match="revisionId"):
+    with pytest.raises(ToolError, match="revisionId is required"):
         call(backend, [BOLD], revision=revision)
     assert not backend._writes
 
@@ -199,19 +199,20 @@ def link(uri, **more):
     f"https://docs.google.com/document/d/{OPEN}/edit?id={SECRET}", "https://example.com/", "", None])
 def test_a_link_shows_the_files_title_so_the_file_must_be_readable(uri, suggest):
     backend = fake()
-    with pytest.raises(ToolError, match="title"):
-        call(backend, [link(uri)], LIMITED, suggest=suggest)
+    policed = PolicyBackend(backend, settings_from_env(LIMITED).policy)
+    with pytest.raises(exc.AccessError, match="title"):
+        (policed.docs_suggest if suggest else policed.docs_batch_update)(DOC, [link(uri)])
     assert not backend._writes
 
 
 def test_a_link_to_a_readable_file_is_fine():
     backend = fake()
     call(backend, [link(f"https://docs.google.com/document/d/{OPEN}/edit")], LIMITED)
-    call(backend, [link(f"https://drive.google.com/open?id={SECRET}")])
+    call(backend, [link(f"https://drive.google.com/file/d/{SECRET}/view")])
     assert len(backend._writes) == 2
     call(backend, [BOLD], LIMITED)
     with pytest.raises(ToolError, match="title"):
-        call(backend, [{"insertRichLink": {}}], LIMITED)
+        call(backend, [link(f"https://docs.google.com/document/d/{SECRET}/edit")], LIMITED)
 
 
 @pytest.mark.parametrize("method", ["docs_batch_update", "docs_suggest"])
@@ -222,7 +223,8 @@ def test_a_second_spelling_of_the_link_cannot_hide_behind_the_first(method):
     both = link(f"https://docs.google.com/document/d/{OPEN}/edit")
     both["insertRichLink"]["rich_link_properties"] = {"uri": f"https://docs.google.com/document/d/{SECRET}/edit"}
     for edit in (both, {"insert_rich_link": link(f"https://docs.google.com/document/d/{SECRET}/edit")["insertRichLink"]},
-                 {"insertRichLink": {"rich_link_properties": {"uri": "x"}}}):
+                 {"insertRichLink": {"rich_link_properties": {"uri": "x"}}}, {"insertRichLink": None},
+                 {"insertRichLink": {"richLinkProperties": "x"}}):
         with pytest.raises(exc.AccessError, match="title"):
             getattr(policed, method)(DOC, [edit])
     assert not backend._writes
@@ -235,6 +237,36 @@ def test_a_replacement_that_matched_nothing_says_so(suggest):
     assert out["made"] == [{"request": 1, "kind": "replaceAllText", "result": {"occurrencesChanged": 0}}]
     assert "request 1" in out["detail"] and "nothing" in out["detail"]
     assert "nothing" not in call(fake(), [BOLD])["detail"]
+
+
+@pytest.mark.parametrize("suggest", [False, True])
+@pytest.mark.parametrize("uri", ["https://example.com/?d=words", f"https://drive.google.com/open?id={OPEN}",
+                                 f"https://docs.google.com.example.com/document/d/{OPEN}/edit", "", None, 7])
+def test_a_link_goes_to_a_drive_file_and_nowhere_else(uri, suggest):
+    """Google may look the address up, and an address can carry words out."""
+    backend = fake()
+    with pytest.raises(ToolError, match="docs.google.com/document/d/ID/edit"):
+        call(backend, [link(uri)], suggest=suggest)
+    assert not backend._writes
+
+
+@pytest.mark.parametrize("edit, says", [
+    ({"replaceAllText": {"containsText": "US", "replaceText": "EU"}}, "matchCase"),
+    ({"insertRichLink": {"richLinkProperties": "https://example.com"}}, "ID/edit"),
+    ({"insertRichLink": {}}, "ID/edit"),
+    *(({"replaceAllText": {"containsText": {"text": "a", "matchCase": True}, "tabsCriteria": tabs}}, "tabIds")
+      for tabs in ({}, None, {"tabIds": []}, {"tabIds": [" "]}, {"tabIds": "t.0"}, {"tabIds": [1]})),
+    *(({"updateTextStyle": {"textStyle": {"bold": True}, "fields": f}}, "resets") for f in ("*", "bold, *", "link.*"))])
+def test_a_loose_edit_is_refused_and_told_what_to_write(edit, says):
+    backend = fake()
+    with pytest.raises(ToolError, match=says):
+        call(backend, [edit])
+    assert not backend._writes
+
+
+def test_one_tab_can_be_named():
+    call(fake(), [{"replaceAllText": {"containsText": {"text": "a", "matchCase": True},
+                                      "tabsCriteria": {"tabIds": ["t.0"]}}}])
 
 
 def test_the_library_needs_a_revision_too():
