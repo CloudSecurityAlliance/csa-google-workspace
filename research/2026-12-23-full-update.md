@@ -100,7 +100,7 @@ build as close to every action as we can. What is switched on is a separate choi
 
 | Group | Actions | Built | Mode |
 |---|---|---|---|
-| Find and read | 36 | 14 | Safe |
+| Find and read | 36 | 16 | Safe |
 | Create new | 5 | 2 | Safe; formulas must be named |
 | Review | 8 | 7 | Safe |
 | Handle review | 16 | 13 | Work |
@@ -112,7 +112,7 @@ build as close to every action as we can. What is switched on is a separate choi
 | Speak for a person | 6 | 0 | Admin, named |
 | Whatever is in the batch | 3 | 3 | - |
 | Left out | 9 | 0 | - |
-| **All** | **265** | **56** | |
+| **All** | **265** | **58** | |
 
 - **Named** will mean off, even in Admin, until whoever runs the server names it. The settings for this don't exist yet, and
   neither do the actions.
@@ -134,7 +134,7 @@ values as plain text, and never set the fields about access, ownership, assignin
 
 #550 must close the first two before a tool passes such updates through. The third must be closed before a tool accepts a workbook.
 
-**Order of building:** the 22 missing reads; then general update tools (#550), which cover most of the rest; then
+**Order of building:** the 20 missing reads; then general update tools (#550), which cover most of the rest; then
 creating and organising; then sharing; last, the ones that must be named.
 
 ## How people use it, and the harm it can do

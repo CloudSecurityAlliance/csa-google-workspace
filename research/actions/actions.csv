@@ -55,8 +55,8 @@ drive,replies.get,read,no,nothing to undo,read,find and read,safe,,,,,build late
 drive,replies.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 drive,replies.update,change,can notify people,no,dangerous,handle review,work,,,,edit_comment,have,
 drive,revisions.delete,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
-drive,revisions.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#389
-drive,revisions.list,read,no,nothing to undo,read,find and read,safe,,,list_file_revisions,,build later,#389
+drive,revisions.get,read,no,nothing to undo,read,find and read,safe,,,,"read_file_content, download_file_content, save_file (with revisionId)",have,
+drive,revisions.list,read,no,nothing to undo,read,find and read,safe,,,list_file_revisions,list_revisions,have,
 drive,revisions.update,change,can change who has access,yes,reaches others,share,admin,,,,,build later,#567
 drive,teamdrives.create,change,only people with the file,yes,edit,left out,,,,,,leave out,replaced by drives
 drive,teamdrives.delete,change,only people with the file,no,dangerous,left out,,,,,,leave out,replaced by drives
