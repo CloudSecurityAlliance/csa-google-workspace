@@ -1163,7 +1163,7 @@ covers the same ground locally in the meantime.
 
 **Shipped since this table was written.** `list_labels` (v0.34.0) reads Drive labels, resolving
 them to real names through the separate Drive Labels API — so the labels row left this table
-rather than staying in it as a plan. `list_changes`, unreleased so far, lists what changed in Drive since a point.
+rather than staying in it as a plan. `list_changes` (v0.58.0) lists what changed in Drive since a point.
 
 **Deliberately refused, not merely unplanned: `set_file_labels`.** This library never requests the
 `drive.labels` write scope, only `.readonly`, so there is no configuration in which a model can

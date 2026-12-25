@@ -93,7 +93,7 @@ answer at a glance.
 While the release waits for approval, run the demonstration on the files that will be uploaded:
 
 ```bash
-V=0.57.0    # the version you are releasing
+V=0.58.0    # the version you are releasing
 RUN=$(gh run list --workflow=release.yml --branch "v$V" --limit 1 --json databaseId -q '.[0].databaseId')
 T=$(mktemp -d)
 gh run download "$RUN" -n dist -D "$T/dist"
