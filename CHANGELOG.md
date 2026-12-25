@@ -10,6 +10,21 @@
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
+## Unreleased
+
+### Fixed
+- **`export_file_inventory` no longer says that somebody wrote 0 comments, or didn't make the last edit, when it can't know**
+  (#575). Drive usually gives no email address for who wrote a comment, so a search by address could count 0 for a person who wrote
+  many. It now goes by the name that address has on the files listed, and says so in a new column, `comments_matched_on`. When it
+  can't be told, or the comments can't be read, the cell is blank and a caveat says why. Another caveat warns when the person was found on none of the files.
+- **An inventory says what it left out** (#575): files past `limit`, and a search with more results than that.
+- **A rate limit or a lost connection no longer loses the whole inventory** (#575). What was read is kept, and the files not reached are listed or, for
+  a search, mentioned. If that stops the new Google Sheet, the table comes back as CSV.
+- **A rate, daily or sharing limit that Google sends as "403" is no longer called "permission denied"** (#575). A short one is
+  tried again, like any rate limit. For the other two, the message says which it is and what to do. For Python callers it is a
+  `RateLimitError`, not an `AccessError`.
+- When the cells of a spreadsheet's comments can't be found, one list of comments no longer tries again for every comment.
+
 ## 2026-12-25 — v0.59.0 (editing the layout of Docs, Slides and Sheets)
 
 Until now this server could change text and values. Now it can also change how a file is built: tables, styles, slides, charts,

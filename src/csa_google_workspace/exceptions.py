@@ -71,11 +71,14 @@ class AccessError(CsaWorkspaceError):
 
 
 class RateLimitError(CsaWorkspaceError):
-    """Rate limit hit (429). `retry_after` is seconds, if the server provided it."""
+    """Google refused because of a limit: a 429, or a 403 that names one. Nothing was done. `retry_after` is
+    seconds, if Google said. `limit` names a limit that lasts longer than a moment."""
 
-    def __init__(self, retry_after: int | None = None):
+    def __init__(self, retry_after: int | None = None, *, limit: str = ""):
         self.retry_after = retry_after
-        super().__init__(f"Rate limited; retry after {retry_after}s" if retry_after else "Rate limited")
+        super().__init__(limit or (
+            "Google's rate limit was reached, so this request was not carried out. Try again in "
+            + (f"{retry_after} seconds" if retry_after else "a minute")))
 
 
 class UnsupportedOperation(CsaWorkspaceError):

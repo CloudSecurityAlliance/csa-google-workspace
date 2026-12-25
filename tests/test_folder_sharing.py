@@ -282,7 +282,7 @@ class TestWhenGoogleWillNotSay:
 
     @every_way
     @pytest.mark.parametrize("error", [exc.ConnectionProblemError("lost"), exc.NotFoundError("no such file"),
-                                       exc.AccessError("slow down", reason="userRateLimitExceeded"),
+                                       exc.RateLimitError(),
                                        exc.AccessError("no reason given"),
                                        exc.ApiError(status=500, reason="x", message="y")])
     def test_any_other_failure_stops_it(self, way, error):

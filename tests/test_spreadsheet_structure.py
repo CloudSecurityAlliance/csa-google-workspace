@@ -250,8 +250,8 @@ def test_somebody_who_can_only_view_gets_no_revision():
     out = call(backend)
     assert out["revision_id"] is None and "no revision" in out["detail"]
     assert call(fake(revisions=()))["revision_id"] is None
-    backend.latest_revision = Mock(side_effect=exc.AccessError("slow down", reason="userRateLimitExceeded"))
-    with pytest.raises(ToolError, match="slow down"):       # a limit says nothing about what they may do
+    backend.latest_revision = Mock(side_effect=exc.RateLimitError())
+    with pytest.raises(ToolError, match="rate limit"):       # a limit says nothing about what they may do
         call(backend)
 
 

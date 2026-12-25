@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import os
 import unicodedata
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -553,8 +554,8 @@ def _sheet_safe(value: Any) -> str:
     return text.translate(_STRIP) if text else text
 
 
-def used_columns(columns: list[str], rows: list[dict]) -> list[str]:
-    """Only the columns that carry something.
+def used_columns(columns: list[str], rows: list[dict], *, keep_blank: Collection[str] = ()) -> list[str]:
+    """Only the columns that carry something, and any in `keep_blank`.
 
     On a DOCUMENT the three Sheets-only columns (`cell`, `cell_text`, `cell_text_by_tab`) are
     structurally absent, and three empty columns on a review register suggest the export failed
@@ -566,12 +567,12 @@ def used_columns(columns: list[str], rows: list[dict]) -> list[str]:
     # The action columns are kept whatever they contain: they are ALWAYS empty on export,
     # because they are what somebody fills in. Trimming them would remove the only part of the
     # sheet that is meant to be written to.
-    keep = set(ACTIONS) | set(COMPLETED)
+    keep = {*ACTIONS, *COMPLETED, *keep_blank}
     return [c for c in columns
             if c in keep or any(flatten(row.get(c)) for row in rows)]
 
 
-def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
+def _build_xlsx(columns: list[str], rows: list[dict], *, title: str, keep_blank: Collection[str] = ()):
     """Write a formatted, immediately usable register.
 
     **No formulas, and that is now enforced rather than merely intended.** Two separate
@@ -597,7 +598,7 @@ def _build_xlsx(columns: list[str], rows: list[dict], *, title: str):
             "`pip install 'csa-google-workspace[xlsx]'`, or use destination=\"file\" for a "
             "CSV, which needs nothing extra.") from e
 
-    keep = used_columns(columns, rows)
+    keep = used_columns(columns, rows, keep_blank=keep_blank)
     wb = Workbook()
     ws = wb.active
     # A tab name may not exceed 31 characters or contain []:*?/\ - and it is derived from a
@@ -699,7 +700,7 @@ def to_xlsx(columns: list[str], rows: list[dict], target, *, title: str) -> None
     _build_xlsx(columns, rows, title=title).save(target)
 
 
-def to_xlsx_bytes(columns: list[str], rows: list[dict], *, title: str) -> bytes:
+def to_xlsx_bytes(columns: list[str], rows: list[dict], *, title: str, keep_blank: Collection[str] = ()) -> bytes:
     """The same formatted register, as XLSX bytes, for upload-and-convert.
 
     Exists so `export_comments(destination="sheet")` can deliver the register Drive users get
@@ -714,5 +715,5 @@ def to_xlsx_bytes(columns: list[str], rows: list[dict], *, title: str) -> bytes:
     """
     import io
     buf = io.BytesIO()
-    _build_xlsx(columns, rows, title=title).save(buf)
+    _build_xlsx(columns, rows, title=title, keep_blank=keep_blank).save(buf)
     return buf.getvalue()

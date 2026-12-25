@@ -162,6 +162,41 @@ def test_call_non_idempotent_still_retries_429():
     assert calls["n"] == 2
 
 
+@pytest.mark.parametrize("reason", ["userRateLimitExceeded", "rateLimitExceeded"])
+def test_a_limit_google_sends_as_403_is_tried_again_and_is_not_a_permission_problem(reason):
+    """#575. Drive documents both, and to call it "permission denied" sends people to fix the wrong thing."""
+    slept = []
+    calls = []
+
+    def limited():
+        calls.append(1)
+        if len(calls) < 3:
+            raise _http_error(403, reason, "slow down")
+        return "ok"
+
+    assert _errors.call(limited, idempotent=False, _sleep=slept.append) == "ok"
+    assert len(slept) == 2
+
+    def always():
+        raise _http_error(403, reason, "slow down")
+
+    with pytest.raises(exc.RateLimitError, match="not carried out.*Try again"):
+        _errors.call(always, _sleep=slept.append)
+    assert len(slept) == 5
+
+
+@pytest.mark.parametrize("reason, says", [("dailyLimitExceeded", "daily"), ("sharingRateLimitExceeded", "sharing")])
+def test_a_limit_that_lasts_is_named_and_not_tried_again(reason, says):
+    slept = []
+
+    def limited():
+        raise _http_error(403, reason, "limit")
+
+    with pytest.raises(exc.RateLimitError, match=says):
+        _errors.call(limited, _sleep=slept.append)
+    assert slept == []
+
+
 def test_call_clamps_retry_after_to_60_seconds():
     """Retry-After header value is clamped to max 60 seconds to prevent excessive sleep."""
     calls = {"n": 0}

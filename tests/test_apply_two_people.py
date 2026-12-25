@@ -185,5 +185,5 @@ def test_reading_again_does_not_look_up_the_cell():
     """For a spreadsheet that can mean exporting the workbook, which would widen the gap it closes."""
     document = Workspace(Busy()).open(DOC)
     collection = document.comments
-    collection._locate = lambda raw: pytest.fail("looked up the cell")
+    collection._places = lambda: pytest.fail("looked up the cell")
     assert collection.reread("t1").id == "t1"

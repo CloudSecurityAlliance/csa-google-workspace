@@ -17,12 +17,21 @@ is a different question from "may it change your Drive", and its refusal says so
 from __future__ import annotations
 
 import asyncio
+import io
 
+import openpyxl
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
 from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.exceptions import (
+    AccessError,
+    ApiError,
+    ConnectionProblemError,
+    OutcomeUnknownError,
+    RateLimitError,
+)
 from csa_google_workspace.mcp._config import settings_from_env
 from csa_google_workspace.mcp.server import create_server
 
@@ -43,6 +52,46 @@ def build(**env):
 def call(app, **args):
     return asyncio.run(
         app.call_tool("export_file_inventory", args)).structured_content
+
+
+@pytest.mark.parametrize("formatted, error, says", [
+    (True, RateLimitError(), "was NOT made"), (False, RateLimitError(), "was made, and may be empty"),
+    (True, ConnectionProblemError("lost"), "was NOT made"), (True, OutcomeUnknownError("lost"), "MAY have been made"),
+    (True, ApiError(503, "", "x"), "MAY have been made"), (True, AccessError("Drive is full"), "was NOT made")])
+def test_a_new_sheet_that_fails_hands_over_the_table(monkeypatch, formatted, error, says):
+    """#575: everything had been read by then."""
+    monkeypatch.setattr("csa_google_workspace._export.xlsx_supported", lambda: formatted)
+
+    class Backend(FakeBackend):
+        def limited(self, *a, **k):
+            raise error
+
+        create_file = limited if formatted else FakeBackend.create_file
+        sheets_values_update = limited
+
+    backend = Backend(dict(FILES))
+    out = call(create_server(lambda: Workspace(backend), settings=settings_from_env({"CSA_GW_ALLOWLIST_READ": "*"})),
+               fileIds=[A], destination="sheet")
+    assert says in out["detail"] and "Plan" in out["csv"]
+    assert bool(out.get("sheet_url")) is not formatted
+
+
+def test_a_column_that_can_not_be_told_is_kept_and_an_incomplete_search_is_named():
+    out = call(build(), query="trashed = false", limit=1, subject="nobody@example.org", destination="csv")
+    assert "comments_by_subject" in out["columns"] and "edited_last_by_subject" in out["columns"]
+    assert "INCOMPLETE" in out["detail"]
+
+
+def test_the_formatted_sheet_has_the_blank_columns_too():
+    """Whoever is handed the Sheet must see that the count is not known."""
+    backend = FakeBackend(dict(FILES))
+    sent = []
+    make = backend.create_file
+    backend.create_file = lambda *a, **k: sent.append(k["content"]) or make(*a, **k)
+    out = call(create_server(lambda: Workspace(backend), settings=settings_from_env({"CSA_GW_ALLOWLIST_READ": "*"})),
+               fileIds=[A], destination="sheet", subject="nobody@example.org", includeComments=False)
+    header = [c.value for c in next(openpyxl.load_workbook(io.BytesIO(sent[0])).active.iter_rows(max_row=1))]
+    assert header == out["columns"] and "comments_by_subject" in header and "notes" in header
 
 
 class TestTheDestinationIsChecked:

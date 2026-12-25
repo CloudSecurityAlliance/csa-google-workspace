@@ -17,7 +17,7 @@ import pytest
 
 from csa_google_workspace import Workspace
 from csa_google_workspace.backend import FakeBackend
-from csa_google_workspace.exceptions import AccessError, NotFoundError, ServiceDisabledError
+from csa_google_workspace.exceptions import AccessError, NotFoundError, RateLimitError, ServiceDisabledError
 from csa_google_workspace.labels import build_label
 
 DOC = "doc1"
@@ -96,6 +96,7 @@ class TestWhenTheSecondApiCannotAnswer:
          "not enabled"),
         (AccessError("insufficient permission"), "drive.labels.readonly"),
         (NotFoundError("gone"), "no longer exists"),
+        (RateLimitError(), "Try again"),
     ])
     def test_the_label_still_comes_back_with_a_reason(self, error, expect):
         labels = doc(raises=error).labels

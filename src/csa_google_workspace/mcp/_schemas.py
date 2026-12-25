@@ -235,7 +235,7 @@ class UnreachableOut(TypedDict):
     readable files reads as a complete footprint, and somebody handing over work would
     conclude the missing files do not exist."""
     file_id: str
-    reason: str               # no_access | not_found | trashed | failed
+    reason: str               # no_access | not_found | trashed | failed | not_tried
     detail: str
 
 
