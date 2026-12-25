@@ -218,7 +218,7 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         out = inventory_out(inv, destination=destination)
         out["detail"] = (f"{inv.reached} file(s) reached, {len(inv.unreachable)} not read, "
                          f"as of {inv.generated_at}."
-                         + (" INCOMPLETE: the search had more files, see `caveats`." if inv.incomplete else ""))
+                         + (" INCOMPLETE: the search may have more files, see `caveats`." if inv.incomplete else ""))
 
         # `used_columns` drops the columns nothing filled, exactly as the comment register
         # does: a handoff table with eight blank columns is harder to read, and the derived

@@ -304,8 +304,8 @@ class FileCollection:
             self._check_query(query)
             try:
                 if self._walk(refs, self._compose(query), limit, self._order(order_by)):
-                    missing.append(f"More files matched than the {limit} asked for, and they are not in this table. "
-                                   f"Raise `limit` to see them.")
+                    missing.append(f"More files may match than the {limit} asked for, and they are not in this table. "
+                                   f"Raise `limit` to look further.")
             except (*_STOPS, exc.ApiError) as e:
                 if not refs:
                     raise

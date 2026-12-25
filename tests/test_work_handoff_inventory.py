@@ -255,7 +255,7 @@ class TestWhatTheTableLacksIsSaid:
             Workspace(backend).files.inventory(query="x")
 
     def test_a_search_with_more_than_the_limit_says_so(self):
-        assert "More files matched" in self.files("no").inventory(query="x", limit=1).caveats[0]
+        assert "More files may match" in self.files("no").inventory(query="x", limit=1).caveats[0]
         assert not any("More files" in c for c in self.files("no").inventory(query="x", limit=2).caveats)
 
     def test_ids_past_the_limit_are_listed(self):
