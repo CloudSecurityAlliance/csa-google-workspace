@@ -93,7 +93,7 @@ answer at a glance.
 While the release waits for approval, run the demonstration on the files that will be uploaded:
 
 ```bash
-V=0.56.0    # the version you are releasing
+V=0.57.0    # the version you are releasing
 RUN=$(gh run list --workflow=release.yml --branch "v$V" --limit 1 --json databaseId -q '.[0].databaseId')
 T=$(mktemp -d)
 gh run download "$RUN" -n dist -D "$T/dist"
@@ -225,7 +225,7 @@ was written this way.
 
 - A PyPI version number is **permanent** — it can be yanked but never re-uploaded. Get the
   version right before publishing.
-- `requires-python` is `>=3.10`; the wheel is pure-Python (`py3-none-any`).
+- It needs Python >=3.14 (`requires-python`); the wheel is pure-Python (`py3-none-any`).
 - The package ships `py.typed`, so downstream `mypy`/`pyright` consume its type hints.
 
 ## Before you tag

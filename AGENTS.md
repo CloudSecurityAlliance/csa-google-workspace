@@ -225,7 +225,7 @@ silent no-op on Windows for the life of the project while `THREAT_MODEL.md` T5 c
 mitigation.
 
 ```bash
-pip install -e ".[dev]"        # install (src/ layout, Python >=3.10)
+pip install -e ".[dev]"        # install (src/ layout, Python >=3.14)
                                 # CI does NOT install this way - it installs the hash-pinned
                                 # closure in requirements/ (see requirements/README.md). If you
                                 # add a dependency to pyproject.toml, run scripts/lock.sh, or
@@ -377,11 +377,11 @@ around it quietly.
   *unverifiable* — `TODO.md` opens with the rotation notice and the permissions to grant.
   The script takes `--repo` / `--package` / `--environment` / `--branch`, so a sibling repo runs
   it rather than forking it.
-- **CI** (`.github/workflows/tests.yml`, runs on every PR): a `lint` job (ruff + mypy), a `test` matrix (pytest + coverage, Python 3.10–3.14, `fail_under=100`, branch coverage on), and a `security` job (`pip-audit` + `bandit`). GitHub **CodeQL** default-setup also runs. Two gotchas seen: CodeQL flags `"host" in url`-style substring checks (`py/incomplete-url-substring-sanitization`) even in test assertions; and an OAuth **scope grant ≠ API enablement** — a scoped token still 403s `SERVICE_DISABLED` until each API (Docs/Sheets/Slides) is enabled in the Cloud project.
+- **CI** (`.github/workflows/tests.yml`, runs on every PR): a `lint` job (ruff + mypy), a `test` matrix (pytest + coverage, Python 3.14, `fail_under=100`, branch coverage on), and a `security` job (`pip-audit` + `bandit`). GitHub **CodeQL** default-setup also runs. Two gotchas seen: CodeQL flags `"host" in url`-style substring checks (`py/incomplete-url-substring-sanitization`) even in test assertions; and an OAuth **scope grant ≠ API enablement** — a scoped token still 403s `SERVICE_DISABLED` until each API (Docs/Sheets/Slides) is enabled in the Cloud project.
 - **New work follows the plan-then-execute rhythm:** write a spec/plan under `docs/superpowers/`, then implement TDD (unit tests via `FakeBackend`). Keep `README.md`'s manifest and `CHANGELOG.md` in sync. (Phase 1 — the library — and phase 2 — the MCP server — are both complete and on PyPI.)
 - **Style:** ruff (`E,F,W,I,B,UP`, line-length 120) and mypy both gate CI. `E702` is **deliberately ignored** — one-line `a = …; b = …` is a pervasive house style here, not a defect; match it rather than splitting lines. The google-api/auth stack ships no stubs, so those imports are `ignore_missing_imports`.
 - **Dependabot** opens `github-actions` bumps only (`pip` is listed with a limit of 0 pull requests; keep it, because alerts went stale after it was removed, #548. `relock.yml` reports when the Python pins move, and `scripts/lock.sh --upgrade` refreshes them, #471), and `dependabot-auto-merge.yml` auto-merges patch/minor once tests pass. Actions are **pinned to commit SHAs** — keep new ones pinned (`uses: owner/action@<sha>  # vX.Y.Z`).
-- `main` **is branch-protected and enforced for admins**: `lint`, `test (3.10–3.14)`, and `security` must pass; direct and force pushes are blocked. Required approving reviews are set to 0 so the solo/AI PR flow merges on green checks.
+- `main` **is branch-protected and enforced for admins**: `lint`, `test (3.14)`, and `security` must pass; direct and force pushes are blocked. Required approving reviews are set to 0 so the solo/AI PR flow merges on green checks.
 - **Never commit** OAuth secrets (`credentials.json`, `token*.json`), probe transcripts, or **extracted document data** — real comment/document content pulled from Drive during probes or live runs. `.gitignore` already covers the known shapes; the last category is a judgement call, so watch for it in probe output. The client secret must be an **installed/desktop-app** OAuth client.
 
 ### Cutting a release

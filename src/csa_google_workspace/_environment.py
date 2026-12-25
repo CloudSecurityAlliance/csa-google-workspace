@@ -281,7 +281,7 @@ def describe_environment(check_pypi: bool = False) -> Environment:
     # A note has to be able to fire, and has to change what the reader does. This one does
     # both: a shared environment is where another project's pin silently holds this package at
     # an old version, and "upgrade first" is then the right first reply to the report. (The
-    # obvious alternative - warning about a Python below the 3.10 floor - is unreachable,
+    # obvious alternative - warning about a Python below the 3.14 floor - is unreachable,
     # because pip refuses the install; ruff says so too.)
     if installed_via.startswith("pip (shared"):
         # uv first (DEC-012), pipx retained: the advice is read by somebody who has a problem

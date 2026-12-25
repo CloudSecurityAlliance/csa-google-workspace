@@ -6,11 +6,13 @@
 > are not a record of what was released.
 >
 > **On PyPI:** 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4, 0.2.5, 0.3.1, 0.11.0,
-> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
+> 0.11.1, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.19.1, 0.19.2, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.23.0, ~~0.24.0~~, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0, 0.30.0, 0.30.1, 0.30.2, 0.30.3, 0.30.4, 0.30.5, 0.30.6, 0.30.7, 0.30.8, 0.30.9, 0.30.10, 0.30.11, 0.30.12, 0.30.13, 0.30.14, 0.31.0, 0.31.1, 0.32.0, 0.33.0, 0.34.0, 0.35.0, 0.35.1, 0.36.0, 0.36.1, 0.37.0, 0.38.0, 0.39.0, 0.40.0, 0.40.1, 0.41.0, 0.42.0, 0.43.0, 0.43.1, 0.44.0, 0.45.0, 0.46.0, 0.47.0, 0.48.0, 0.49.0, 0.50.0, 0.51.0, 0.51.1, 0.52.0, 0.53.0, 0.54.0, 0.55.0, 0.55.1, 0.56.0, 0.57.0. **0.24.0 is YANKED** (CSV formula injection — see its entry). `tests/test_release_history.py`
 > keeps this file honest; `scripts/check_release_history.py` reconciles it against git tags and
 > PyPI itself.
 
 ## Unreleased
+
+## 2026-12-25 — v0.57.0 (safe, work and admin modes; a change is sent only once)
 
 ### Changed: read this before upgrading
 - **Sharing is off until you turn it on** (#570). An install with no settings used to be able to do everything. It now
@@ -22,12 +24,16 @@
 - The Python library still allows everything unless you pass a policy. Its constants `policy.DEFAULT_ENABLED` and
   `DEFAULT_DISABLED` now describe the server's default, so code that builds a policy from them loses `file.share`.
 - **`configure` keeps what is already saved.** It used to replace this server's whole settings block, which dropped file
-  limits or read-only mode when they weren't also set in the shell. It now says what it kept. To remove a saved setting,
-  edit the file. (The demo's two settings are still not kept.)
+  limits or read-only mode when they weren't also set in the shell. It now says what it kept. A saved
+  permission setting that would win over the one you just asked for is left out, and it says so. To remove any other, edit
+  the file. (The demo's two settings are still not kept.)
 - **A widely shared folder needs `file.share`** (#571). A file takes on its folder's access, so creating, copying or moving
   one could share it even where sharing was off. That is now refused if it opens the file to anyone with the link, a whole
   organisation, or somebody outside yours. Folders shared with named colleagues still work. If Google won't say who can
   open the folder, it goes ahead and `access_note` in the result says so. `CSA_GW_MODE=admin` is not checked.
+- **The README said Python 3.10 was enough. It is 3.14, since 0.55.1.** On Python 3.10 to 3.13, `pip` installs 0.55.0 or older
+  instead, which allows everything and ignores `CSA_GW_MODE`. It also said that a blank file list permits nothing: blank
+  means every file, as it has for some time.
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.
 
 ### Added

@@ -142,7 +142,8 @@ def test_help_covers_every_variable():
 
 def test_help_covers_each_kind_of_mistake():
     text = _flat(render_help())
-    for tell in ("no file to create", "set but empty", "stops after '/d/'", "placeholder",
+    assert "unset or blank — every file" in text
+    for tell in ("stops after '/d/'", "placeholder",
                  "bare file id", "folders are not supported", "not read from a file",
                  "only the first would be allowlisted"):
         assert tell in text, tell
