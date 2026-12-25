@@ -160,7 +160,7 @@ write_report() {
         if [[ -n "$PYTHON" ]]; then
             row python "$("$PYTHON" -c 'import platform; print(platform.python_version())' 2>/dev/null) ($PYTHON)"
         else
-            row python "NONE FOUND >= 3.10"
+            row python "NONE FOUND >= 3.14"
         fi
         for t in git gh pipx claude playwright; do
             command -v "$t" &>/dev/null && row "$t" present || row "$t" MISSING
@@ -299,16 +299,16 @@ check_cmd() {                                    # name, install-hint, required(
 }
 
 # Python is checked for its VERSION, not merely its existence (#440). macOS ships
-# /usr/bin/python3 3.9.6; `pyproject.toml` requires >=3.10, so a bare `command -v python3`
+# /usr/bin/python3 3.9.6; `pyproject.toml` requires >=3.14, so a bare `command -v python3`
 # passes with a green tick and the real problem surfaces 300 lines later as a pip resolver
 # dump nobody can read. Reported from exactly that machine.
 #
 # It also SEARCHES: a Mac often has 3.9 as `python3` and a newer one beside it. Finding that
 # is the difference between "run DesktopSetup" and "this works already".
 PYTHON=""
-for candidate in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+for candidate in python3.14 python3; do
     command -v "$candidate" &>/dev/null || continue
-    if "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    if "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)' 2>/dev/null; then
         PYTHON="$(command -v "$candidate")"; break
     fi
 done
@@ -317,12 +317,12 @@ if [[ -n "$PYTHON" ]]; then
     pass "python $("$PYTHON" -c 'import platform; print(platform.python_version())') ($PYTHON)"
 else
     if command -v python3 &>/dev/null; then
-        fail "python3 is $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null), and this needs >= 3.10"
+        fail "python3 is $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null), and this needs >= 3.14"
         info "macOS ships 3.9 at /usr/bin/python3. Install a newer one — DesktopSetup does it,"
-        info "or: brew install python@3.13"
+        info "or: brew install python@3.14"
     else
         fail "no python3 at all"
-        info "Install: brew install python@3.13 (or run CSA DesktopSetup)"
+        info "Install: brew install python@3.14 (or run CSA DesktopSetup)"
     fi
     PREREQ_OK=false; MISSING=$((MISSING+1))
 fi

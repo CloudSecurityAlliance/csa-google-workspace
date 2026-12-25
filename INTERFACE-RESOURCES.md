@@ -1,6 +1,6 @@
 # INTERFACE-RESOURCES.md — csa-google-workspace
 
-**Last verified:** 2026-12-23 (v0.56.0)
+**Last verified:** 2026-12-25 (v0.57.0)
 **Scope:** Interfaces this repo exposes to callers, and first-party interfaces it
 consumes. Third-party Python dependencies live in `pyproject.toml`; the Google
 API surfaces this library wraps are third-party and are not listed here.
@@ -24,13 +24,13 @@ it means installing it and importing it.
 - **Capabilities:** comment management, content read/write, and Sheets
   comment→cell mapping across Google Docs, Sheets, and Slides; Docs suggestions
   read
-- **Requires:** Python >=3.10. Ships `py.typed`, so downstream `mypy`/`pyright`
+- **Requires:** Python >=3.14. Ships `py.typed`, so downstream `mypy`/`pyright`
   consume its type hints.
 - **Auth:** none at the library boundary — callers bring their own Google
   credentials (BYO `google.oauth2` credentials, or the bundled OAuth helper)
 - **Code:** [`src/`](src/)
 - **Status:** production — feature-complete for its scoped roadmap and
-  live-verified end-to-end against real Google. Current release **v0.56.0**;
+  live-verified end-to-end against real Google. Current release **v0.57.0**;
   the MCP server below arrived in v0.2.2. Classifier still reads
   `Development Status :: 4 - Beta`.
 
@@ -110,7 +110,7 @@ it means installing it and importing it.
   persists that stream for you), `CSA_GW_FLAVOUR=google|claude` (publish only that
   vendor's Drive tool surface). Full reference: `csa-gw://help/configuration`.
 - **Protocol:** MCP revision `2026-07-28`; requires SDK `mcp>=2.1`.
-- **Status:** **shipped**, v0.2.0 onward (2026-08-24); current release v0.56.0.
+- **Status:** **shipped**, v0.2.0 onward (2026-08-24); current release v0.57.0.
 - **Design:** [`docs/superpowers/specs/2026-07-23-mcp-server-design.md`](./docs/superpowers/specs/2026-07-23-mcp-server-design.md)
 - **Health check** — no credentials needed; lists the tool surface over real stdio.
   The request must be on **one line**: stdio framing is newline-delimited, so a

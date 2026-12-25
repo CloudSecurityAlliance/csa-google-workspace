@@ -3,7 +3,7 @@
 **The failure is a `PATH` fact, not a bug, and it looks like a bug.** Claude Desktop is a GUI
 app, so on macOS it inherits launchd's `PATH` — `/usr/bin:/bin:/usr/sbin:/sbin`. That contains
 neither `~/.local/bin`, where `pipx` puts the console script, nor Homebrew; and the `python3` it
-*does* contain is macOS's system 3.9, below this package's 3.10 floor. So a bare command name is
+*does* contain is macOS's system 3.9, below the 3.14 this package needs. So a bare command name is
 not found and `python3` is the wrong interpreter. Claude Code, running in your shell, works
 perfectly — which is exactly why this reads as "Desktop is broken" rather than "GUI apps have a
 different environment".
@@ -51,6 +51,8 @@ NOT_CARRIED = frozenset({"CSA_GW_CLIENT_SECRETS", "CSA_GW_DEMO_SHARE", "CSA_GW_D
 NOT_KEPT = frozenset({"CSA_GW_DEMO_SHARE", "CSA_GW_DEMO_REPO"})
 # Each of these comes before the mode, so choosing a mode and leaving one in place would change nothing.
 OLDER_THAN_MODE = ("CSA_GW_PROFILE", "CSA_GW_CAPABILITIES")
+# The server uses the first of these that is set.
+FIRST_WINS = ("CSA_GW_CAPABILITIES", "CSA_GW_PROFILE", "CSA_GW_MODE")
 
 
 @dataclass
@@ -62,7 +64,7 @@ class Result:
     changed: bool
     env: dict[str, str]         # the whole env block written, or that would be
     kept: tuple[str, ...]       # names already saved there, and left as they were
-    removed: tuple[str, ...]    # older permission settings that a chosen mode replaced
+    removed: tuple[str, ...]    # permission settings that would have won over the one asked for
 
 
 def config_path(env: Mapping[str, str] | None = None) -> Path:
@@ -125,14 +127,24 @@ def _as_text(value: object) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
+def overruling(env: Mapping[str, str], saved: Mapping[str, str], mode: str | None) -> tuple[str, ...]:
+    """The permission settings to leave out, because they would win over the one just asked for."""
+    asked = carried_env(env)
+    if mode:
+        return tuple(k for k in OLDER_THAN_MODE if k in saved or k in asked)
+    first = next((i for i, k in enumerate(FIRST_WINS) if k in asked), 0)
+    return tuple(k for k in FIRST_WINS[:first] if k in saved)
+
+
 def entry(env: Mapping[str, str], saved: Mapping[str, str] | None = None, mode: str | None = None) -> dict:
     command, _ = launch_command()
     out: dict = {"command": command[0]}
     if len(command) > 1:
         out["args"] = command[1:]
     block = {**{k: v for k, v in (saved or {}).items() if k not in NOT_KEPT}, **carried_env(env)}
+    drop = overruling(env, saved or {}, mode)
+    block = {k: v for k, v in block.items() if k not in drop}
     if mode:
-        block = {k: v for k, v in block.items() if k not in OLDER_THAN_MODE}
         block["CSA_GW_MODE"] = mode
     if block:
         out["env"] = block
@@ -177,7 +189,7 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
     told = {"env": block,
             "kept": tuple(sorted(k for k in block if k in saved and k not in carried_env(env)
                                  and not (mode and k == "CSA_GW_MODE"))),
-            "removed": tuple(k for k in OLDER_THAN_MODE if mode and (k in saved or k in carried_env(env)))}
+            "removed": overruling(env, saved, mode)}
     changed = servers.get(SERVER_KEY) != wanted
     servers[SERVER_KEY] = wanted
     merged = {**existing, "mcpServers": servers}

@@ -406,8 +406,6 @@ reported as a mistake rather than read.
 
 | You set | You are told |
 |---|---|
-| nothing | *is not set. It holds the list itself — there is no file to create.* |
-| an empty value | *set but empty — not the same as unset. Usually a config template or an unexpanded shell variable.* |
 | `.../document/d/` | *the URL stops after '/d/', so the file id is missing.* |
 | `.../d/AAA.../edit` | *contains '...', so it looks like a placeholder copied from documentation.* |
 | a bare file id | *the allowlist needs the full URL — a link can be opened and checked by whoever reviews it.* |

@@ -222,6 +222,20 @@ class TestConfigure:
         said = capsys.readouterr().err
         assert f"left out {next(iter(older))}" in said
 
+    @pytest.mark.parametrize("asked, saved, gone", [
+        ({"CSA_GW_PROFILE": "reader"}, {"CSA_GW_CAPABILITIES": "all"}, ["CSA_GW_CAPABILITIES"]),
+        ({"CSA_GW_MODE": "safe"}, {"CSA_GW_CAPABILITIES": "all"}, ["CSA_GW_CAPABILITIES"]),
+        ({"CSA_GW_MODE": "safe"}, {"CSA_GW_PROFILE": "editor"}, ["CSA_GW_PROFILE"]),
+        ({"CSA_GW_CAPABILITIES": "none"}, {"CSA_GW_PROFILE": "editor"}, []),
+        ({"CSA_GW_LOCAL_WRITE": "0"}, {"CSA_GW_CAPABILITIES": "none"}, [])])
+    def test_a_saved_setting_does_not_overrule_the_one_just_asked_for(self, config, asked, saved, gone, capsys):
+        """Asking for a reader and being left with everything is the worst way round."""
+        self.saved(config, **saved)
+        assert cli.main(["configure"], asked) == 0
+        assert self.env_in(config) == {**{k: v for k, v in saved.items() if k not in gone}, **asked}
+        said = capsys.readouterr().err
+        assert all(f"left out {name}" in said for name in gone) and bool(gone) == ("left out" in said)
+
     def test_read_only_is_kept_and_it_says_the_mode_is_not_used(self, config, capsys):
         self.saved(config, CSA_GW_READ_ONLY="1")
         assert cli.main(["configure", "--mode", "admin"], {}) == 0
