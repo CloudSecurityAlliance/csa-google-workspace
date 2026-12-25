@@ -376,8 +376,9 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             if ref.openable and not old:
                 ways.append("use read_file_content for the text")
             way = " or ".join(ways) or "open it in Drive and download it there"
-            if ways and old:
-                way += ", with the same revisionId"
+            if old:
+                way = (f"{way}, with the same revisionId" if ways else
+                       "get it from the version history in Drive; an ordinary download gives the current version")
             return (f"{ref.name!r} is over the {_mib(limit)} MiB limit for {what}"
                     f"{f' ({_mib(size)} MiB)' if size else ''}. "
                     f"{way[0].upper()}{way[1:]}.")

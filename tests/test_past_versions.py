@@ -291,3 +291,17 @@ def test_an_answer_cut_short_is_an_error_and_not_a_short_file(local):
     address, _ = local
     with pytest.raises(LostAnswerError):
         ServiceRegistry(Credentials(token="t")).capped_http(1_000_000).request(address + "/cut")
+
+
+def test_the_list_asks_google_for_the_formats_too():
+    s = Services({"revisions": [{"id": "1", "exportLinks": {"text/plain": "https://docs.google.com/x"}}]})
+    assert Workspace(ApiBackend(s)).files.revisions("f" * 30)[0].formats == ("text/plain",)
+    assert "exportLinks" in s.asked[0]["fields"]
+
+
+def test_with_no_tool_for_it_the_advice_is_not_an_ordinary_download():
+    """An ordinary download gives the current version, which would be taken for the old one."""
+    b = backend()
+    app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_LOCAL_WRITE": "0"}))
+    with pytest.raises(Exception, match="version history"):
+        asyncio.run(app.call_tool("download_file_content", {"fileId": DOC, "revisionId": "7"}))

@@ -943,7 +943,8 @@ class ApiBackend:
         """
         return self._bytes(self._services.drive.files().get_media(fileId=file_id, supportsAllDrives=True), max_bytes)
 
-    _REVISION_FIELDS = "id,modifiedTime,mimeType,size,keepForever,lastModifyingUser(displayName,emailAddress,me)"
+    _REVISION_FIELDS = ("id,modifiedTime,mimeType,size,keepForever,exportLinks,"
+                        "lastModifyingUser(displayName,emailAddress,me)")
 
     def list_revisions(self, file_id):
         out, page = [], None
@@ -959,7 +960,7 @@ class ApiBackend:
 
     def get_revision(self, file_id, revision_id):
         return _errors.call(self._services.drive.revisions().get(
-            fileId=file_id, revisionId=revision_id, fields=self._REVISION_FIELDS + ",exportLinks").execute)
+            fileId=file_id, revisionId=revision_id, fields=self._REVISION_FIELDS).execute)
 
     def read_revision(self, file_id, revision_id, mime_type=None, max_bytes=None):
         if mime_type is None:
