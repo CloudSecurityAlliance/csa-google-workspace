@@ -147,7 +147,7 @@ Programme and the three off-by-default capabilities it proposes:
 
 These are the things no test will catch for you unless you add one.
 
-1. **Every write goes through `_errors.call(..., idempotent=False)`.** Only 429 is retried for non-idempotent calls; 5xx is not, because the mutation may already have landed server-side (`_errors.py:74`). A new `ApiBackend` write method that omits the flag silently gains a retry that can double-apply.
+1. **Every write goes through `_errors.call(..., idempotent=False)`.** Only 429 is retried for non-idempotent calls; 5xx is not, because the mutation may already have landed server-side (`call` in `_errors.py`). A new `ApiBackend` write method that omits the flag silently gains a retry that can double-apply.
 2. **The domain models have hand-written, redacting `__repr__`s** (`comments.py`, `suggestions.py`) — no document text, no quoted content, no author email, because embedders log these objects. Guarded by `tests/test_repr_redaction.py`. Never let `@dataclass` regenerate one.
 3. **`tests/test_backend_conformance.py` is a seam guard.** `FakeBackend` powers *every* unit test, so a method added to `Backend`/`ApiBackend` but not the fake would leave the whole suite exercising a stale double. That test reflects over the Protocol and compares signatures; keep the three in lockstep.
 4. **Behavior only `ApiBackend` has needs a stub-service test, not a `FakeBackend` test** — see `tests/test_apibackend_contract.py` / `test_apibackend_errors.py` (pagination, non-idempotent wiring, `HttpError` translation). This is the one blind spot of the fake/real seam, and it is exactly how `Workspace.open()` once leaked a raw `HttpError` past a fully green suite.
