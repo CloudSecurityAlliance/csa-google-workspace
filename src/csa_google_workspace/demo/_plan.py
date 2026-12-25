@@ -319,6 +319,9 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                      shape_id=next((sid for slide in out.get("slides", [])
                                     for sid in slide.get("shape_ids", [])), None)),
                  group=kind),
+            Step("read_presentation_structure", lambda s: {"fileId": s["presentation_id"]},
+                 "See what is on each slide, and where",
+                 "Which box is the title, what is in a group, and how big each thing is.", group=kind),
             Step("insert_slide_text",
                  lambda s: {"fileId": s["presentation_id"], "objectId": s["shape_id"],
                             "text": "Added by the demonstration"},

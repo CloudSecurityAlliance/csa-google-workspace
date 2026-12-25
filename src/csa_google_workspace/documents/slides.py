@@ -1,4 +1,5 @@
 from .. import _anchoring, _content
+from .. import deck_structure as _structure
 from ..base import Document, occurrences_changed
 from ..comments import Comment
 
@@ -72,6 +73,10 @@ class Slides(Document):
     def slides(self) -> list[Slide]:
         pres = self._backend.get_presentation(self.id)
         return [Slide(s) for s in pres.get("slides", [])]
+
+    def structure(self, slide_id: str | None = None, *, find: str | None = None) -> _structure.DeckStructure:
+        """What is on each slide, and where. `find` gives the place of a phrase, and only the slides that hold it."""
+        return _structure.read(self._backend.get_presentation(self.id), slide_id, find)
 
     def as_text(self) -> str:
         return "\n".join(s.as_text() for s in self.slides)

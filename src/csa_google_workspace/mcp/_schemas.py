@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any, TypedDict
 
-from .. import _context, _export
+from .. import _context, _export, deck_structure
 from ..comments import ANCHOR_FILE
 from ..structure import MAX_MATCHES
 from . import _untrusted
@@ -596,6 +596,84 @@ class SlideOut(TypedDict):
     notes: str
 
 
+class BoxOut(TypedDict):
+    x: float                             # points, from the left of the slide
+    y: float                             # from the top
+    width: float
+    height: float
+
+
+class DeckCellOut(TypedDict):
+    row: int                             # from 0
+    column: int                          # from 0
+    row_span: int                        # more than 1 for a merged cell
+    column_span: int
+    text: str
+    shortened: bool
+
+
+class DeckObjectOut(TypedDict):
+    object_id: str | None
+    kind: str                            # shape | image | table | line | video | chart | word_art | group | ...
+    shape_type: str | None               # Google's name: TEXT_BOX, RECTANGLE ...
+    placeholder: str | None              # its role in the layout: TITLE, BODY ...; null when it has none
+    group_id: str | None
+    text: str | None
+    shortened: bool                      # `text` was cut at 500 characters
+    box: BoxOut | None                   # null when Google gives no size
+    rows: int | None
+    columns: int | None
+    cells: list[DeckCellOut]
+    alt_title: str | None
+    alt_text: str | None
+
+
+class DeckSlideOut(TypedDict):
+    number: int                          # from 1, as a person counts slides
+    slide_id: str | None
+    layout_id: str | None
+    layout: str | None
+    skipped: bool                        # hidden when presenting
+    notes_id: str | None
+    notes: str
+    notes_shortened: bool
+    objects: list[DeckObjectOut]
+
+
+class LayoutOut(TypedDict):
+    layout_id: str | None
+    name: str | None
+    placeholders: list[str]
+
+
+class DeckCellPlaceOut(TypedDict):
+    row: int
+    column: int
+
+
+class DeckPlaceOut(TypedDict):
+    slide_id: str | None
+    object_id: str | None
+    cell: DeckCellPlaceOut | None        # which cell, when the object is a table
+    start: int
+    end: int                             # one past the last character
+    around: str
+
+
+class DeckStructureOut(TypedDict):
+    file_id: str
+    revision_id: str | None              # null when Google gives none, as for a viewer
+    width: float | None                  # of every slide, in points
+    height: float | None
+    matches: list[DeckPlaceOut] | None   # null when `find` wasn't given; the first 500
+    match_count: int | None
+    slides: list[DeckSlideOut]
+    count: int                           # how many slides there are in all, or that hold the phrase
+    next: int | None                     # give as `startAt` to carry on; null at the end
+    layouts: list[LayoutOut]
+    detail: str
+
+
 class SlidesOut(TypedDict):
     slides: list[SlideOut]
 
@@ -1106,6 +1184,45 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
             "match_count": None if s.matches is None else len(s.matches),
             "blocks": [_block_out(b) for b in shown],
             "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
+
+
+def deck_structure_out(file_id: str, s: deck_structure.DeckStructure, start_at: int, limit: int) -> DeckStructureOut:
+    shown, end = s.slides[start_at:start_at + limit], start_at + limit
+    says = [f"{len(shown)} of {len(s.slides)} slide(s)."]
+    if s.matches is not None:
+        says = [f"Found {len(s.matches)} time(s)." if s.matches else
+                "That text is not in any box, table cell or note. Capitals must match, and spacing or a quote mark may "
+                "differ. Words inside a picture or chart can't be searched."]
+        if len(s.matches) > deck_structure.MAX_MATCHES:
+            says = [f"Showing the first {deck_structure.MAX_MATCHES} of {len(s.matches)} places. Give a longer phrase."]
+    if s.revision_id is None:
+        says.append("Google gave no revision, as it does for somebody who can only view, so an edit can't be tied "
+                    "to it, and a change made between pieces can't be noticed.")
+    return {
+        "file_id": file_id, "revision_id": s.revision_id, "width": s.width, "height": s.height,
+        "matches": None if s.matches is None else [
+            {"slide_id": m.slide_id, "object_id": m.object_id, "start": m.start, "end": m.end, "around": m.around,
+             "cell": None if m.cell is None else {"row": m.cell[0], "column": m.cell[1]}}
+            for m in s.matches[:deck_structure.MAX_MATCHES]],
+        "match_count": None if s.matches is None else len(s.matches),
+        "slides": [_deck_slide_out(p) for p in shown], "count": len(s.slides),
+        "next": end if end < len(s.slides) else None,
+        "layouts": [] if start_at else [{"layout_id": i, "name": name, "placeholders": list(roles)}
+                                        for i, name, roles in s.layouts],
+        "detail": " ".join(says)}
+
+
+def _deck_slide_out(p: deck_structure.Page) -> DeckSlideOut:
+    return {"number": p.number, "slide_id": p.slide_id, "layout_id": p.layout_id, "layout": p.layout,
+            "skipped": p.skipped, "notes_id": p.notes_id, "notes": p.notes, "notes_shortened": p.notes_shortened,
+            "objects": [{
+                "object_id": o.object_id, "kind": o.kind, "shape_type": o.shape_type, "placeholder": o.placeholder,
+                "group_id": o.group_id, "text": o.text, "shortened": o.shortened,
+                "box": None if o.box is None else {"x": o.box["x"], "y": o.box["y"], "width": o.box["width"],
+                                                   "height": o.box["height"]},
+                "rows": o.rows, "columns": o.columns, "alt_title": o.alt_title, "alt_text": o.alt_text,
+                "cells": [{"row": c.row, "column": c.column, "row_span": c.row_span, "column_span": c.column_span,
+                           "text": c.text, "shortened": c.shortened} for c in o.cells]} for o in p.objects]}
 
 
 def document_update_out(file_id: str, requests: list, replies: list, suggested: bool) -> DocumentUpdateOut:

@@ -96,6 +96,7 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "update_cells": CONTENT_WRITE,
     "append_rows": CONTENT_WRITE,
     "list_slides": None,
+    "read_presentation_structure": None,
     "insert_slide_text": CONTENT_WRITE,
     # creation
     "create_file": FILE_CREATE,
