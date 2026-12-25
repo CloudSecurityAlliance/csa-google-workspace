@@ -39,7 +39,7 @@ class Changes:
 
 def checked_marker(marker: str) -> str:
     text = marker.strip() if isinstance(marker, str) else ""
-    if not (text.isascii() and text.isdigit()):
+    if not (text and text.isascii() and text.isprintable() and " " not in text):   # Google doesn't promise digits
         raise ValueError("marker must be one that an earlier call returned; leave it out to get the first one")
     return text
 

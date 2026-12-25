@@ -64,7 +64,7 @@ def test_a_cut_list_can_be_carried_on_without_missing_any():
     assert [c["id"] for c in two["changes"]] == [SEEN] and two["more"] is False
 
 
-@pytest.mark.parametrize("marker", ["", "abc", "-5", "1 or 2", "٣"])
+@pytest.mark.parametrize("marker", ["", " ", "1 or 2", "1\n2", "٣"])
 def test_a_marker_we_did_not_give_is_refused(marker):
     with pytest.raises(ToolError, match="marker"):
         call(marker=marker)
@@ -79,6 +79,18 @@ def test_a_limit_that_makes_no_sense_is_refused(limit):
 def test_only_files_that_may_be_read_are_named():
     out = call({"CSA_GW_ALLOWLIST_READ": f"https://docs.google.com/document/d/{SEEN}/edit"}, marker="0")
     assert [c["id"] for c in out["changes"]] == [SEEN] and out["marker"] == "4"
+
+
+def test_a_cut_list_limited_to_some_files_misses_none_and_names_no_others(monkeypatch):
+    other = "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+    gone = {"changeType": "file", "time": "2026-12-04T00:00:00Z", "removed": True, "fileId": other}
+    monkeypatch.setitem(globals(), "CHANGES", [CHANGES[0], CHANGES[3], *CHANGES[:3], gone, CHANGES[0]])
+    env = {"CSA_GW_ALLOWLIST_READ": ",".join(f"https://docs.google.com/document/d/{i}/edit" for i in (SEEN, other))}
+    seen, marker, more = [], "0", True
+    while more:
+        out = call(env, marker=marker, limit=1)
+        seen, marker, more = seen + out["changes"], out["marker"], out["more"]
+    assert [(c["id"], c["removed"], c["file"] is None) for c in seen] == [(SEEN, False, False), (other, True, True)]
 
 
 def test_it_is_a_read_so_every_mode_has_it():
@@ -101,11 +113,18 @@ class Services:
 
 
 def test_a_short_page_is_not_the_end():
-    s = Services({"changes": [], "nextPageToken": "5"}, {"changes": [file_change("a")], "newStartPageToken": "9"})
+    s = Services({"changes": [], "nextPageToken": "~!x-5"}, {"changes": [file_change("a")], "newStartPageToken": "9"})
     got = Workspace(ApiBackend(s)).files.changes("1", limit=10)
     assert [c.id for c in got.changes] == ["a"] and (got.marker, got.more) == ("9", False)
-    assert [a["pageToken"] for a in s.asked] == ["1", "5"] and [a["pageSize"] for a in s.asked] == [10, 10]
-    assert s.asked[0]["includeItemsFromAllDrives"] and s.asked[0]["supportsAllDrives"]
+    assert [a["pageToken"] for a in s.asked] == ["1", "~!x-5"] and [a["pageSize"] for a in s.asked] == [10, 10]
+    assert all(s.asked[0][k] is True for k in ("includeItemsFromAllDrives", "supportsAllDrives", "includeRemoved"))
+    assert all(f in s.asked[0]["fields"] for f in ("nextPageToken", "newStartPageToken", "removed", "fileId", "changeType"))
+
+
+def test_a_marker_google_gave_is_always_accepted_back():
+    s = Services({"changes": [], "nextPageToken": "~!x-5"}, {"changes": [], "newStartPageToken": "~!x-6"})
+    files = Workspace(ApiBackend(s)).files
+    assert files.changes("~!x-4").marker == "~!x-6"
 
 
 def test_a_long_run_of_empty_pages_stops_and_can_be_carried_on():

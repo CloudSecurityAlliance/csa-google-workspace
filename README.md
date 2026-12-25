@@ -1136,7 +1136,6 @@ Sequencing is in [`TODO.md`](./TODO.md); the two tables together are the roadmap
 | `respond_to_approval` | Approve, decline, or comment on an approval as a reviewer | `drive.approvals.approve` / `.decline` / `.comment` | ✗ | ✗ | ✗ *planned* |
 | `reassign_approval` | Hand a review to someone else; cancel one you started | `drive.approvals.reassign` / `.cancel` | ✗ | ✗ | ✗ *planned* |
 | `pin_revision` | Mark a version `keepForever` so autocleanup cannot drop it | `drive.revisions.update` | ✗ | ✗ | ✗ *planned* |
-| `list_changes` | What changed across a Drive since a token — a sweep that reads only the delta | `drive.changes.list` + `getStartPageToken` | ✗ | ✗ | ✗ *planned* |
 | `get_slide_image` | Render a slide to a PNG, so a model can actually *see* a deck | `slides…pages.getThumbnail` | ✗ | ✗ | ✗ *planned* |
 | `find_named_range` · `annotate_range` | Durable anchors that survive edits, instead of fragile A1 ranges and character offsets | `docs` named ranges · `sheets…developerMetadata` | ✗ | ✗ | ✗ *planned* |
 | **Docs structure & formatting** | Tables, styles, headers/footers, footnotes, bullets, images, page breaks, tabs, smart chips — **37 of `batchUpdate`'s 40 request types are unused by anybody** | `docs.documents.batchUpdate` | ✗ | ✗ | ✅ 3 of 40 |
@@ -1162,7 +1161,7 @@ covers the same ground locally in the meantime.
 
 **Shipped since this table was written.** `list_labels` (v0.34.0) reads Drive labels, resolving
 them to real names through the separate Drive Labels API — so the labels row left this table
-rather than staying in it as a plan.
+rather than staying in it as a plan. `list_changes`, unreleased so far, lists what changed in Drive since a point.
 
 **Deliberately refused, not merely unplanned: `set_file_labels`.** This library never requests the
 `drive.labels` write scope, only `.readonly`, so there is no configuration in which a model can
