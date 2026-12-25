@@ -23,6 +23,9 @@ from .backend import Backend
 from .base import MIME_TO_TYPE
 from .revisions import Revision, one_revision
 
+# After one of these the next request would most likely fail too.
+_STOPS = (exc.RateLimitError, exc.ConnectionProblemError)
+
 if TYPE_CHECKING:                                     # pragma: no cover
     from .base import Document
     from .permissions import Permission
@@ -244,9 +247,13 @@ class FileCollection:
         `trashed = false` is appended unless the query mentions `trashed`, because
         `files.list` otherwise returns items already in the bin.
         """
+        self._check_query(query)
+        return self._page(self._compose(query), limit, self._order(order_by))
+
+    @staticmethod
+    def _check_query(query: str) -> None:
         if not query or not query.strip():
             raise ValueError("query must not be empty; use list_recent() for a bare listing")
-        return self._page(self._compose(query), limit, self._order(order_by))
 
     def recent(self, *, limit: int = 10, order_by: str = "recency") -> list[FileRef]:
         """Recently touched files. `order_by` is `recency`, `lastModified` or `lastModifiedByMe`."""
@@ -292,12 +299,30 @@ class FileCollection:
         refs: list[FileRef] = []
         unreachable: list[dict[str, str]] = []
 
+        missing: list[str] = []            # what the table lacks and can't name
         if query is not None:
-            refs = self.search(query, limit=limit, order_by=order_by)
+            self._check_query(query)
+            try:
+                if self._walk(refs, self._compose(query), limit, self._order(order_by)):
+                    missing.append(f"More files matched than the {limit} asked for, and they are not in this table. "
+                                   f"Raise `limit` to see them.")
+            except (*_STOPS, exc.ApiError) as e:
+                if not refs:
+                    raise
+                missing.append(f"The search stopped before the end, so files are missing here and can't be named: {e}.")
         else:
-            for raw_id in (file_ids or [])[:limit]:
+            limited = ""
+            for n, raw_id in enumerate(file_ids or []):
+                if limited or n >= limit:
+                    unreachable.append({"file_id": raw_id, "reason": _inventory.NOT_TRIED,
+                                        "detail": limited or f"past the limit of {limit} files; raise `limit`"})
+                    continue
                 try:
                     refs.append(self.get(raw_id))
+                except _STOPS as e:
+                    # Asking for hundreds more would take minutes and meet the same answer.
+                    limited = f"not read: {e}"
+                    unreachable.append({"file_id": raw_id, "reason": _inventory.FAILED, "detail": limited})
                 except exc.NotFoundError:
                     # Drive answers 404 both for "no such file" and for "you cannot see it",
                     # and this library cannot tell them apart - so the reason says so rather
@@ -315,22 +340,27 @@ class FileCollection:
                                         "detail": str(e)[:200]})
 
         comments_by_file: dict[str, list[Any]] | None = None
+        stopped = ""
         if include_comments and subject:
             comments_by_file = {}
-            from .workspace import Workspace
-            workspace = Workspace(self._backend, read_only=self._read_only)
+            from .comments import Comment
             for ref in refs:
                 if not ref.openable:
                     continue           # a PDF or a folder has no Drive comments to read
                 try:
-                    comments_by_file[ref.id] = list(workspace.open(ref.id).comments.all())
+                    # Not `comments.all()`, which would export every spreadsheet to find each comment's cell.
+                    comments_by_file[ref.id] = [Comment.from_api(d) for d in self._backend.list_comments(
+                        ref.id, include_deleted=False)]
+                except _STOPS as e:
+                    stopped = str(e)
+                    break                  # the rest would meet the same answer; their counts stay blank
                 except (exc.NotFoundError, exc.AccessError, exc.ApiError):
                     # The file was listable and its comments were not. Not unreachable - the
                     # row is real - so the count stays blank and the caveat explains blank.
                     continue
 
         return _inventory.build(refs, subject=subject, comments_by_file=comments_by_file,
-                                unreachable=unreachable)
+                                unreachable=unreachable, missing=missing, comments_stopped=stopped)
 
     def get(self, file_id_or_url: str) -> FileRef:
         """One file, WHATEVER its type — a Doc, a folder, a PDF, a .docx.
@@ -570,10 +600,16 @@ class FileCollection:
         return key if direction == "asc" else f"{key} desc"
 
     def _page(self, query: str, limit: int, order_by: str | None) -> list[FileRef]:
-        """Walk pages until `limit` hits or Drive runs out. Drive caps a page at 100."""
+        found: list[FileRef] = []
+        self._walk(found, query, limit, order_by)
+        return found[:limit]
+
+    def _walk(self, found: list[FileRef], query: str, limit: int, order_by: str | None) -> bool:
+        """Add to `found` until `limit` hits or Drive runs out, and say whether Drive had more. Drive caps a page
+        at 100. What was found before a failure stays in `found`."""
         if limit < 1:
             raise ValueError("limit must be at least 1")
-        found: list[FileRef] = []; token: str | None = None
+        token: str | None = None
         while len(found) < limit:
             page = self._backend.search_files(
                 query, page_size=min(MAX_PAGE_SIZE, limit - len(found)),
@@ -581,5 +617,5 @@ class FileCollection:
             found.extend(self._wrap(f) for f in page.get("files", []))
             token = page.get("nextPageToken")
             if not token:
-                break
-        return found[:limit]
+                return False
+        return True

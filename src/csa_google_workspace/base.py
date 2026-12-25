@@ -25,7 +25,7 @@ def occurrences_changed(resp: dict) -> int:
 
 class CommentsMixin:
     """Provides `comments` and `create_comment()` uniformly across document types.
-    A subclass may define `_locate_comment(raw_dict)` to enrich `Comment.location` via the locate hook."""
+    A subclass may define `_comment_places()`, `{comment id: Location}`, to fill in `Comment.location`."""
 
     # Provided by the concrete Document subclass (declared here for the type checker).
     _backend: Backend
@@ -35,7 +35,7 @@ class CommentsMixin:
     @property
     def comments(self) -> CommentCollection:
         return CommentCollection(self._backend, self.id, self.read_only,
-                                 locate=getattr(self, "_locate_comment", None))
+                                 places=getattr(self, "_comment_places", None))
 
     def create_comment(self, content: str) -> Comment:
         if self.read_only:

@@ -308,13 +308,14 @@ class Comment:
 class CommentCollection:
     """Lazy, filterable view of a file's comments."""
 
-    def __init__(self, backend, file_id: str, read_only: bool, locate=None):
+    def __init__(self, backend, file_id: str, read_only: bool, places=None):
         self._backend = backend
         self._file_id = file_id
         self._read_only = read_only
-        self._locate = locate
+        self._places = places
 
-    def _wrap(self, d: dict, *, locate: bool = True) -> Comment:
+    def _wrap(self, d: dict, *, places: dict | None = None) -> Comment:
+        """`places` says where each comment is. Without it, it is looked up, which can export a whole workbook."""
         c = Comment.from_api(d)
         c._backend = self._backend
         c._file_id = self._file_id
@@ -322,18 +323,24 @@ class CommentCollection:
         for r in c.replies:
             r._backend = self._backend; r._file_id = self._file_id
             r._comment_id = c.id; r._read_only = self._read_only
-        if locate and self._locate is not None:
-            c.location = self._locate(d)
+        if places is None and self._places is not None:
+            places = self._places()
+        if places:
+            c.location = places.get(c.id)
         return c
+
+    def _wrap_all(self, raw: list[dict]) -> list[Comment]:
+        """Looks the places up once, so that a failed export isn't tried again for every comment (#575)."""
+        places = self._places() if raw and self._places is not None else {}
+        return [self._wrap(d, places=places) for d in raw]
 
     def reread(self, comment_id: str) -> Comment:
         """The thread as it is now, WITHOUT its cell. Finding the cell can mean exporting the whole
         workbook, which is too slow between looking at a thread and posting to it (#560)."""
-        return self._wrap(self._backend.get_comment(self._file_id, comment_id), locate=False)
+        return self._wrap(self._backend.get_comment(self._file_id, comment_id), places={})
 
     def all(self, include_deleted: bool = False) -> list[Comment]:
-        return [self._wrap(d) for d in self._backend.list_comments(
-            self._file_id, include_deleted=include_deleted)]
+        return self._wrap_all(self._backend.list_comments(self._file_id, include_deleted=include_deleted))
 
     def get(self, comment_id: str, *, include_deleted: bool = False) -> Comment:
         """One comment thread. `include_deleted` is needed to fetch a soft-deleted one, which
@@ -350,8 +357,7 @@ class CommentCollection:
         raw = self._backend.list_comments(self._file_id, include_deleted=include_deleted,
                                           start_modified_time=smt)
         out = []
-        for d in raw:
-            c = self._wrap(d)
+        for c in self._wrap_all(raw):
             if resolved is not None and c.resolved != resolved:
                 continue
             if author is not None and not (c.author and (c.author.email == author

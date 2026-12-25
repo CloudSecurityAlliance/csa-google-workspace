@@ -27,6 +27,16 @@ _INPUT_REFUSED = frozenset({
     "commentLengthLimitExceeded",   # measured 2026-09-05, ~4096 UTF-8 bytes
 })
 
+# Drive sends some of its limits as a 403, which otherwise means permission (its guide to errors, read 2026-12-25).
+_SLOW_DOWN = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
+# These last too long for trying again a moment later to help.
+_LASTING_LIMITS = {
+    "dailyLimitExceeded": "the daily limit of this server's Google project was reached, so this request was not "
+                          "carried out. Try again tomorrow, or ask whoever runs that project to raise it",
+    "sharingRateLimitExceeded": "Google's limit on sharing was reached, so this request was not carried out. Wait "
+                                "before sharing more. Sharing without sending emails uses less of it",
+}
+
 
 # Failures from before anything was sent. `TransportError` is the sign-in being renewed, which
 # comes before the request, or after Google refused it.
@@ -110,6 +120,10 @@ def translate_http_error(err: HttpError) -> exc.CsaWorkspaceError:
         if reason == "SERVICE_DISABLED":
             # legacy format: message contains an activation URL; surface it whole.
             return exc.ServiceDisabledError(service="(see message)", activation_url=message)
+        if reason in _SLOW_DOWN:
+            return exc.RateLimitError(retry_after=_retry_after(err))
+        if reason in _LASTING_LIMITS:
+            return exc.RateLimitError(limit=_LASTING_LIMITS[reason])
         if reason in _INPUT_REFUSED:
             return exc.InvalidInputError(message or reason)
         return exc.AccessError(message or "insufficient permission", reason=reason or "")
@@ -121,7 +135,8 @@ def translate_http_error(err: HttpError) -> exc.CsaWorkspaceError:
 
 
 def call(fn, *args, idempotent: bool = True, _sleep=time.sleep, **kwargs):
-    """Call fn(*args, **kwargs), translating HttpError. Always retries 429; retries 5xx
+    """Call fn(*args, **kwargs), translating HttpError. Always retries 429 and a 403 that means the
+    same; retries 5xx
     with backoff only when `idempotent` is True (non-idempotent writes must not be retried
     on 5xx, since the mutation may have already succeeded server-side).
 
@@ -137,9 +152,10 @@ def call(fn, *args, idempotent: bool = True, _sleep=time.sleep, **kwargs):
             return answer
         except HttpError as err:
             status = int(getattr(err.resp, "status", 0) or 0)
-            retryable = status == 429 or (idempotent and status in _RETRYABLE)
+            limited = status == 429 or (status == 403 and _reason_and_message(err)[0] in _SLOW_DOWN)
+            retryable = limited or (idempotent and status in _RETRYABLE)
             if retryable and attempt < _MAX_ATTEMPTS:
-                retry_after = _retry_after(err) if status == 429 else None
+                retry_after = _retry_after(err) if limited else None
                 _sleep(min(retry_after, 60) if retry_after is not None else 0.5 * (2 ** (attempt - 1)))
                 continue
             raise translate_http_error(err) from err

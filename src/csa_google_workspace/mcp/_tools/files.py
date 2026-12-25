@@ -17,6 +17,7 @@ import time as _time
 from mcp.server import MCPServer
 
 from ... import _export, _inventory
+from ... import exceptions as exc
 from ...files import KINDS
 from .. import _untrusted
 from .._schemas import (
@@ -161,25 +162,32 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
           `query`    Drive `q` syntax, e.g. `'them@org.com' in owners and modifiedTime > '2025-01-01'`
           `fileIds`  an explicit list, when something else already decided which files matter
 
-        `subject` is the person whose footprint this is. Matched on email where Drive supplies
-        one and on display name otherwise, and every row records WHICH in `matched_on` — a
-        display-name match is a guess, an email match is an identity, and you should not
-        present them as equally certain.
+        `subject` is the person whose footprint this is: their email address, or a display name.
+        An address is compared with the address where Drive gives one, and otherwise with the
+        name it has on these files. For a match, `matched_on` (last edit) and
+        `comments_matched_on` say WHICH: a display-name match is a guess, an email match is an
+        identity, and you should not present them as equally certain.
 
         TWO SIGNALS, KEPT SEPARATE, and the difference matters:
           `edited_last_by_subject`   Drive's LAST editor only. If somebody else edited after
                                      them, this reads FALSE. It answers "did they touch it
                                      last", NEVER "did they ever touch it". Do not report it
                                      as the latter.
-          `comments_by_subject`      exact — how many comments on that file they wrote. This
-                                     is the only cross-file view of somebody's commentary that
+          `comments_by_subject`      how many comment threads on that file they started. Drive
+                                     usually gives a commenter's name and no address, so this
+                                     often goes by name: see `comments_matched_on`. This is
+                                     the only cross-file view of somebody's commentary that
                                      exists, because Drive has no comment search at all.
+
+        BLANK in either means it can't be told, and `caveats` says why. Never report a blank as
+        "no" or "none".
 
         `unreachable` IS PART OF THE ANSWER. This server runs as the signed-in user, so ids
         handed to it may be files that account cannot read. That is the boundary working, not
         an error — but a table of only the readable files reads as a complete footprint. Always
         relay the count and the reasons; never present the rows as the whole picture when
-        `unreachable` is non-empty.
+        `unreachable` is non-empty. `not_tried` there means nobody looked. A SEARCH that stopped
+        early can't name what is missing, so only `caveats` says it.
 
         `summary`, `keywords`, `tags` and `notes` come back EMPTY, on purpose. They are yours
         to fill in — read the files you need with `read_file_content` and write your analysis
@@ -208,37 +216,50 @@ def register_file_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
         # Here as well as on the way out, because a file or a Sheet never goes back through there (#501).
         inv.rows = _untrusted.for_a_file(inv.rows)
         out = inventory_out(inv, destination=destination)
-        out["detail"] = (f"{inv.reached} file(s) reached, {len(inv.unreachable)} unreachable, "
-                         f"as of {inv.generated_at}.")
+        out["detail"] = (f"{inv.reached} file(s) reached, {len(inv.unreachable)} not read, "
+                         f"as of {inv.generated_at}."
+                         + (" INCOMPLETE: the search had more files, see `caveats`." if inv.incomplete else ""))
 
         # `used_columns` drops the columns nothing filled, exactly as the comment register
         # does: a handoff table with eight blank columns is harder to read, and the derived
         # ones are named in the description rather than needing to be present to be findable.
-        columns = _export.used_columns(inv.columns, inv.rows) if inv.rows else inv.columns
-        columns = list(dict.fromkeys(list(columns) + list(_inventory.DERIVED)))
+        kept = (*_inventory.DERIVED, *(_inventory.SIGNALS if subject else ()))
+        columns = _export.used_columns(inv.columns, inv.rows, keep_blank=kept)
 
         if destination == "csv":
             out["csv"] = _export.to_csv(columns, inv.rows)
         elif destination == "sheet":
             name = sheetName or f"Work inventory - {subject or 'files'} - {inv.generated_at[:10]}"
-            if _export.xlsx_supported():
-                # Same reasoning as the comment register: upload a formatted workbook and let
-                # Drive convert, which is the only route to a frozen header and an autofilter.
-                # Safe because the file is CREATED in this call - uploading over an existing
-                # spreadsheet resets every comment anchor to A1.
-                ref = workspace.files.create(
-                    name, "spreadsheet",
-                    content=_export.to_xlsx_bytes(columns, inv.rows, title="Inventory"))
-                out["detail"] += f' Written to a new formatted Google Sheet, "{name}".'
-            else:
-                ref = workspace.files.create(name, "spreadsheet")
-                sheet = workspace.open(ref.id)
-                _require(sheet, "update", "writing a grid")(
-                    "A1", _export.to_grid(columns, inv.rows))
-                out["detail"] += (
-                    f' Written to a new Google Sheet, "{name}" - UNFORMATTED, because openpyxl '
-                    f"is not installed on the server.")
-            out["sheet_id"] = ref.id; out["sheet_url"] = ref.url
+            ref = None
+            try:
+                if _export.xlsx_supported():
+                    # Same reasoning as the comment register: upload a formatted workbook and let
+                    # Drive convert, which is the only route to a frozen header and an autofilter.
+                    # Safe because the file is CREATED in this call - uploading over an existing
+                    # spreadsheet resets every comment anchor to A1.
+                    ref = workspace.files.create(
+                        name, "spreadsheet",
+                        content=_export.to_xlsx_bytes(columns, inv.rows, title="Inventory", keep_blank=kept))
+                    out["detail"] += f' Written to a new formatted Google Sheet, "{name}".'
+                else:
+                    ref = workspace.files.create(name, "spreadsheet")
+                    sheet = workspace.open(ref.id)
+                    _require(sheet, "update", "writing a grid")(
+                        "A1", _export.to_grid(columns, inv.rows))
+                    out["detail"] += (
+                        f' Written to a new Google Sheet, "{name}" - UNFORMATTED, because openpyxl '
+                        f"is not installed on the server.")
+            except (exc.RateLimitError, exc.ConnectionProblemError, exc.OutcomeUnknownError, exc.AccessError,
+                    exc.ApiError) as e:
+                # Everything has been read by now, so hand it over instead of losing it (#575).
+                out["csv"] = _export.to_csv(columns, inv.rows)
+                unsure = isinstance(e, exc.OutcomeUnknownError) or (
+                    isinstance(e, exc.ApiError) and not 400 <= e.status < 500)
+                state = ("was made, and may be empty" if ref else
+                         "MAY have been made, so look in Drive before trying again" if unsure else "was NOT made")
+                out["detail"] += f' The Google Sheet "{name}" {state}: {e}. The table is in `csv` instead.'
+            if ref:
+                out["sheet_id"] = ref.id; out["sheet_url"] = ref.url
         elif destination == "file":
             if not local_write:
                 raise ValueError(

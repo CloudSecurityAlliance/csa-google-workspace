@@ -216,6 +216,8 @@ class LabelsMixin:
                 # The scope is missing, or this user may not read this label's definition. Both
                 # leave the id true and the name unknown, which is what the caller is told.
                 reason = SCOPE_MISSING
+            except exc.RateLimitError as e:
+                reason = f"this label's name could not be read: {e}. The label id is still accurate."
             except exc.NotFoundError:
                 # A label applied to the file whose definition has since been deleted. Rare, and
                 # not an error for the caller: the file really does carry it.

@@ -3,6 +3,7 @@ import zipfile
 
 from csa_google_workspace import Workspace
 from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.exceptions import RateLimitError
 
 SHEET = "application/vnd.google-apps.spreadsheet"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -58,6 +59,17 @@ def test_cell_map_retries_after_transient_failure():
     b._exports[("s", XLSX)] = _xlsx("B11", "Test User", "check West", "2026-01-01T00:00:00.00")
     # a later access must retry (not serve a memoized empty map) and now resolve the cell
     assert sheet.comments.get(c["id"]).location.cell == "B11"
+
+
+def test_a_failed_export_is_not_tried_again_for_every_comment():
+    b = FakeBackend(META)
+    for n in range(3):
+        b.create_comment("s", f"c{n}")
+    tried = []
+    b.export_file = lambda *a, **k: tried.append(1) or (_ for _ in ()).throw(RateLimitError())
+    sheet = Workspace(b).open("s")
+    assert [c.location for c in sheet.comments.all()] == [None] * 3 and len(tried) == 1
+    assert len(sheet.comments.filter(resolved=False)) == 3 and len(tried) == 2
 
 
 def _malformed_xlsx_export():

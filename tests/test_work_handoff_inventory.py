@@ -29,6 +29,7 @@ import pytest
 
 from csa_google_workspace import Workspace, _inventory
 from csa_google_workspace.backend import FakeBackend
+from csa_google_workspace.exceptions import ApiError, RateLimitError
 from csa_google_workspace.files import FileActor
 
 DOC = "application/vnd.google-apps.document"
@@ -75,14 +76,14 @@ class TestWhatItCouldNotReachIsPartOfTheAnswer:
         """In words, because the count alone does not stop somebody presenting the rows as the
         whole picture - which is the actual failure mode."""
         inv = ws({A: raw(A)}).files.inventory(file_ids=[A, B])
-        assert "could NOT be read" in inv.caveats[0]
+        assert "were NOT read" in inv.caveats[0]
         assert "complete footprint" in inv.caveats[0]
 
     def test_no_unreachable_means_no_such_caveat(self):
         """The counterweight: a caveat that always fires is noise, and a reader stops reading
         the list that matters."""
         inv = ws({A: raw(A)}).files.inventory(file_ids=[A])
-        assert not any("could NOT be read" in c for c in inv.caveats)
+        assert not any("were NOT read" in c for c in inv.caveats)
 
     def test_one_bad_id_does_not_lose_the_others(self):
         inv = ws({A: raw(A), B: raw(B)}).files.inventory(
@@ -158,6 +159,109 @@ class TestBlankIsNotZeroAndNotFalse:
             file_ids=[A], subject=SUBJECT, include_comments=False)
         assert inv.rows[0]["comments_by_subject"] == ""
         assert any("blank rather than zero" in c for c in inv.caveats)
+
+
+def by(name, email=None):
+    author = {"displayName": name, **({"emailAddress": email} if email else {})}
+    return {"id": f"c-{name}", "content": "x", "author": author}
+
+
+class TestAnAddressWhenDriveGivesNoneForACommenter:
+    """The ordinary case: Drive sends an address for owners and editors, and usually none for a commenter."""
+
+    def test_the_count_is_blank_when_nothing_says_who_it_was(self):
+        inv = ws({A: raw(A, lastModifyingUser=OTHER)}, {A: [by("Away Person")]}).files.inventory(
+            file_ids=[A], subject=SUBJECT)
+        assert inv.rows[0]["comments_by_subject"] == "", "0 would say they wrote none"
+        assert any("display name" in c and "On 1 file" in c for c in inv.caveats)
+
+    def test_the_name_on_their_other_files_is_used(self):
+        inv = ws({A: raw(A, owners=[AWAY]), B: raw(B, lastModifyingUser=OTHER)},
+                 {B: [by("Away Person"), by("Someone Else"), by("away person ")]}).files.inventory(
+            file_ids=[A, B], subject=SUBJECT)
+        assert [r["comments_by_subject"] for r in inv.rows] == ["0", "2"]
+        assert any("DISPLAY NAME" in c for c in inv.caveats)
+
+    def test_a_count_by_name_is_never_passed_off_as_one_by_address(self):
+        inv = ws({A: raw(A, lastModifyingUser=AWAY)}, {A: [by("Away Person")]}).files.inventory(
+            file_ids=[A], subject=SUBJECT)
+        assert (inv.rows[0]["matched_on"], inv.rows[0]["comments_matched_on"]) == ("email", "display_name")
+
+    def test_a_no_that_rests_on_another_name_is_said_to(self):
+        inv = ws({A: raw(A, lastModifyingUser=AWAY)}, {A: [by("A. Person")]}).files.inventory(
+            file_ids=[A], subject=SUBJECT)
+        assert inv.rows[0]["comments_by_subject"] == "0"
+        assert any("under another name is not" in c for c in inv.caveats)
+
+    def test_a_no_for_a_subject_given_by_name_is_a_guess_too(self):
+        inv = ws({A: raw(A, lastModifyingUser={**AWAY, "displayName": "A. Person"})}, {A: [by("A. Person")]}
+                 ).files.inventory(file_ids=[A], subject="Away Person")
+        assert (inv.rows[0]["edited_last_by_subject"], inv.rows[0]["comments_by_subject"]) == ("FALSE", "0")
+        assert any("DISPLAY NAME, because `subject` is a name" in c for c in inv.caveats)
+        assert any("not found on any" in c and "another name" in c for c in inv.caveats)
+
+    def test_an_address_found_nowhere_may_be_another_address_of_theirs(self):
+        inv = ws({A: raw(A, lastModifyingUser=OTHER)}).files.inventory(file_ids=[A], subject=SUBJECT)
+        assert any("not found on any" in c and "another email address" in c for c in inv.caveats)
+        inv = ws({A: raw(A, owners=[AWAY], lastModifyingUser=OTHER)}).files.inventory(file_ids=[A], subject=SUBJECT)
+        assert not any("not found on any" in c for c in inv.caveats)
+
+    @pytest.mark.parametrize("subject, owner", [("Away Person", AWAY), (SUBJECT, {"emailAddress": SUBJECT})])
+    def test_an_owner_is_found_whichever_way_they_match(self, subject, owner):
+        inv = ws({A: raw(A, owners=[owner], lastModifyingUser=OTHER)}).files.inventory(file_ids=[A], subject=subject)
+        assert not any("not found on any" in c for c in inv.caveats)
+
+    def test_not_found_does_not_claim_comments_nobody_read(self):
+        inv = ws({A: raw(A, lastModifyingUser=OTHER)}).files.inventory(
+            file_ids=[A], subject=SUBJECT, include_comments=False)
+        assert any("not found on any" in c and "could be checked" in c for c in inv.caveats)
+
+    def test_a_subject_given_by_name_is_blank_too_when_drive_names_nobody(self):
+        inv = ws({A: raw(A)}, {A: [by("")]}).files.inventory(file_ids=[A], subject="Away Person")
+        assert (inv.rows[0]["edited_last_by_subject"], inv.rows[0]["comments_by_subject"]) == ("", "")
+        assert not any("Run this again" in c for c in inv.caveats), "they already gave the name"
+
+    @pytest.mark.parametrize("editor", [None, {"displayName": "Away Person"}])
+    def test_a_last_editor_drive_does_not_identify_is_blank_not_false(self, editor):
+        inv = ws({A: raw(A, **({"lastModifyingUser": editor} if editor else {}))}).files.inventory(
+            file_ids=[A], subject=SUBJECT)
+        assert inv.rows[0]["edited_last_by_subject"] == ""
+
+
+class TestWhatTheTableLacksIsSaid:
+    PAGES = {None: {"files": [raw(A)], "nextPageToken": "2"}, "2": {"files": [raw(B)]}}
+
+    def files(self, fail_on=None, error=None):
+        backend = FakeBackend({A: raw(A), B: raw(B)})
+
+        def search_files(query, *, page_token=None, **kw):
+            if page_token == fail_on:
+                raise error
+            return self.PAGES[page_token]
+
+        backend.search_files = search_files
+        return Workspace(backend).files
+
+    @pytest.mark.parametrize("error", [RateLimitError(), ApiError(503, "", "x")])
+    def test_a_search_that_is_stopped_keeps_what_it_found(self, error):
+        inv = self.files(fail_on="2", error=error).inventory(query="x")
+        assert [r["file_id"] for r in inv.rows] == [A]
+        assert "stopped before the end" in inv.caveats[0]
+
+    def test_a_search_that_found_nothing_before_the_limit_is_an_error(self):
+        backend = FakeBackend({})
+        backend.search_files = lambda *a, **k: (_ for _ in ()).throw(RateLimitError())
+        with pytest.raises(RateLimitError):
+            Workspace(backend).files.inventory(query="x")
+
+    def test_a_search_with_more_than_the_limit_says_so(self):
+        assert "More files matched" in self.files("no").inventory(query="x", limit=1).caveats[0]
+        assert not any("More files" in c for c in self.files("no").inventory(query="x", limit=2).caveats)
+
+    def test_ids_past_the_limit_are_listed(self):
+        inv = ws({A: raw(A), B: raw(B)}).files.inventory(file_ids=[A, B], limit=1)
+        assert inv.unreachable == [{"file_id": B, "reason": "not_tried",
+                                    "detail": "past the limit of 1 files; raise `limit`"}]
 
 
 class TestIdentity:

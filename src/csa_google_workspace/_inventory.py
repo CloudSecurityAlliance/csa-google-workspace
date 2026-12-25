@@ -34,7 +34,9 @@ invisible in this column.** It answers *"did they touch it last"*, never *"did t
 it"*. That is a property of Drive, not of this code: the complete answer needs `revisions.list`
 per file, which is opt-in because the cost is the caller's to accept.
 
-`comments_by_subject` is exact, because `comments.list` returns every author on every thread. It is
+`comments_by_subject` counts every thread, because `comments.list` returns them all. Drive usually gives a
+commenter's name and no email address, so for a subject given as an address the count goes by the name that address
+has on the files here, and is blank when there is none. It counts threads they started, not replies. It is
 also the only cross-file view of somebody's commentary that exists — Drive has no `/comments`
 collection and no comment predicate in `files.list`, so this is absent by construction there.
 
@@ -81,8 +83,12 @@ REPORTED = (
     # The two signals, kept apart. See the module docstring for why the first is weaker.
     "edited_last_by_subject", "comments_by_subject", "last_comment_by_subject",
     # How the subject was matched on THIS row, so a reader can see it rather than trust it.
-    "matched_on",
+    # The first is for the last edit, the second for the comments.
+    "matched_on", "comments_matched_on",
 )
+
+# Kept in the table even when every cell is blank, because there a blank is an answer: "it can't be told".
+SIGNALS = ("edited_last_by_subject", "comments_by_subject")
 
 # What a person or a model FILLS IN. Always empty on export.
 DERIVED = ("summary", "keywords", "tags", "notes")
@@ -94,6 +100,8 @@ NO_ACCESS = "no_access"
 NOT_FOUND = "not_found"
 TRASHED = "trashed"
 FAILED = "failed"
+NOT_TRIED = "not_tried"      # past the limit asked for, or after Google's rate limit was reached
+
 
 
 @dataclass
@@ -105,6 +113,7 @@ class Inventory:
     caveats: list[str] = field(default_factory=list)
     generated_at: str = ""
     subject: str | None = None
+    incomplete: bool = False       # a search that found more than is here; `caveats` says why
 
     @property
     def reached(self) -> int:
@@ -154,39 +163,79 @@ def _matches(actor: Any, subject: str) -> str | None:
     return None
 
 
+def _names_of(refs: list[Any], subject: str) -> set[str]:
+    """The names Drive shows for the owner of this email address. It sends an address with a file's owner and last
+    editor, and usually none with a comment's author."""
+    names = set()
+    for ref in refs:
+        for person in (*(getattr(ref, "owners", None) or ()), getattr(ref, "last_modifying_user", None)):
+            if person and person.display_name and _matches(person, subject) == "email":
+                names.add(person.display_name.strip().casefold())
+    return names
+
+
+def _judge(actor: Any, subject: str, names: set[str]) -> tuple[bool | None, str]:
+    """Is this the subject, and by what was that decided? `None` when Drive didn't say enough to tell, which must
+    show as a blank, never as FALSE or 0. `names` are the subject's own, from `_names_of`."""
+    how = _matches(actor, subject)
+    if how:
+        return True, how
+    email = (getattr(actor, "email", None) or "").strip()
+    name = (getattr(actor, "display_name", None) or "").strip().casefold()
+    by_address = "@" in subject
+    if by_address and email:
+        return False, "email"
+    if not name or (by_address and not names):
+        return None, ""
+    return by_address and name in names, "display_name"
+
+
 def _iso(value: Any) -> str:
     return _export._iso(value) or ""
 
 
 def build(refs: list[Any], *, subject: str | None = None,
           comments_by_file: dict[str, list[Any]] | None = None,
-          unreachable: list[dict[str, str]] | None = None,
+          unreachable: list[dict[str, str]] | None = None, missing: list[str] | None = None,
+          comments_stopped: str = "",
           now: datetime | None = None) -> Inventory:
     """Shape reached files into rows. Pure: no I/O, no backend, nothing to mock.
 
     `refs` are `FileRef`s already fetched. `comments_by_file` is what the caller managed to
     read, keyed by file id — absent means comments were not gathered, which is different from
-    a file having none, and the caveats say so.
+    a file having none, and the caveats say so. A file missing from it is one whose comments were not read.
     """
     stamp = (now or datetime.now(UTC)).isoformat(timespec="seconds")
     rows: list[dict[str, Any]] = []
-    name_only_matches = 0
+    by_name_files = unsure_files = 0
+    names = _names_of(refs, subject) if subject else set()
+    found = bool(subject) and any(_judge(owner, subject or "", names)[0]
+                                  for ref in refs for owner in (getattr(ref, "owners", None) or ()))
+    # Whether every file's comments were read and could be judged.
+    all_counted = bool(refs)
 
     for ref in refs:
         owner_names, owner_emails = _actor_names(getattr(ref, "owners", None))
         modifier = getattr(ref, "last_modifying_user", None)
-        basis = _matches(modifier, subject) if subject else None
+        edited, edited_by = _judge(modifier, subject, names) if subject else (None, "")
 
         authored: list[Any] = []
-        if subject and comments_by_file is not None:
-            for comment in comments_by_file.get(ref.id, ()):
-                how = _matches(getattr(comment, "author", None), subject)
-                if how:
-                    authored.append(comment)
-                    if how == "display_name":
-                        name_only_matches += 1
-        if basis == "display_name":
-            name_only_matches += 1
+        bases = {edited_by}
+        counted = bool(subject) and ref.id in (comments_by_file or {})
+        if counted and subject and comments_by_file:
+            verdicts = [(c, *_judge(getattr(c, "author", None), subject, names)) for c in comments_by_file[ref.id]]
+            if any(is_subject is None for _, is_subject, _ in verdicts):
+                counted = False
+                unsure_files += 1
+            else:
+                authored = [c for c, is_subject, _ in verdicts if is_subject]
+                bases |= {basis for _, _, basis in verdicts}
+        comments_by = "" if not authored else "email" if all(
+            _matches(c.author, subject or "") == "email" for c in authored) else "display_name"
+        # A guess either way: a namesake would count, and the same person under another name would not.
+        all_counted &= counted
+        by_name_files += "display_name" in bases
+        found |= edited is True or bool(authored)
 
         row = {c: "" for c in COLUMNS}
         row.update({
@@ -205,51 +254,85 @@ def build(refs: list[Any], *, subject: str | None = None,
             # `TRUE`/`FALSE` as text, and EMPTY when there is no subject to compare against -
             # the same three-state discipline `_apply.decision()` exists for. A blank read as
             # FALSE would assert the subject did not touch a file nobody asked about.
-            "edited_last_by_subject": "" if not subject else ("TRUE" if basis else "FALSE"),
-            "comments_by_subject": "" if not subject or comments_by_file is None
-                                   else str(len(authored)),
+            "edited_last_by_subject": "" if edited is None else str(edited).upper(),
+            # Blank too when this one file's comments couldn't be read or told apart: 0 would say they wrote none.
+            "comments_by_subject": str(len(authored)) if counted else "",
             "last_comment_by_subject": _iso(max(
                 (c.created_time for c in authored if getattr(c, "created_time", None)),
                 default=None)),
-            "matched_on": basis or "",
+            "matched_on": edited_by if edited else "",
+            "comments_matched_on": comments_by,
         })
         rows.append(row)
 
     inv = Inventory(columns=list(COLUMNS), rows=rows,
                     unreachable=list(unreachable or ()), generated_at=stamp, subject=subject)
     inv.caveats = _caveats(inv, subject=subject, comments_gathered=comments_by_file is not None,
-                           name_only_matches=name_only_matches)
+                           found=found, all_counted=all_counted, by_name_files=by_name_files, unsure_files=unsure_files,
+                           missing=missing or [],
+                           comments_stopped=comments_stopped)
+    inv.incomplete = bool(missing)
     return inv
 
 
 def _caveats(inv: Inventory, *, subject: str | None, comments_gathered: bool,
-             name_only_matches: int) -> list[str]:
+             found: bool, all_counted: bool, by_name_files: int, unsure_files: int, missing: list[str],
+             comments_stopped: str) -> list[str]:
     """What this snapshot cannot tell you. Written for a person, not a log.
 
     Every one of these is a limit somebody would otherwise discover by acting on the table and
     being wrong. The unreachable one is first because it is the one that changes a conclusion.
     """
-    out: list[str] = []
+    out: list[str] = list(missing)
     if inv.unreachable:
         out.append(
-            f"{len(inv.unreachable)} of {len(inv.rows) + len(inv.unreachable)} files could NOT "
-            f"be read by the account that ran this, and are listed separately with a reason. "
-            f"They are not absent from the person's work - they are outside what this account "
-            f"can see. Do not present this table as a complete footprint.")
+            f"{len(inv.unreachable)} of {len(inv.rows) + len(inv.unreachable)} files were NOT "
+            f"read, and are listed separately with a reason. "
+            f"That says nothing about whether the person worked on them. Do not present this table "
+            f"as a complete footprint.")
     if subject:
+        by_address = "@" in subject
+        if inv.rows and not found:
+            out.append(
+                "The subject was not found on any of these files, as "
+                + ("owner, last editor or the one who started a comment thread. " if all_counted else
+                   "owner or last editor, or in the comments that could be checked. ")
+                + "Replies are not checked. "
+                + ("The person may have another email address" if by_address else "Drive may show another name")
+                + ", so do not read FALSE or 0 here as proof that they did nothing.")
         out.append(
             "`edited_last_by_subject` is Drive's LAST editor only. If somebody else edited a "
             "file after the subject did, the subject reads FALSE here. It answers 'did they "
-            "touch it last', never 'did they ever touch it'.")
-        if name_only_matches:
+            "touch it last', never 'did they ever touch it'. Blank means Drive didn't say enough to tell.")
+        if by_name_files:
             out.append(
-                f"{name_only_matches} match(es) were made on DISPLAY NAME because Drive "
-                f"supplied no email address. A display name is neither unique nor stable; the "
-                f"`matched_on` column says which basis was used for each row.")
+                f"On {by_name_files} file(s) this went by DISPLAY NAME, because "
+                + ("Drive gave no email address to go by. " if by_address else "`subject` is a name. ")
+                + "A display name is neither unique nor stable: somebody else with that name is counted, and the same "
+                "person under another name is not. `matched_on` (last edit) and `comments_matched_on` say which was "
+                "used for a match.")
         if not comments_gathered:
             out.append(
                 "Comments were not gathered, so `comments_by_subject` is blank rather than "
                 "zero. Blank means not checked.")
+        else:
+            blank = [row for row in inv.rows if row["comments_by_subject"] == ""]
+            others = sum(1 for row in blank if not row["type"])
+            if others:
+                out.append(
+                    f"{others} file(s) are not Docs, Sheets or Slides. This server doesn't read comments on those, so "
+                    f"`comments_by_subject` is blank there rather than zero.")
+            if unread := len(blank) - others - unsure_files:
+                out.append(
+                    f"The comments of {unread} file(s) could not be read, so `comments_by_subject` is blank there "
+                    f"rather than zero."
+                    + (f" The reading had to stop: {comments_stopped}." if comments_stopped else ""))
+        if unsure_files:
+            out.append(
+                f"On {unsure_files} file(s) Drive didn't say enough about somebody who commented to tell whether that "
+                f"was the subject, so the count is blank."
+                + (" Run this again with the person's display name as `subject` to count them by name."
+                   if by_address else ""))
     out.append(
         "A snapshot, not a live view: correct as of `generated_at` and deliberately not "
         "updated. Reading any file's content still goes through the normal authorized call - "

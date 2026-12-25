@@ -211,6 +211,8 @@ class TestCountingCommentsAcrossAnInventory:
             file_ids=["f", "pdf", "dir"], subject="everything", include_comments=True)
 
         assert inv.reached == 3, "all three files are still in the table"
+        assert any("2 file(s) are not Docs" in c for c in inv.caveats)
+        assert not any("could not be read" in c for c in inv.caveats), "nothing failed"
         assert inv.unreachable == []
 
     def test_a_file_whose_comments_cannot_be_read_keeps_its_row(self):
@@ -226,3 +228,38 @@ class TestCountingCommentsAcrossAnInventory:
 
         assert inv.reached == 1
         assert inv.unreachable == [], "the FILE was reachable; only its comments were not"
+        assert inv.rows[0]["comments_by_subject"] == "", "0 would say they wrote none"
+        assert any("comments of 1 file(s) could not be read" in c and "blank" in c for c in inv.caveats)
+
+    @pytest.mark.parametrize("error, says", [(exc.RateLimitError(), "rate limit"),
+                                             (exc.ConnectionProblemError("could not reach Google"), "reach google")])
+    def test_a_failure_the_rest_would_meet_too_keeps_what_was_read_and_stops_asking(self, error, says):
+        """#575. A rate limit has already been tried four times, so asking for the rest would take minutes."""
+        asked = []
+
+        class Backend(FakeBackend):
+            def get_file_metadata(self, file_id, *a, **kw):
+                asked.append(file_id)
+                if file_id == "slow":
+                    raise error
+                return super().get_file_metadata(file_id, *a, **kw)
+
+        inv = Workspace(Backend(dict(FILES))).files.inventory(file_ids=["f", "slow", "third"])
+        assert [r["file_id"] for r in inv.rows] == ["f"]
+        assert [(u["file_id"], u["reason"]) for u in inv.unreachable] == [("slow", "failed"), ("third", "not_tried")]
+        assert "third" not in asked
+        assert all(says in u["detail"].lower() for u in inv.unreachable)
+
+    def test_a_rate_limit_while_counting_comments_leaves_the_rest_blank(self):
+        asked = []
+
+        class Backend(FakeBackend):
+            def list_comments(self, file_id, **kw):
+                asked.append(file_id)
+                raise exc.RateLimitError()
+
+        two = {k: {**FILES["f"], "id": k, "mimeType": SHEET} for k in ("a", "b")}
+        inv = Workspace(Backend(two)).files.inventory(file_ids=["a", "b"], subject="everything")
+        assert inv.reached == 2 and len(asked) == 1
+        assert [r["comments_by_subject"] for r in inv.rows] == ["", ""]
+        assert any("had to stop: Google's rate limit" in c for c in inv.caveats)

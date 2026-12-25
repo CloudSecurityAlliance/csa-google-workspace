@@ -58,7 +58,7 @@ looked for, which is the reason this table exists.
 | `mcp/` — server, auth flow, config, resources | **partial** — 15/16 at 2026-09-01 · 69% of lines |
 | `mcp/_tools/` — the tool registrations | **partial** — 11/13 at 2026-08-27 · 41% of lines |
 | `demo/` | 2026-08-27 · claude-code · 76% of lines |
-| `tests/` as code | **partial** — 13/185 at 2026-09-01 · 10% of lines |
+| `tests/` as code | **partial** — 13/185 at 2026-09-01 · 9% of lines |
 | `.github/workflows/` | 2026-12-23 · codex · 98% of lines |
 | packaging and secret-scanning config | 2026-08-27 · claude-code · 75% of lines |
 | `scripts/` | 2026-12-23 · codex · 100% of lines |

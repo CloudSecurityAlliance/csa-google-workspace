@@ -308,8 +308,8 @@ class Sheet(Document):
         self._cell_map_cache = _cellmap.match_locations(comments, roots)   # pure; a bug here propagates
         return self._cell_map_cache
 
-    def _locate_comment(self, raw: dict):
-        return self._cell_map().get(raw.get("id"))
+    def _comment_places(self) -> dict:
+        return self._cell_map()
 
     def comments_by_cell(self, cell: str, tab: str | None = None) -> list:
         """Comments anchored at `cell`, optionally narrowed to a single tab.
@@ -369,9 +369,7 @@ class Sheet(Document):
         made meanwhile makes it too old, never too new."""
         try:
             revision = self._backend.latest_revision(self.id)
-        except exc.AccessError as e:            # Google shows a file's versions only to those who can edit it
-            if "limit" in e.reason.lower():     # "slow down" is a 403 too
-                raise
+        except exc.AccessError:                 # Google shows a file's versions only to those who can edit it
             revision = None
         return _structure.read(self._backend.get_spreadsheet_structure(self.id), revision, tab, kinds)
 
