@@ -106,7 +106,8 @@ class Backend(Protocol):
                              value_input_option: str = "RAW") -> JsonDict: ...
     def sheets_values_clear(self, file_id: str, a1_range: str) -> JsonDict: ...
     def sheets_batch_update(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
-    def slides_batch_update(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
+    def slides_batch_update(self, file_id: str, requests: list[JsonDict],
+                            revision_id: str | None = None) -> JsonDict: ...
 
 
 class FakeBackend:
@@ -201,8 +202,9 @@ class FakeBackend:
         return {"revisionId": "rev-1", **self.get_document(file_id, "SUGGESTIONS_INLINE"),
                 "suggestions": copy.deepcopy(self._suggestion_threads.get(file_id, []))}
 
-    def _refuse_if_changed(self, file_id, revision_id):
-        if revision_id and revision_id != self._documents.get(file_id, {}).get("revisionId"):
+    def _refuse_if_changed(self, file_id, revision_id, files=None):
+        known = self._documents if files is None else files
+        if revision_id and revision_id != known.get(file_id, {}).get("revisionId"):
             raise exc.ApiError(400, "", "The required revision ID does not match the latest revision.")
 
     def docs_suggest(self, file_id, requests, revision_id=None):
@@ -681,7 +683,8 @@ class FakeBackend:
         self._writes.append((file_id, "sheets", requests))
         return {}
 
-    def slides_batch_update(self, file_id, requests):
+    def slides_batch_update(self, file_id, requests, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id, self._presentations)
         self._writes.append((file_id, "slides", requests))
         return {}
 
@@ -1419,7 +1422,9 @@ class ApiBackend:
             spreadsheetId=file_id, body={"requests": requests}).execute,
             idempotent=False)
 
-    def slides_batch_update(self, file_id, requests):
+    def slides_batch_update(self, file_id, requests, revision_id=None):
+        control = self._if_unchanged(revision_id)
+        body = {"requests": requests, **({"writeControl": control} if control else {})}
         return _errors.call(self._services.slides.presentations().batchUpdate(
-            presentationId=file_id, body={"requests": requests}).execute,
+            presentationId=file_id, body=body).execute,
             idempotent=False)

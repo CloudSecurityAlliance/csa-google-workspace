@@ -19,7 +19,9 @@
 - **`update_document` makes most kinds of change to a Google Doc** (#591): tables, styles, headings, lists, headers, footnotes,
   drop-downs and more. It takes Google's own list of edits, and Google makes all of them or none. `suggest=true` writes them as
   suggestions. Pictures are refused, because Google fetches them from a web address.
-- **`insert_text` and `delete_range` take a `revisionId`** (#588). Google then refuses the edit if the document has changed
+- **`read_presentation_structure` shows what has been put on each slide** (#593): text boxes, pictures, tables, charts and groups, with
+  their role, text, place and size, and the deck's layouts. `find` gives the exact place of a phrase.
+- **`insert_text`, `delete_range` and `insert_slide_text` take a `revisionId`** (#588, #593). Google then refuses the edit if the document has changed
   since the position was read, instead of editing the wrong place.
 
 ### Fixed

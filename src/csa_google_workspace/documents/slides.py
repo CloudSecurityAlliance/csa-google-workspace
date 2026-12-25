@@ -1,4 +1,5 @@
 from .. import _anchoring, _content
+from .. import deck_structure as _structure
 from ..base import Document, occurrences_changed
 from ..comments import Comment
 
@@ -73,6 +74,10 @@ class Slides(Document):
         pres = self._backend.get_presentation(self.id)
         return [Slide(s) for s in pres.get("slides", [])]
 
+    def structure(self, slide_id: str | None = None, *, find: str | None = None) -> _structure.DeckStructure:
+        """What is on each slide, and where. `find` gives the place of a phrase, and only the slides that hold it."""
+        return _structure.read(self._backend.get_presentation(self.id), slide_id, find)
+
     def as_text(self) -> str:
         return "\n".join(s.as_text() for s in self.slides)
 
@@ -82,12 +87,13 @@ class Slides(Document):
             "containsText": {"text": find, "matchCase": match_case}, "replaceText": replace}}])
         return occurrences_changed(resp)
 
-    def insert_text(self, object_id: str, text: str, index: int = 0) -> None:
+    def insert_text(self, object_id: str, text: str, index: int = 0, *, revision_id: str | None = None) -> None:
         """Insert `text` into the shape `object_id` at character `index`
-        (symmetric to `Doc.insert_text`, but shape-addressed — see `Slide.shape_ids`)."""
+        (symmetric to `Doc.insert_text`, but shape-addressed — see `Slide.shape_ids`).
+        With `revision_id`, Google refuses if the deck has changed since."""
         self._require_writable()
         self._backend.slides_batch_update(self.id, [{"insertText": {
-            "objectId": object_id, "text": text, "insertionIndex": index}}])
+            "objectId": object_id, "text": text, "insertionIndex": index}}], revision_id)
 
     def batch_update(self, requests: list) -> dict:
         self._require_writable()

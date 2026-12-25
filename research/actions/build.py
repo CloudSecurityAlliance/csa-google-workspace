@@ -164,7 +164,7 @@ HAVE = {  # action -> tool(s) here
     "spreadsheets.get": "list_tabs, list_notes, list_protected_ranges", "spreadsheets.values.get": "read_range",
     "spreadsheets.values.batchGet": "read_ranges",
     "spreadsheets.values.update": "update_cells", "spreadsheets.values.append": "append_rows",
-    "spreadsheets.values.clear": "clear_cells", "presentations.get": "list_slides, read_file_content",
+    "spreadsheets.values.clear": "clear_cells", "presentations.get": "list_slides, read_presentation_structure, read_file_content",
     "docs:insertText": "insert_text, append_text", "docs:replaceAllText": "replace_text",
     "docs:deleteContentRange": "delete_range", "docs:addDocumentTab": "add_document_tab",
     "docs:deleteTab": "delete_document_tab", "sheets:addSheet": "add_tab", "sheets:deleteSheet": "delete_tab",

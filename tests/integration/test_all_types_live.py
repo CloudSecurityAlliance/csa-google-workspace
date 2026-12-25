@@ -449,6 +449,48 @@ def test_an_old_position_is_refused_and_replace_reaches_everywhere_live():
         assert {b.segment for b in d.structure().blocks if "3" in (b.text or "")} == {"body", "header", "footnote"}
 
 
+def test_presentation_structure_live():
+    """Places are measured against what we asked Google to draw, in a group and out of it."""
+    ws = _ws()
+    with _throwaway(ws, "presentation", "E2E-DeckStructure-THROWAWAY") as fid:
+        d = ws.open(fid)
+        page = d.slides[0].object_id
+
+        def on(x, y, w, h):
+            return {"pageObjectId": page, "size": {"width": {"magnitude": w, "unit": "PT"},
+                                                   "height": {"magnitude": h, "unit": "PT"}},
+                    "transform": {"scaleX": 1, "scaleY": 1, "translateX": x, "translateY": y, "unit": "PT"}}
+
+        d.batch_update([
+            {"createShape": {"objectId": "e2e_one", "shapeType": "TEXT_BOX", "elementProperties": on(50, 60, 200, 30)}},
+            {"createShape": {"objectId": "e2e_two", "shapeType": "ELLIPSE", "elementProperties": on(300, 100, 40, 40)}},
+            {"insertText": {"objectId": "e2e_one", "text": "🎉 Total cost"}},
+            {"createTable": {"objectId": "e2e_table", "rows": 2, "columns": 2,
+                             "elementProperties": on(20, 200, 300, 60)}},
+            {"insertText": {"objectId": "e2e_table", "text": "Total",
+                            "cellLocation": {"rowIndex": 1, "columnIndex": 1}}},
+            {"groupObjects": {"groupObjectId": "e2e_group", "childrenObjectIds": ["e2e_one", "e2e_two"]}},
+            {"updatePageElementTransform": {"objectId": "e2e_group", "applyMode": "RELATIVE", "transform": {
+                "scaleX": 1, "scaleY": 1, "translateX": 10, "translateY": 5, "unit": "PT"}}}])
+        got = d.structure()
+        seen = {o.object_id: o for o in got.slides[0].objects}
+        assert got.revision_id and got.layouts and got.slides[0].layout
+        assert {o.placeholder for o in seen.values()} >= {"CENTERED_TITLE", "SUBTITLE"}
+        assert seen["e2e_one"].box == pytest.approx({"x": 60, "y": 65, "width": 200, "height": 30}, abs=0.2)
+        assert seen["e2e_group"].box == pytest.approx({"x": 60, "y": 65, "width": 290, "height": 80}, abs=0.2)
+        assert seen["e2e_one"].group_id == "e2e_group" and seen["e2e_one"].text == "🎉 Total cost\n"
+        assert seen["e2e_table"].box == pytest.approx({"x": 20, "y": 200, "width": 300, "height": 60}, abs=0.2)
+        places = [(m.object_id, m.cell, m.start, m.end) for m in d.structure(find="Total").matches]
+        assert sorted(places, key=str) == [("e2e_one", None, 3, 8), ("e2e_table", (1, 1), 0, 5)]
+        # The notes box is named before anybody has written in it, and takes text.
+        assert got.slides[0].notes == ""
+        d.insert_text(got.slides[0].notes_id, "Say this", revision_id=got.revision_id)
+        with pytest.raises(exceptions.ApiError):        # the deck has changed since
+            d.insert_text("e2e_one", "NO", revision_id=got.revision_id)
+        assert "NO" not in d.as_text()
+        assert d.structure().slides[0].notes.startswith("Say this")
+
+
 def test_update_document_builds_a_page_live():
     """One list with an edit of most kinds, then the ones that need an id Google gave."""
     ws = _ws()

@@ -58,7 +58,7 @@ def test_writes_blocked_when_read_only():
 def test_replace_text_handles_empty_replies_list():
     """Backend returns empty replies list instead of missing key or default."""
     class FakeBackendEmptyReplies(FakeBackend):
-        def slides_batch_update(self, file_id, requests):
+        def slides_batch_update(self, file_id, requests, revision_id=None):
             self._writes.append((file_id, "slides", requests))
             return {"replies": []}
 
