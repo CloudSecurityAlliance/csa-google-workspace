@@ -13,6 +13,9 @@
 ## Unreleased
 
 ### Added
+- **`list_shared_drives` finds a shared drive by any part of its name** (#581), or lists the ones you can see. Its id opens
+  the drive's top level in `search_files`. It is refused when the server may read only certain files, because drive names
+  would show what is outside them.
 - **Older versions of a file can be read** (#389). `list_revisions` says which ones Google lists, when each was saved and by
   whom. `read_file_content`, `download_file_content` and `save_file` take a `revisionId` to get one. It isn't a complete
   history: a file edited for a few days often has only its first version and the current one. Nothing here can restore, keep or delete a version.
