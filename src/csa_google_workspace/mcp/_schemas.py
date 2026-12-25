@@ -703,6 +703,14 @@ class SheetPartOut(TypedDict):
     except_ranges: list[SheetRangeOut]   # of a protected range: what in it anybody may still edit
     anchor: str | None                   # the cell under the top left corner of what floats
     columns: list[SheetColumnOut]        # of a table
+    google: dict[str, Any] | None        # with `whole`: the part in the form an edit takes, if it can be sent back
+
+
+class SpreadsheetUpdateOut(TypedDict):
+    file_id: str
+    applied: int                         # how many edits Google accepted
+    made: list[MadeOut]                  # only the edits Google had something to say about, such as a new table's id
+    detail: str
 
 
 class SheetTabOut(TypedDict):
@@ -1277,7 +1285,7 @@ def deck_structure_out(file_id: str, s: deck_structure.DeckStructure, start_at: 
 
 
 def sheet_structure_out(file_id: str, s: sheet_structure.SheetStructure, start_at: int,
-                        limit: int) -> SheetStructureOut:
+                        limit: int, whole: bool) -> SheetStructureOut:
     count, end = sum(len(t.parts) for t in s.tabs), start_at + limit
     says = [f"{len(s.tabs)} tab(s) with {count} part(s)."]
     if end < count:
@@ -1296,17 +1304,18 @@ def sheet_structure_out(file_id: str, s: sheet_structure.SheetStructure, start_a
             "sheet_id": t.sheet_id, "title": t.title, "index": t.index, "hidden": t.hidden,
             "sheet_type": t.sheet_type, "rows": t.rows, "columns": t.columns, "frozen_rows": t.frozen_rows,
             "frozen_columns": t.frozen_columns, "part_count": len(t.parts),
-            "parts": [_sheet_part_out(p) for p in shown]})
+            "parts": [_sheet_part_out(p, whole) for p in shown]})
     return {"file_id": file_id, "revision_id": s.revision_id, "tabs": tabs, "count": count,
             "next": end if end < count else None, "detail": " ".join(says)}
 
 
-def _sheet_part_out(p: sheet_structure.Part) -> SheetPartOut:
+def _sheet_part_out(p: sheet_structure.Part, whole: bool) -> SheetPartOut:
     def places(found: tuple[sheet_structure.Place, ...]) -> list[SheetRangeOut]:
         return [{"a1": r.a1, "range": r.grid} for r in found]
     return {"kind": p.kind, "id": p.id, "index": p.index, "name": p.name, "about": p.about, "anchor": p.anchor,
             "ranges": places(p.ranges), "except_ranges": places(p.except_ranges),
-            "columns": [{"index": c.index, "name": c.name, "type": c.type} for c in p.columns]}
+            "columns": [{"index": c.index, "name": c.name, "type": c.type} for c in p.columns],
+            "google": sheet_structure.to_send_back(p.google) if whole else None}
 
 
 def _deck_slide_out(p: deck_structure.Page) -> DeckSlideOut:
@@ -1341,6 +1350,12 @@ def document_update_out(file_id: str, requests: list, replies: list, suggested: 
     return {"file_id": file_id, "applied": len(requests), "suggested": suggested, "made": made,
             "detail": f"Google accepted {len(requests)} edit(s){' as suggestions' if suggested else ''}.{missed} "
                       "Positions may have moved: read the structure again before the next one."}
+
+
+def spreadsheet_update_out(file_id: str, requests: list, replies: list) -> SpreadsheetUpdateOut:
+    made, _ = _made(requests, replies)
+    return {"file_id": file_id, "applied": len(requests), "made": made,
+            "detail": f"Google accepted {len(requests)} edit(s). Read the structure again before the next one."}
 
 
 def presentation_update_out(file_id: str, requests: list, replies: list) -> PresentationUpdateOut:

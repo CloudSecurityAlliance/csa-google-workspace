@@ -1,4 +1,5 @@
-"""What `docs_edits` and `slides_edits` have in common: how a list of Google's own edits is checked before it is sent.
+"""What `docs_edits`, `slides_edits` and `sheets_edits` have in common: how a list of Google's own edits is
+checked before it is sent.
 
 Kinds and fields are named, never excluded, so one that Google adds is refused until somebody has looked at it. What an
 edit leaves out Google fills in, and that can change something nobody agreed to, so it is asked for instead.
@@ -14,8 +15,8 @@ from . import exceptions as exc
 
 MAX_REQUESTS = 500
 REGEX = "a pattern can match far more text than the person was shown"
-_WHOLE_NUMBERS = {"index", "startIndex", "endIndex", "rowIndex", "columnIndex", "rowSpan", "columnSpan", "rows",
-                  "columns", "pinnedHeaderRowsCount", "insertionIndex", "number",
+_WHOLE_NUMBERS = {"index", "length", "startIndex", "endIndex", "rowIndex", "columnIndex", "rowSpan", "columnSpan",
+                  "rows", "columns", "pinnedHeaderRowsCount", "insertionIndex", "number",
                   "weight", "connectionSiteIndex"}
 _NUMBERS = {"scaleX", "scaleY", "shearX", "shearY", "translateX", "translateY"}
 _YES_OR_NO = {"matchCase", "insertBelow", "insertRight"}
@@ -35,6 +36,8 @@ class Rules:
     either_note: str = ""
     special: Callable[[int, str, dict[str, Any]], None] = lambda i, kind, body: None
     also_missing: Callable[[str, dict[str, Any]], Iterator[str]] = field(default=lambda name, node: iter(()))
+    numbers: frozenset[str] = frozenset()       # fields that are whole numbers here, and may be 0
+    lists: frozenset[str] = frozenset()         # fields that are lists here, and may not be empty
 
     def __repr__(self) -> str:
         return f"Rules({len(self.kinds)} kinds)"
@@ -90,6 +93,12 @@ def _missing(rules: Rules, needs: str, name: str, node: dict[str, Any]) -> Itera
                 yield one
                 value = {}
             yield from _missing(rules, rules.parts[one], one, value)
+        elif one in rules.numbers:
+            if type(value) is not int or value < 0:
+                yield one
+        elif one in rules.lists:
+            if not isinstance(value, list) or not value:
+                yield one
         elif not (one in node and is_given(one, value)):
             yield one
 
@@ -117,7 +126,7 @@ def is_given(name: str, value: Any) -> bool:
     if name == "replaceText":
         return isinstance(value, str)
     if name in _WHOLE_NUMBERS:
-        return type(value) is int and value >= (1 if name in ("number", "rowSpan", "columnSpan") else 0)
+        return type(value) is int and value >= (1 if name in ("number", "length", "rowSpan", "columnSpan") else 0)
     if name in _NUMBERS:
         return type(value) in (int, float)
     if name in _YES_OR_NO:

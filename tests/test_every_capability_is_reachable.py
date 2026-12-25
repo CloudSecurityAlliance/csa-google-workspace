@@ -100,6 +100,7 @@ NO_TOOL_NEEDED: dict[str, str] = {
     "Doc.structure":          "SERVED: read_document_structure",
     "Slides.structure":       "SERVED: read_presentation_structure",
     "Sheet.structure":        "SERVED: read_spreadsheet_structure",
+    "Sheet.edit":             "SERVED: update_spreadsheet",
     "Slides.update":          "SERVED: update_presentation",
     "Doc.update":             "SERVED: update_document",
     "FileCollection.revision":      "SERVED: list_revisions, and `revisionId` on the reading tools",

@@ -59,10 +59,9 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "accept_suggestion": CONTENT_DELETE,
     "reject_suggestion": CONTENT_WRITE,
     "list_notes": None,                # a read; notes are read-only in this library
-    # All three are reads, and read-only by CONSTRUCTION rather than by configuration: there is
-    # no write counterpart anywhere in the library, and no capability that would enable one.
-    # These are the controls that bound every client, so an agent able to lift one has not
-    # been restricted (#336, #337, #338).
+    # All three are reads of what binds every client, so an agent able to lift one has not been restricted (#336, #337,
+    # #338). Nothing here changes a file's restrictions or a shared drive's. `update_spreadsheet` needs
+    # `file.share` to add, change or remove a protected range; it goes or moves with its cells without that (#599).
     "list_protected_ranges": None,
     "get_file_restrictions": None,
     "get_shared_drive": None,
@@ -93,6 +92,7 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     # A removal inside it also needs `content.delete`: policy._batch_needs looks at each request.
     "update_document": CONTENT_WRITE,
     "update_presentation": CONTENT_WRITE,
+    "update_spreadsheet": CONTENT_WRITE,
     "append_text": CONTENT_WRITE,
     "update_cells": CONTENT_WRITE,
     "append_rows": CONTENT_WRITE,

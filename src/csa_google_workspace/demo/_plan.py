@@ -284,7 +284,20 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                  group=kind),
             Step("read_spreadsheet_structure", lambda s: {"fileId": s["spreadsheet_id"]},
                  "See what the spreadsheet is made of",
-                 "Its tables, charts, filters and merged cells, each with an id. A new one has none yet.", group=kind),
+                 "Its tables, charts, filters and merged cells, each with an id. A new one has none yet.", group=kind,
+                 captures=lambda s, out: s.update(sheet_revision=out["revision_id"],
+                                                  first_sheet=out["tabs"][0]["sheet_id"])),
+            Step("update_spreadsheet", lambda s: {
+                "fileId": s["spreadsheet_id"], "revisionId": s["sheet_revision"], "requests": [
+                    {"repeatCell": {"range": {"sheetId": s["first_sheet"], "startRowIndex": 0, "endRowIndex": 1},
+                                    "cell": {"userEnteredFormat": {"textFormat": {"bold": True}}},
+                                    "fields": "userEnteredFormat.textFormat.bold"}},
+                    {"updateSheetProperties": {"properties": {
+                        "sheetId": s["first_sheet"], "gridProperties": {"frozenRowCount": 1}},
+                        "fields": "gridProperties.frozenRowCount"}}]},
+                 "Make the first row bold and keep it in view, as one change",
+                 "Google makes every edit in the list or none of them. It never puts a new formula in a cell, "
+                 "because one can fetch a web address.", group=kind),
             Step("add_tab", lambda s: {"fileId": s["spreadsheet_id"], "name": "Title",
                                        "index": 0},
                  "Add a tab, first in the order",

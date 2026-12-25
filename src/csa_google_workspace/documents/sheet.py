@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .. import _anchoring, _cellmap
+from .. import _anchoring, _cellmap, sheets_edits
 from .. import exceptions as exc
 from .. import sheet_structure as _structure
 from ..base import Document
@@ -374,6 +374,44 @@ class Sheet(Document):
                 raise
             revision = None
         return _structure.read(self._backend.get_spreadsheet_structure(self.id), revision, tab, kinds)
+
+    def edit(self, requests: list[dict], revision_id: str) -> list[dict]:
+        """Many edits as one: Google makes all of them or none. Each is of a kind `sheets_edits` allows, in the shape
+        Google's `spreadsheets.batchUpdate` takes. Refused if the spreadsheet has changed since `revision_id`, which is
+        `structure().revision_id`. Google can't check that itself, so this compares just before it writes, and can
+        miss an edit in that moment and what somebody typed, sorted or moved in the browser: read the cells again before
+        deleting rows. Returns Google's reply to each."""
+        self._require_writable()
+        sheets_edits.check(requests)
+        if not revision_id.strip():
+            raise ValueError("revision_id must not be blank")
+        now = self.structure()
+        if now.revision_id != revision_id:
+            raise exc.ConflictError("nothing was changed: the spreadsheet has changed since you read it, so rows and "
+                                    "columns may have moved. Read its structure again.")
+        linked = {tab.sheet_id for tab in now.tabs if tab.sheet_type == "DATA_SOURCE"}
+        if any(r.get("duplicateSheet", {}).get("sourceSheetId") in linked for r in requests):
+            raise exc.UnsupportedOperation("nothing was changed: that tab shows data from outside the spreadsheet, and "
+                                           "copying it would copy the connection too.")
+        tables = [p.google for tab in now.tabs for p in tab.parts if p.kind == "table" and p.google]
+        numbers = {table["tableId"] for table in tables}        # a table's bands have the table's number
+        bands = {str(r["updateBanding"]["bandedRange"]["bandedRangeId"]) for r in requests if "updateBanding" in r}
+        if bands & numbers:
+            raise exc.UnsupportedOperation(
+                "nothing was changed: that banding belongs to a table, and updateBanding can delete the table's last "
+                "row. Use updateTable with rowsProperties.")
+        if lost := sheets_edits.resets_columns(requests, tables):
+            raise exc.UnsupportedOperation(
+                f"nothing was changed: updateTable's columnProperties {lost}. Google replaces the whole list, "
+                "so what isn't in it would be reset. Read the table with `whole`, change what was asked and send every "
+                "column. To drop a type, give columnType COLUMN_TYPE_UNSPECIFIED.")
+        if held := sheets_edits.moves_a_lock(requests, [
+                p.google for tab in now.tabs for p in tab.parts if p.kind == "protected_range" and p.google]):
+            raise exc.UnsupportedOperation(
+                f"nothing was changed: {held} is protected, and moving it would move the protection too and unlock "
+                "where it was. If the user wants that, remove the protection first with deleteProtectedRange, which "
+                "needs `file.share`.")
+        return self.batch_update(requests).get("replies", [])
 
     def update(self, a1_range: str, values: list, value_input_option: str = "RAW") -> None:
         self._require_writable()
