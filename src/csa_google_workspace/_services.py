@@ -6,10 +6,23 @@ tells you WHICH labels are on a file, as opaque ids; only this API can say what 
 called. Laziness matters more here than elsewhere - a deployment that never asks about labels
 never builds the client and never notices the API is switched off.
 """
-from googleapiclient.discovery import build as _default_build
+import google_auth_httplib2
+from google.auth.credentials import with_scopes_if_required
+from googleapiclient.discovery import build
+
+from ._transport import SendOnceHttp
+from .auth import scopes_for
 
 _SPECS = {"drive": "v3", "docs": "v1", "sheets": "v4", "slides": "v1",
           "drivelabels": "v2"}
+
+
+def _default_build(name, version, credentials=None):
+    """Google's own client, sending each change once. Given the credentials instead, Google's library
+    would make its own connection, which can send twice. It would also add scopes to a service
+    account that has none, so that is done here."""
+    scoped = with_scopes_if_required(credentials, scopes_for(read_only=False))
+    return build(name, version, http=google_auth_httplib2.AuthorizedHttp(scoped, http=SendOnceHttp()))
 
 
 class ServiceRegistry:

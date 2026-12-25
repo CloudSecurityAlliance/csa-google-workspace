@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import exceptions as exc
 from ._export import ACTIONS, COLUMNS, COMPLETED, XLSX_SUFFIX
 from .auth import cache_version
 
@@ -533,11 +534,28 @@ def apply_rows(document: Any, rows: list[dict], *, apply: bool, force: bool) -> 
             did = [name for name in ("replied", "resolved", "reopened", "deleted")
                    if getattr(result, name)]
             text = str(error)
+            # Google may have done the step that failed: the answer was lost (#566), or it came and
+            # we tripped over it, which is any error that isn't a refusal of Google's or ours.
+            unsure = (not isinstance(error, (exc.CsaWorkspaceError, ValueError))
+                      or isinstance(error, exc.OutcomeUnknownError)
+                      or (isinstance(error, exc.ApiError) and not 400 <= error.status < 500))
+            if isinstance(error, exc.OutcomeUnknownError):
+                text = "no usable answer came back from Google"      # the advice for a register is below
             if did:
                 text = text.rstrip(". ") + (
                     f". ALREADY APPLIED on this row: {', '.join(did)} - that work is done and "
-                    f"recorded in the register. Re-run to finish what is left; work already "
-                    f"done is skipped, not repeated.")
+                    f"recorded in the register.")
+            if unsure:
+                text = text.rstrip(". ") + ". The step that failed may be done in the document too."
+            if force and result.replied:
+                text += (" Run this row again WITHOUT force to finish it: with force, the same reply "
+                         "would be posted a second time.")
+            elif force and unsure and reply_text:
+                text += (" Look for the reply in the document first, and use force again only if it "
+                         "isn't there.")
+            elif did or unsure:
+                text += (" Re-run to finish what is left; the document is checked first, so work "
+                         "already done is skipped, not repeated.")
             elif "nothing" not in text.lower():
                 text += " Nothing on this row was changed."
             notes.append(f"{type(error).__name__}: {text}")
