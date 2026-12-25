@@ -99,14 +99,14 @@ T=$(mktemp -d)
 gh run download "$RUN" -n dist -D "$T/dist"
 uv venv "$T/venv"
 uv pip install --python "$T/venv/bin/python" "$(ls "$T"/dist/*.whl)[mcp]"
-"$T/venv/bin/csa-google-workspace-mcp" demo --auto --share ADDRESS
+CSA_GW_MODE=admin "$T/venv/bin/csa-google-workspace-mcp" demo --auto --share ADDRESS
 ```
 
 **`ADDRESS` must be one we control, outside the organisation, whose owner has agreed.** An outside address
 tests the case that matters: access leaving the organisation. Google is asked to send it a real
 sharing notice for each of the Doc, the Sheet and the deck. Don't write the address in this repository.
 
-With `--auto` but without `--share`, the demonstration skips `share_file`, `update_file_permission` and `unshare_file`, so they
+Sharing needs Admin mode; without it the command stops and says so. With `--auto` but without `--share`, the demonstration skips `share_file`, `update_file_permission` and `unshare_file`, so they
 go untested. Read the count line in the report as well as the exit code: it goes to the error stream, not standard output.
 
 ## Publishing is not optional

@@ -383,11 +383,12 @@ Pick one when you install. Each includes the one before it:
 
 | Mode | May |
 |---|---|
-| `safe` | read, and add: a new file, a copy, a comment or a reply. Nothing that exists is changed |
+| `safe` | read, and add: a new file, a copy, a comment or a reply. Nothing already in Drive is changed |
 | **`work`** (the default) | the above, plus edit content, delete tabs and ranges, resolve, edit and delete comments, and rename, move and trash files |
 | `admin` | the above, plus share files, change or remove access, and answer access requests |
 
-For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it for you and keeps the limits already saved there. In other clients, set
+For Claude Desktop, `csa-google-workspace-mcp configure --mode safe` writes it for you and keeps the limits already
+saved there; it replaces a saved `CSA_GW_PROFILE` or `CSA_GW_CAPABILITIES`. In other clients, set
 `CSA_GW_MODE` in the server's `env` block. A refused action says which mode allows it.
 
 **Putting a file in a folder can share it**, because it takes on that folder's access. Safe mode can put a new file or
@@ -742,7 +743,7 @@ The first narrates each step and waits; the second runs unattended.
 It creates a dated folder in your Drive, then for **each** of a Doc, a Sheet and a deck:
 creates the file, adds text, edits it, removes it, comments, replies, edits the comment,
 resolves it, reopens it, deletes it, exports it, reads its permissions, copies it, renames it
-and, if you pass `--share EMAIL` (or set `CSA_GW_DEMO_SHARE` and aren't using `--auto`), shares it and takes that back — then searches for what it made and clears up after itself.
+and, if sharing is allowed (`CSA_GW_MODE=admin`) and you pass `--share EMAIL` (or set `CSA_GW_DEMO_SHARE` and aren't using `--auto`), shares it and takes that back — then searches for what it made and clears up after itself.
 
 Every operation against every file type, on purpose: comments are one uniform Drive API across
 the three, and content is three separate ones. That seam is where the bugs live.

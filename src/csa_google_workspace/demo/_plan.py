@@ -451,8 +451,8 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
                                                "role": "reader",
                                                "sendNotification": True},
              f"Share the {label} with {share_with or 'the --share address'}, to read",
-             "The only step here that gives somebody else access, so it needs Admin mode "
-             "(CSA_GW_MODE=admin) and is skipped otherwise. The recipient IS "
+             "The only step here that gives somebody else access, so it is skipped "
+             "unless this install allows sharing, as Admin mode does. The recipient IS "
              "notified - a grant somebody is told about is one they can question, which is "
              "exactly why it should not be quiet in a demonstration either.",
              captures=lambda s, out, k=kind: s.update({f"perm_{k}": out.get("id")}),

@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 
 from ..policy import MODES
 from . import _logging
-from ._config import WorkspaceProvider, mode_ignored, settings_from_env, startup_warnings
+from ._config import WorkspaceProvider, settings_from_env, startup_warnings
 from .server import create_server
 
 USAGE = """usage: csa-google-workspace-mcp [login [--force]]
@@ -113,17 +113,16 @@ def _configure(argv: Sequence[str], env: Mapping[str, str]) -> int:
         if not options.show_only:
             result = configure(env=env, mode=options.mode)
     except ValueError as e:
-        print(f"csa-google-workspace: {e}", file=out)
+        print(f"csa-google-workspace: {e}\nNothing was written. The settings checked are this shell's and "
+              f"the ones already saved in {config_path(env)}.", file=out)
         return 1
     print(f"command: {' '.join(command)}\n  ({how})", file=out)
     if result.removed:
-        print(f"removed {', '.join(result.removed)}, because you chose a mode and an older permission "
-              f"setting would come before it", file=out)
+        print(f"left out {', '.join(result.removed)}: you chose a mode, and that setting would come "
+              f"before it", file=out)
     if result.kept:
         print(f"kept what was already saved there: {', '.join(result.kept)}", file=out)
-    ignored = mode_ignored(settings)
-    if ignored:
-        print(ignored, file=out)
+    print(startup_warnings(settings)[0], file=out)      # what may be changed, as the server will say it
     if options.show_only:
         # Only our own entry: this gets pasted into tickets, and other servers' keys are in the file.
         # For the same reason, a kept value that isn't one of our settings is named and not shown.
@@ -143,12 +142,13 @@ def _configure(argv: Sequence[str], env: Mapping[str, str]) -> int:
         print(f"updated {result.path}\nprevious version kept at {result.backup}", file=out)
     else:
         print(f"{result.path} was already correct", file=out)
-    carried = [name for name in carried_env(env) if name not in result.removed]
+    carried = [name for name in carried_env(env) if name not in result.removed
+               and not (options.mode and name == "CSA_GW_MODE")]
     if carried:
         print(f"carried {len(carried)} CSA_GW_* variable(s) into the env block "
               f"({', '.join(carried)}) - Claude Desktop has no shell, so this is the "
               f"only place it reads them", file=out)
-    if not result.env:
+    if not any(name.startswith("CSA_GW_") for name in result.env):
         # A wrong sentence here is somebody believing they are scoped when they are not (RR-003).
         print("no CSA_GW_* variables are set, so none were carried - Desktop will use "
               "the defaults: Work mode, on every file this account can reach. It can edit, "

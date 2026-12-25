@@ -323,8 +323,10 @@ def mode_ignored(settings: Settings) -> str | None:
     first = []
     if settings.read_only:
         first.append("CSA_GW_READ_ONLY")
-    if settings.capability_source in ("explicit", "profile"):
-        first.append("CSA_GW_CAPABILITIES" if settings.capability_source == "explicit" else PROFILE_VAR)
+    if settings.capability_source == "explicit":
+        first.append("CSA_GW_CAPABILITIES")
+    if settings.profile:
+        first.append(PROFILE_VAR)
     if settings.mode is None or not first:
         return None
     return (f"{MODE_VAR}={settings.mode} is IGNORED — {' and '.join(first)} also set, and the mode comes "
@@ -434,7 +436,9 @@ def startup_warnings(settings: Settings) -> list[str]:
         return []
     out: list[str] = []
     ignored = mode_ignored(settings)
-    if ignored:
+    if settings.read_only:
+        out.append("read-only: no changes at all (CSA_GW_READ_ONLY)." + (f" {ignored}" if ignored else ""))
+    elif ignored:
         out.append(ignored)
     elif settings.mode:
         # Said on a default install too: somebody who set nothing still needs to know what is on (#315).

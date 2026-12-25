@@ -434,8 +434,8 @@ class ConfigOut(TypedDict):
     # contradict its own capability list (RR-005).
     profile_ignored: bool
     capability_source: str             # "explicit" | "profile" | "mode" | "default"
-    mode: str | None                   # safe | work | admin; null when an older setting decides and none is set
-    mode_ignored: bool                 # a mode was set, and CSA_GW_PROFILE or CSA_GW_CAPABILITIES came first
+    mode: str | None                   # safe | work | admin; null when another setting decides and none is set
+    mode_ignored: bool                 # a mode was set, and READ_ONLY, CAPABILITIES or PROFILE came first
     capabilities_enabled: list[str]    # permitted by policy — includes the library's surface
     capabilities_reachable: list[str]  # ...and actually usable through a tool in THIS server
     capabilities_unreachable: list[str]  # enabled but no tool here uses them

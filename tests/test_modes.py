@@ -89,6 +89,10 @@ class TestWhichSettingDecides:
         shown = render_config(settings)
         assert "`CSA_GW_MODE` is set to **admin** and is being **IGNORED**" in shown and winner in shown
 
+    def test_every_setting_in_the_way_is_named(self):
+        settings = settings_from_env({"CSA_GW_MODE": "work", "CSA_GW_PROFILE": "reader", "CSA_GW_CAPABILITIES": "none"})
+        assert "Remove CSA_GW_CAPABILITIES and CSA_GW_PROFILE" in " ".join(startup_warnings(settings))
+
     def test_an_unset_mode_is_not_reported_as_ignored(self):
         settings = settings_from_env({"CSA_GW_PROFILE": "reader"})
         assert settings.mode is None
@@ -108,7 +112,8 @@ class TestWhichSettingDecides:
     def test_read_only_alone_is_not_in_a_mode(self):
         settings = settings_from_env({"CSA_GW_READ_ONLY": "1"})
         assert settings.mode is None and described(settings)["mode_ignored"] is False
-        assert "mode: work" not in " ".join(startup_warnings(settings))
+        said = " ".join(startup_warnings(settings))
+        assert "mode: work" not in said and "read-only: no changes at all" in said
 
     def test_default_in_a_list_means_work(self):
         assert enabled(CSA_GW_CAPABILITIES="default") == MODES["work"]
@@ -215,7 +220,7 @@ class TestConfigure:
         assert cli.main(["configure", "--mode", "work"], older if where == "shell" else {}) == 0
         assert self.env_in(config) == {"CSA_GW_MODE": "work"}
         said = capsys.readouterr().err
-        assert "removed" in said and next(iter(older)) in said
+        assert f"left out {next(iter(older))}" in said
 
     def test_read_only_is_kept_and_it_says_the_mode_is_not_used(self, config, capsys):
         self.saved(config, CSA_GW_READ_ONLY="1")
@@ -229,6 +234,34 @@ class TestConfigure:
         assert cli.main(["configure", "--print", "--mode", "safe"], {}) == 0
         said = capsys.readouterr().err
         assert "HTTPS_PROXY" in said and "secret" not in said
+
+    @pytest.mark.parametrize("name, value", [("CSA_GW_READ_ONLY", "1"), *list(LIMITS.items())[:1]])
+    def test_a_blank_in_the_shell_does_not_erase_a_saved_limit(self, config, name, value, capsys):
+        self.saved(config, **{name: value})
+        assert cli.main(["configure"], {name: ""}) == 0
+        assert self.env_in(config) == {name: value}
+        assert "carried" not in capsys.readouterr().err
+
+    def test_a_saved_number_or_true_is_understood(self, config):
+        self.saved(config, CSA_GW_READ_ONLY=True, CSA_GW_LOCAL_READ=0, CSA_GW_MODE=None)
+        assert cli.main(["configure"], {}) == 0
+        assert self.env_in(config) == {"CSA_GW_READ_ONLY": "true", "CSA_GW_LOCAL_READ": "0"}
+
+    def test_a_bad_saved_setting_says_where_it_is(self, config, capsys):
+        self.saved(config, CSA_GW_PROFILE="nonsense")
+        before = config.read_text()
+        assert cli.main(["configure"], {}) == 1
+        assert str(config) in capsys.readouterr().err and config.read_text() == before
+
+    def test_a_kept_proxy_does_not_hide_what_the_defaults_allow(self, config, capsys):
+        self.saved(config, HTTPS_PROXY="http://proxy.example")
+        assert cli.main(["configure"], {}) == 0
+        assert "Work mode" in capsys.readouterr().err
+
+    def test_a_mode_from_the_shell_is_not_said_to_be_carried_when_the_flag_replaced_it(self, config, capsys):
+        assert cli.main(["configure", "--mode", "safe"], {"CSA_GW_MODE": "admin"}) == 0
+        said = capsys.readouterr().err
+        assert "carried" not in said and "mode: safe" in said
 
     def test_a_demo_recipient_is_not_kept(self, config):
         self.saved(config, CSA_GW_DEMO_SHARE="someone@example.com")

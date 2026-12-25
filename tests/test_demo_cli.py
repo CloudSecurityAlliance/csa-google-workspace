@@ -63,7 +63,7 @@ class TestArguments:
     def test_the_address_after_share_is_the_one_used(self, run):
         # `--no-feedback` only so the run ends without a prompt; the flag under test is --share.
         handed = {}
-        run(["--share", "someone@example.org", "--no-feedback"],
+        run(["--share", "someone@example.org", "--no-feedback"], env={"CSA_GW_MODE": "admin"},
             on_run=lambda **kw: handed.update(kw))
         assert handed["share_with"] == "someone@example.org"
 

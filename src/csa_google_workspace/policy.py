@@ -216,7 +216,7 @@ MODES: dict[str, frozenset[str]] = {
     "admin": frozenset(ALL_CAPABILITIES),
 }
 MODE_NOTES = {
-    "safe": "read, and add: a new file, a copy, a comment or a reply. Nothing that exists is changed",
+    "safe": "read, and add: a new file, a copy, a comment or a reply. Nothing already in Drive is changed",
     "work": "everything `safe` may, plus edit content, delete tabs and ranges, resolve, edit and delete "
             "comments, and rename, move and trash files",
     "admin": "everything `work` may, plus share files, change or remove access and answer access requests",

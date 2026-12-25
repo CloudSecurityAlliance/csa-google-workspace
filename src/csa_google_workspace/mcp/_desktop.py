@@ -117,7 +117,12 @@ def launch_command() -> tuple[list[str], str]:
 
 def carried_env(env: Mapping[str, str]) -> dict[str, str]:
     return {k: v for k, v in sorted(env.items())
-            if k.startswith(CARRIED_PREFIX) and k not in NOT_CARRIED}
+            if k.startswith(CARRIED_PREFIX) and k not in NOT_CARRIED and v.strip()}    # blank is unset
+
+
+def _as_text(value: object) -> str:
+    """A saved value as the environment would hold it. Somebody editing JSON by hand writes 1 or true."""
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 def entry(env: Mapping[str, str], saved: Mapping[str, str] | None = None, mode: str | None = None) -> dict:
@@ -166,7 +171,7 @@ def configure(path: Path | None = None, *, env: Mapping[str, str] | None = None,
     servers = dict(existing.get("mcpServers") or {})
     before = servers.get(SERVER_KEY)
     saved = before.get("env") if isinstance(before, dict) else None
-    saved = saved if isinstance(saved, dict) else {}
+    saved = {k: _as_text(v) for k, v in saved.items() if v is not None} if isinstance(saved, dict) else {}
     wanted = entry(env, saved, mode)
     block = wanted.get("env", {})
     told = {"env": block,

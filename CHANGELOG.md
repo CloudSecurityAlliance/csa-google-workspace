@@ -16,14 +16,14 @@
 - **Sharing is off until you turn it on** (#570). An install with no settings used to be able to do everything. It now
   starts in **Work** mode, which does everything except decide who has access. Off with it: `share_file`,
   `update_file_permission`, `unshare_file`, `resolve_access_proposal` (declining a request too) and the demo's sharing
-  step. If you use any of them, set `CSA_GW_MODE=admin`.
+  step, so `demo --share` now stops and says so. If you use any of them, set `CSA_GW_MODE=admin`.
 - **`default` inside `CSA_GW_CAPABILITIES` means Work mode's set**, so it no longer includes `file.share`. A list that also
   names `file.share` is not affected, and neither is an install that sets `CSA_GW_PROFILE`.
 - The Python library still allows everything unless you pass a policy. Its constants `policy.DEFAULT_ENABLED` and
   `DEFAULT_DISABLED` now describe the server's default, so code that builds a policy from them loses `file.share`.
 - **`configure` keeps what is already saved.** It used to replace this server's whole settings block, which dropped file
   limits or read-only mode when they weren't also set in the shell. It now says what it kept. To remove a saved setting,
-  edit the file.
+  edit the file. (The demo's two settings are still not kept.)
 - A refused action starts with "not allowed". It said "server is read-only", which was usually wrong.
 
 ### Added

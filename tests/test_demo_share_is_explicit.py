@@ -17,6 +17,9 @@ config, so a value meant for one run became persistent ambient state.
 """
 from __future__ import annotations
 
+import pytest
+
+from csa_google_workspace.demo import _cli
 from csa_google_workspace.mcp import _desktop
 
 
@@ -60,8 +63,6 @@ class TestUnattendedSharingIsExplicit:
     """
 
     def _share_handed_to_runner(self, argv, env):
-        from csa_google_workspace.demo import _cli
-
         captured = {}
 
         class Probe:
@@ -90,12 +91,12 @@ class TestUnattendedSharingIsExplicit:
 
     def test_an_explicit_flag_is_honoured_under_auto(self):
         assert self._share_handed_to_runner(
-            ["--auto", "--share", "e@x.com"], {}) == "e@x.com"
+            ["--auto", "--share", "e@x.com"], {"CSA_GW_MODE": "admin"}) == "e@x.com"
 
     def test_the_flag_wins_over_the_environment(self):
         assert self._share_handed_to_runner(
             ["--auto", "--share", "flag@x.com"],
-            {"CSA_GW_DEMO_SHARE": "env@x.com"}) == "flag@x.com"
+            {"CSA_GW_DEMO_SHARE": "env@x.com", "CSA_GW_MODE": "admin"}) == "flag@x.com"
 
     def test_an_interactive_run_still_honours_the_environment(self):
         """The variable is not banned - interactively the confirmation prompt IS the check, and
@@ -149,3 +150,13 @@ class TestTheDemoTellsTheRecipient:
         source = inspect.getsource(_plan)
         assert '"sendNotification": True' in source
         assert '"sendNotification": False' not in source
+
+
+class TestSharingThatTheSettingsDoNotAllow:
+    """Work mode is the default and cannot share. The release check runs `--auto --share`, and a skipped
+    step still exits 0, so the check would have passed without sharing anything (#570)."""
+
+    def test_an_explicit_address_is_refused_before_anything_is_created(self, monkeypatch, capsys):
+        monkeypatch.setattr(_cli, "Runner", lambda *a, **k: pytest.fail("the demonstration started"))
+        assert _cli.main(["--auto", "--share", "a@example.com"], {}) == 2
+        assert "CSA_GW_MODE=admin" in capsys.readouterr().err

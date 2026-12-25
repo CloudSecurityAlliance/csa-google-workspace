@@ -156,7 +156,7 @@ that is what most operators will run.
 | Downstream embedder's posture | `Policy.default()` is permissive on both scopes; `Workspace(ApiBackend(...))` is the documented ungated path; and `PolicyBackend._inner` is a real instance attribute, so `__getattr__`'s underscore refusal (`policy.py:503-504`) does not stop in-process code reaching the raw backend | high |
 | OAuth client secret | `~/.csa_google_workspace/client_secret.json`. Needed only to mint consent URLs; excluded from the Desktop config write (`_desktop.py:41`). Theft enables consent phishing under this app's branded flow | high |
 | Drive classification labels | `labels.py`. **Read-only by construction at three layers** — the write scope is never requested, no capability exists, no gate is defined. A write therefore cannot downgrade a classification. Residual is the read direction: `list_labels` must never report a labelled file as unlabelled (`files.py:329-355` handles this explicitly) | high |
-| The policy configuration and its disclosure | 14 variables across four ceilings. `describe_configuration`, `csa-gw://config`, and `preview_allowlist` (`config.py:120-162`) return allowlisted ids — and `preview_allowlist` resolves them to real Drive **names**, a richer disclosure than ids alone. Plus a `.bak` set, pruned since v0.30.4 | medium |
+| The policy configuration and its disclosure | 15 variables across four ceilings. `describe_configuration`, `csa-gw://config`, and `preview_allowlist` (`config.py:120-162`) return allowlisted ids — and `preview_allowlist` resolves them to real Drive **names**, a richer disclosure than ids alone. Plus a `.bak` set, pruned since v0.30.4 | medium |
 | Google API quota and availability of the auth flow | Per-tab reads in `_export._cell_lookup`, paged listing loops, and `get_label_definition` per applied label per file. One-shot loopback listener, hardened v0.30.6 (serves in a loop, requires `state`) | medium |
 
 ## 3. Entry points & trust boundaries
@@ -262,7 +262,8 @@ surfaces that did not exist at `95c6afa`.
 Questions the code could not answer, for a human owner. Prior-model questions
 that the tree has since answered are omitted.
 
-- **Is the fully-open default the intended 1.0.0 shipping posture, or does the
+- *(Answered 2026-12-24, #570: the default is Work mode, which leaves out sharing.)*
+  **Is the fully-open default the intended 1.0.0 shipping posture, or does the
   install-time configuration step still exist in the plan?** The living model's
   §6 says operators will set the value at install time; §0 rescores T1 on the
   basis that the open default is permanent. These cannot both be current, and

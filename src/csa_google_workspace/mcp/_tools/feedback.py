@@ -24,7 +24,7 @@ from mcp.server import MCPServer
 
 from ..._environment import ASSISTED_REPORT_LABEL, ISSUES_URL, describe_environment
 from ...policy import Policy
-from .._config import Settings
+from .._config import Settings, mode_ignored
 from .._schemas import ProblemReportOut
 from ._base import READ, _errors
 
@@ -82,7 +82,8 @@ def register_feedback_tools(app: MCPServer, settings: Settings) -> None:
             "",
             "```",
             env.as_markdown(),
-            f"{'Mode'.ljust(20)}  {settings.mode or 'not set'} (decided by: {settings.capability_source})",
+            f"{'Mode'.ljust(20)}  {settings.mode or 'not set'}{' (ignored)' if mode_ignored(settings) else ''}",
+            f"{'Decided by'.ljust(20)}  {'read-only' if settings.read_only else settings.capability_source}",
             f"{'Profile'.ljust(20)}  {settings.profile or 'not set'}",
             f"{'Read scope'.ljust(20)}  {_scope_shape(policy.read)}",
             f"{'Modify scope'.ljust(20)}  {_scope_shape(policy.modify)}",

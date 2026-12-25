@@ -477,7 +477,11 @@ class TestNoLiveDocumentAssertsTheOldClosedPosture:
             return self._detector()._posture_problems(
                 [_Planted(text)], anything_disabled=True, unset_is_everything=True)
         assert not problems("The `file.share` capability is off by default.")
-        assert problems("The `content.delete` capability is off by default.")
+        for false in ("The `content.delete` capability is off by default.",
+                      "Both sharing and `content.delete` are off by default.",
+                      "Unlike sharing, the capability for deleting comments is off by default.",
+                      "Sharing is off. The `file.trash` capability is off by default."):
+            assert problems(false), false
 
     def test_the_detector_does_not_fire_on_history_or_on_caching(self):
         """The counterweight, and the reason the narrow version was replaced rather than
