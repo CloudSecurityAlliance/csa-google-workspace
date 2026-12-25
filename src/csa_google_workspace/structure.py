@@ -71,7 +71,7 @@ def read(document: dict, tab_id: str | None = None, find: str | None = None) -> 
     tab_id, part = chosen
     blocks = list(_blocks((part.get("body") or {}).get("content", [])))
     for key, name in _SEGMENTS:
-        for segment_id, segment in (part.get(key) or {}).items():
+        for segment_id, segment in sorted((part.get(key) or {}).items()):      # the same order each time
             blocks += [replace(b, segment=name, segment_id=segment_id) for b in _blocks(segment.get("content", []))]
     matches: tuple[tuple[int, int], ...] | None = None
     around: tuple[str, ...] = ()

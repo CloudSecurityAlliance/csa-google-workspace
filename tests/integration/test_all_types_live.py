@@ -417,6 +417,38 @@ def test_suggest_accept_and_reject_live():
         assert {s.text for s in d.suggestions} == {"swap", "change"}
 
 
+def test_an_old_position_is_refused_and_replace_reaches_everywhere_live():
+    """What `read_document_structure`, `revisionId` and `replace_text` promise (#588)."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Positions-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.insert_text("\U0001f389 one two three\n", at=1)
+        old = d.structure(find="two")
+        (start, end), = old.matches
+        d.insert_text("A ", at=start, revision_id=old.revision_id)
+        before = d.as_text()
+        for change in (lambda: d.insert_text("B", at=start, revision_id=old.revision_id),
+                       lambda: d.insert_text("B", at=start, revision_id=old.revision_id, suggest=True),
+                       lambda: d.delete_range(start, end, revision_id=old.revision_id)):
+            with pytest.raises(exceptions.ApiError, match="latest revision"):
+                change()
+        assert d.as_text() == before and not d.suggestions
+        new = d.structure(find="two")
+        d.delete_range(*new.matches[0], revision_id=new.revision_id)
+        assert "one A  three" in d.as_text()
+
+        d.add_tab("Second")
+        second = d.structure().tab_ids[1]
+        d.append_text("three", second)
+        made = d.batch_update([{"createHeader": {"type": "DEFAULT"}}, {"createFootnote": {"location": {"index": 1}}}])
+        head, foot = (r[k][i] for r, k, i in zip(made["replies"], ("createHeader", "createFootnote"),
+                                                 ("headerId", "footnoteId"), strict=True))
+        d.batch_update([{"insertText": {"text": "three", "location": {"segmentId": head, "index": 0}}},
+                        {"insertText": {"text": "three", "location": {"segmentId": foot, "index": 1}}}])
+        assert d.replace_text("three", "3") == 4
+        assert {b.segment for b in d.structure().blocks if "3" in (b.text or "")} == {"body", "header", "footnote"}
+
+
 def test_google_merges_suggestions_that_touch_live():
     """What `delete_range` and `replace_text` warn about. If Google stops doing it, the warnings can go."""
     ws = _ws()

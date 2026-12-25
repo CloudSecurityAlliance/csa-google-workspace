@@ -1067,7 +1067,8 @@ def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureO
     if s.matches is not None:
         says = [f"Found {len(s.matches)} time(s)." if s.matches else
                 "Found only in the table of contents." if s.in_contents else
-                "That text is not in the body of this tab. Spacing or a quote mark may differ."]
+                "That text is not in the body of this tab. Capitals must match, spacing or a quote mark may differ, "
+                "and an image, chip or footnote mark inside it also stops a match."]
         if not s.matches and not s.in_contents and s.counts_suggestions:
             says.append("Or a suggested edit may sit inside it: try fewer words.")
         if len(s.matches) > MAX_MATCHES:

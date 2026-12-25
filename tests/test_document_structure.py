@@ -154,6 +154,7 @@ def test_the_advice_for_replacing_is_one_step():
     settings = settings_from_env({"CSA_GW_CAPABILITIES": "default,content.delete"})
     text = {t.name: t.description for t in
             asyncio.run(create_server(lambda: None, settings=settings).list_tools())}
+    assert "not this and then `insert_text`" in text["delete_range"]
     assert "DON'T COMBINE" in text["insert_text"] and "`replace_text`" in text["insert_text"]
     assert "EVERY TAB" in text["replace_text"] and "long enough" in text["replace_text"]
 
@@ -168,6 +169,20 @@ def test_a_suggestion_inside_a_phrase_is_named_as_a_reason_for_not_finding_it():
     assert "suggested" in call(find="zebra")["detail"]
     hidden = {**DOCUMENT, "suggestionsViewMode": "PREVIEW_WITHOUT_SUGGESTIONS"}
     assert "may sit inside" not in call(document=hidden, find="zebra")["detail"]
+
+
+def test_it_says_what_else_stops_a_match():
+    split = para(1, "see ", extra=[{"startIndex": 5, "person": {}}, {"startIndex": 6, "textRun": {"content": "Ann\n"}}])
+    out = call(document={"tabs": [tab("t.0", "One", [split])]}, find="see Ann")
+    assert out["matches"] == [] and "Capitals" in out["detail"] and "footnote mark" in out["detail"]
+
+
+def test_footnotes_come_in_the_same_order_whatever_order_google_gives():
+    notes = {f"fn.{i}": {"content": [para(0, f"{i}\n")]} for i in (3, 1, 2)}
+    ways = [notes, dict(reversed(notes.items()))]
+    one, two = ([b["segment_id"] for b in call(document={"tabs": [tab("t.0", "One", [], footnotes=w)]})["blocks"]]
+                for w in ways)
+    assert one == two == ["fn.1", "fn.2", "fn.3"]
 
 
 def test_the_output_contract_describes_its_text():

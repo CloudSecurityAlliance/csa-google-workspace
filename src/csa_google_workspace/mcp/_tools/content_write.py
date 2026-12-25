@@ -516,6 +516,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         read the position. ALWAYS PASS IT with a position from there. If it is refused, nothing was changed: read
         the structure again and use the new position and revision.
 
+        To replace text, use `replace_text`, not this and then `insert_text`.
+
         `tabId` targets a specific tab. **Without it this applies to the FIRST tab** — so on a
         multi-tab document, omitting it can silently delete from the wrong tab. Get ids from
         `list_document_tabs`.
