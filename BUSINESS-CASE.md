@@ -14,7 +14,7 @@ named files binds only this server**: an AI that also has Google's can reach eve
 [`research/2026-12-23-full-update.md`](research/2026-12-23-full-update.md).
 
 The second half is that this server is pointed at a real person's Drive. Two dated security audits,
-a threat model, and a capability layer an operator can narrow (everything is on until they do) are what make
+a threat model, and a capability layer an operator can narrow (it starts able to do everyday work but not to share) are what make
 that defensible — and none of it comes with an API client.
 
 **Benefit categories:** Synergy (primary) · Brand (secondary) · Research / Exploration (secondary)

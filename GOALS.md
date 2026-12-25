@@ -106,7 +106,7 @@ The failures most likely to go unnoticed, in order of likelihood:
 
 - **CSA** — document review, comment triage and the peer-review register become scriptable.
 - **Anyone with a Google Workspace account** — public, PyPI-published, free. Google's own Drive
-  server declines the destructive tools; this one ships them off by default, which is a different
+  server declines the destructive tools; this one has them, with sharing left out until it is switched on, which is a different
   answer to the same question rather than a better one.
 - **The fleet** — this is the most-weathered CSA MCP server, so its scar tissue is where the shared
   standard comes from.

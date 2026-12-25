@@ -270,9 +270,16 @@ def _posture_problems(paths, anything_disabled: bool, unset_is_everything: bool)
                 window = flat[max(0, found - 160):found + 160]
                 if not any(subject in window for subject in _POSTURE_SUBJECTS):
                     continue                       # about caching, or some other subject
+                # True of sharing since #570, and only of it. So the whole sentence has to be about sharing.
+                start = max(flat.rfind(stop, 0, found) for stop in (". ", "| ", "; ")) + 1
+                sentence = flat[start:found]
+                if (anything_disabled and any(word in sentence for word in ("file.share", "file_share", "sharing"))
+                        and not any(word in sentence for word in (
+                            "content.", "comment", "file.trash", "file.update", "file.create", "delet", "edit"))):
+                    continue
                 problems.append(
-                    f"{path.name}: says {match.group(0)!r} of a capability, but nothing is "
-                    f"disabled by default and an unset allowlist permits every file. If the "
+                    f"{path.name}: says {match.group(0)!r} of a capability, but only "
+                    f"sharing is off by default and an unset allowlist permits every file. If the "
                     f"sentence is historical, wrap it in *( ... )* so it reads as a quotation")
     return problems
 

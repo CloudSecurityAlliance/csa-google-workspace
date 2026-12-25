@@ -22,7 +22,7 @@ class ServiceDisabledError(CsaWorkspaceError):
 
 
 class ReadOnlyError(CsaWorkspaceError):
-    """A mutating call was made while the workspace is read_only=True."""
+    """A mutating call was made while the workspace is read_only=True, or one the policy refuses."""
 
 
 class NotFoundError(CsaWorkspaceError):

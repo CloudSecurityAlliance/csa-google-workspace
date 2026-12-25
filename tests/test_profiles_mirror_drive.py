@@ -114,20 +114,21 @@ class TestAGoogleInterfaceLabelIsRefusedByNamingTheRightWord:
 
 
 class TestTheDefaultsAreOpen:
-    def test_an_unconfigured_server_permits_every_capability_and_every_file(self):
+    def test_an_unconfigured_server_starts_in_work_mode_on_every_file(self):
         settings = settings_from_env({})
         assert settings.policy is not None
-        assert settings.policy.enabled == frozenset(ALL_CAPABILITIES)
+        assert settings.policy.enabled == PROFILES["fileOrganizer"]
         assert settings.policy.read.all_files and settings.policy.modify.all_files
 
-    def test_the_default_equals_organizer(self):
+    def test_the_library_default_equals_organizer(self):
         assert Policy.default().enabled == PROFILES["organizer"]
 
-    def test_share_works_out_of_the_box(self):
+    def test_share_works_out_of_the_box_in_the_library(self):
         """Argued about and included deliberately: not on the get-work-done path, so enabling it
         removes no real friction, while being the only capability whose effect leaves the
         organisation. Overruled on the grounds that Drive owns sharing policy — recorded here
-        because a default that was argued about is worth being able to find."""
+        because a default that was argued about is worth being able to find. Since #570 this is the
+        Python library's default only; the MCP server starts in Work mode, which cannot share."""
         doc = Workspace(PolicyBackend(FakeBackend(dict(FILES)), Policy.default())).open(DOC)
         doc.share("someone@example.com")
 

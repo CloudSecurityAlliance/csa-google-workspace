@@ -177,13 +177,14 @@ def test_describe_configuration_returns_the_same_facts_structured():
 
 
 def test_describe_configuration_reports_no_blocked_reason_when_nothing_is_blocked():
-    """**Changed with the v0.31.0 defaults.** An unconfigured server blocks nothing, so
+    """An unconfigured server blocks no file, so
     `blocked_reason` must be absent rather than carrying stale text about an unset variable —
     a model reading a reason where there is no refusal will explain a failure that did not
     happen."""
     out = _call(_server({}), "describe_configuration")
     assert not out.get("blocked_reason")
-    assert out["capabilities_disabled"] == []
+    assert out["capabilities_disabled"] == ["file.share"]
+    assert (out["mode"], out["mode_ignored"], out["capability_source"]) == ("work", False, "default")
 
 
 def test_describe_configuration_omits_reasons_too():
@@ -347,8 +348,7 @@ class TestTheTwoHelpResourcesAreServedAndNotJustRegistered:
 
 
 class TestDescribingTheCapabilityDefault:
-    """The sentence `CSA_GW_CAPABILITIES` gets in the configuration reference, which has two
-    forms - and the difference between them is a security claim.
+    """What the server says an install with nothing set may do.
 
     If the default set EXCLUDES anything, the sentence has to name what. A reader who is told
     only "the default set" and not "which excludes comment.delete" has no way to know whether
@@ -363,15 +363,3 @@ class TestDescribingTheCapabilityDefault:
         sentence = _resources._default_note()
 
         assert "which excludes" in sentence and "`comment.delete`" in sentence
-
-    def test_it_says_so_plainly_when_the_default_excludes_nothing(self, monkeypatch):
-        """Today's state, and the one worth being explicit about: unset means EVERYTHING is
-        on, including the four Google gives no way to undo. A sentence that merely said "the
-        default set" would read as a narrowing."""
-        from csa_google_workspace.mcp import _resources
-
-        monkeypatch.setattr(_resources, "DEFAULT_DISABLED", frozenset())
-        sentence = _resources._default_note()
-
-        assert "which excludes" not in sentence
-        assert "CSA_GW_CAPABILITIES" in sentence

@@ -25,7 +25,19 @@ from dataclasses import dataclass, replace
 from .. import auth
 from ..allowlist import ALL_SYNONYMS, AllowlistError, Listing, parse_setting
 from ..exceptions import AuthError
-from ..policy import ALL_CAPABILITIES, DEFAULT_ENABLED, IRREVERSIBLE, PROFILES, Policy, Scope, resolve_profile
+from ..policy import (
+    ALL_CAPABILITIES,
+    DEFAULT_ENABLED,
+    DEFAULT_MODE,
+    IRREVERSIBLE,
+    MODE_NOTES,
+    MODES,
+    PROFILES,
+    Policy,
+    Scope,
+    resolve_mode,
+    resolve_profile,
+)
 from ..workspace import Workspace
 from . import _flavours
 
@@ -89,6 +101,7 @@ def unauthorized_message(token_path: str, reason: str) -> str:
     )
 
 PROFILE_VAR = "CSA_GW_PROFILE"
+MODE_VAR = "CSA_GW_MODE"
 
 
 DEFAULT_EXPORT_DIR = "~/Downloads"
@@ -109,7 +122,10 @@ class Settings:
     client_secrets: str | None = None
     policy: Policy | None = None            # None -> Policy.default()
     profile: str | None = None              # the CSA_GW_PROFILE name AS SET, for reporting
-    # WHICH control actually decided the capability set: "profile", "explicit" or "default".
+    # The mode in force, or the one that was set and lost to an older setting. None when a profile or a
+    # list decides and no mode was set.
+    mode: str | None = None
+    # WHICH control actually decided the capability set: "explicit", "profile", "mode" or "default".
     # Separate from `profile` because the two disagree in the one case an operator most needs a
     # straight answer: with both CSA_GW_PROFILE and CSA_GW_CAPABILITIES set, the explicit list
     # wins and the profile is IGNORED - and every reporting surface used to render the ignored
@@ -165,7 +181,9 @@ class Settings:
 def _policy_and_source(env: Mapping[str, str]) -> tuple[Policy, str]:
     """Build the server's policy from the environment. Three independent bounds:
 
-      CSA_GW_CAPABILITIES       *what* may be mutated
+      CSA_GW_MODE               *what* may be mutated: safe, work (the default) or admin
+      CSA_GW_PROFILE            the same, by Drive role. Wins over the mode
+      CSA_GW_CAPABILITIES       the same, as an exact list. Wins over both
       CSA_GW_ALLOWLIST_READ     *which files* may be read     — `*` for the usual posture
       CSA_GW_ALLOWLIST_MODIFY   *which files* may be changed   — a short, reviewed list
 
@@ -190,6 +208,7 @@ def _policy_and_source(env: Mapping[str, str]) -> tuple[Policy, str]:
     _reject_legacy_allowlist(env)
     capabilities = _capabilities_from_env(env)
     profile = _profile_from_env(env)
+    mode = _mode_from_env(env)
     if capabilities is not None:
         if profile is not None:
             # Both set. Honour the explicit list — it is the more specific statement — but say
@@ -201,6 +220,9 @@ def _policy_and_source(env: Mapping[str, str]) -> tuple[Policy, str]:
     elif profile is not None:
         enabled = PROFILES[profile]
         source = "profile"
+    elif mode is not None:
+        enabled = MODES[mode]
+        source = "mode"
     else:
         enabled = DEFAULT_ENABLED
         source = "default"
@@ -228,9 +250,8 @@ def _scope_from_env(env: Mapping[str, str], variable: str) -> Scope:
     README itself told operators to set `*`, so the default produced a setup step rather than a
     control. Somebody installing a Google Workspace server intends to do Google Workspace
     things, and a bound every operator removes during setup teaches people to paste `*` without
-    reading — worse than defaulting to it honestly. See `policy.DEFAULT_ENABLED` for the whole
-    argument, including the part that makes it coherent: a capability enabled here is not a
-    permission granted, because Drive's ACLs still decide.
+    reading — worse than defaulting to it honestly. A capability enabled here is not a permission
+    granted, because Drive's ACLs still decide.
 
     **Malformed is still refused**, and that distinction is the point. An unset variable is an
     operator who has not narrowed anything; a *malformed* one is an operator who tried and
@@ -286,6 +307,32 @@ def _profile_from_env(env: Mapping[str, str]) -> str | None:
         raise ValueError(f"{PROFILE_VAR}: {e}") from None
 
 
+def _mode_from_env(env: Mapping[str, str]) -> str | None:
+    """`CSA_GW_MODE`: safe, work or admin. None when unset, which means Work unless an older setting decides."""
+    raw = (env.get(MODE_VAR) or "").strip()
+    if not raw:
+        return None
+    try:
+        return resolve_mode(raw)
+    except ValueError as e:
+        raise ValueError(f"{MODE_VAR}: {e}") from None
+
+
+def mode_ignored(settings: Settings) -> str | None:
+    """What to say when a mode was set and another setting decided instead."""
+    first = []
+    if settings.read_only:
+        first.append("CSA_GW_READ_ONLY")
+    if settings.capability_source == "explicit":
+        first.append("CSA_GW_CAPABILITIES")
+    if settings.profile:
+        first.append(PROFILE_VAR)
+    if settings.mode is None or not first:
+        return None
+    return (f"{MODE_VAR}={settings.mode} is IGNORED — {' and '.join(first)} also set, and the mode comes "
+            f"last. Remove {' and '.join(first)} to use the mode.")
+
+
 def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
     """`CSA_GW_CAPABILITIES` — the complete list of mutations this server may perform.
 
@@ -294,11 +341,11 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
     defaults were on the day it was written. The token `default` expands to the built-in
     set, so a delta is still expressible and still self-describing:
 
-        CSA_GW_CAPABILITIES=default,file.trash        # the usual set, plus trashing
+        CSA_GW_CAPABILITIES=default,file.share        # Work mode's set, plus sharing
         CSA_GW_CAPABILITIES=comment.create,comment.reply   # exactly these two
         CSA_GW_CAPABILITIES=none                      # read-only, reached from this side
 
-    Unset returns `None`, which the `Workspace` constructors read as `Policy.default()`.
+    Unset returns `None`: the profile or the mode decides, and with neither, Work mode does.
     """
     raw = (env.get("CSA_GW_CAPABILITIES") or "").strip()
     if not raw:
@@ -332,13 +379,16 @@ def _capabilities_from_env(env: Mapping[str, str]) -> Policy | None:
 def settings_from_env(env: Mapping[str, str]) -> Settings:
     # Resolved once, so the policy and the record of WHICH control produced it cannot disagree.
     policy, capability_source = _policy_and_source(env)
+    read_only = _switch(env, "CSA_GW_READ_ONLY", unset=False)
+    mode = _mode_from_env(env) or (DEFAULT_MODE if capability_source == "default" and not read_only else None)
     return Settings(
         token_path=env.get("CSA_GW_TOKEN") or DEFAULT_TOKEN_PATH,
-        read_only=_switch(env, "CSA_GW_READ_ONLY", unset=False),
+        read_only=read_only,
         client_secrets=env.get("CSA_GW_CLIENT_SECRETS") or None,
         policy=policy,
         capability_source=capability_source,
         profile=_profile_from_env(env),
+        mode=mode,
         export_dir=(env.get("CSA_GW_EXPORT_DIR") or "").strip() or DEFAULT_EXPORT_DIR,
         flavour=_flavours.flavour_from_env(env),
         local_read=_switch(env, "CSA_GW_LOCAL_READ"),
@@ -385,26 +435,22 @@ def startup_warnings(settings: Settings) -> list[str]:
     if policy is None:
         return []
     out: list[str] = []
-    if settings.capability_source == "default":
-        # #315: NEITHER branch below fired on a default install - the first needs a profile,
-        # the second needs a profile that was overridden - so the operator was told about the
-        # two axes that were ALWAYS open by choice and nothing at all about the one that
-        # actually changed in v0.31.0, which is the one carrying every irreversible operation.
-        #
-        # Derived from the constants rather than written out, so it cannot go stale the way the
-        # sentence it replaces did (RR-003). The irreversible members are named separately
-        # because "all eleven capabilities" understates what that includes, and understating
-        # the reach is the dangerous direction: an operator who believes the default is narrow
-        # does not narrow it.
-        enabled = sorted(policy.enabled)
-        irreversible = sorted(IRREVERSIBLE & policy.enabled)
-        out.append(f"capabilities: ALL {len(enabled)} enabled by default — "
-                   f"{', '.join(enabled)}. Set CSA_GW_PROFILE or CSA_GW_CAPABILITIES to narrow "
-                   f"this.")
-        if irreversible:
-            out.append(f"  of those, {len(irreversible)} CANNOT BE UNDONE through this server: "
-                       f"{', '.join(irreversible)}. Drive's own revision history and trash are "
-                       f"what recovers from them, not this tool.")
+    ignored = mode_ignored(settings)
+    if settings.read_only:
+        out.append("read-only: no changes at all (CSA_GW_READ_ONLY)." + (f" {ignored}" if ignored else ""))
+    elif ignored:
+        out.append(ignored)
+    elif settings.mode:
+        # Said on a default install too: somebody who set nothing still needs to know what is on (#315).
+        chosen = " (the default)" if settings.capability_source == "default" else ""
+        out.append(f"mode: {settings.mode}{chosen} — {MODE_NOTES[settings.mode].replace('`', '')}. "
+                   f"Capabilities on: {', '.join(sorted(policy.enabled))}. Set "
+                   f"{MODE_VAR} to {', '.join(MODES)} to change this.")
+        undoable = sorted(IRREVERSIBLE & policy.enabled)
+        if undoable:
+            out.append(f"  of what this allows, {len(undoable)} CANNOT BE UNDONE through this server: "
+                       f"{', '.join(undoable)}. Drive's own version history is what recovers deleted "
+                       f"content, not this tool.")
     if settings.profile and settings.capability_source == "profile":
         out.append(f"profile: {settings.profile} — "
                    f"{', '.join(sorted(PROFILES[settings.profile] & policy.enabled)) or 'no mutations at all'}")

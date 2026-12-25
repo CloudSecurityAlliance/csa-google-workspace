@@ -471,6 +471,18 @@ class TestNoLiveDocumentAssertsTheOldClosedPosture:
             [_Planted(planted)], anything_disabled=False, unset_is_everything=True), (
             "the detector did not flag a plain 'off by default' claim about a capability")
 
+    def test_only_sharing_may_be_called_off_by_default(self):
+        """True of sharing since #570, and still false of everything else."""
+        def problems(text):
+            return self._detector()._posture_problems(
+                [_Planted(text)], anything_disabled=True, unset_is_everything=True)
+        assert not problems("The `file.share` capability is off by default.")
+        for false in ("The `content.delete` capability is off by default.",
+                      "Both sharing and `content.delete` are off by default.",
+                      "Unlike sharing, the capability for deleting comments is off by default.",
+                      "Sharing is off. The `file.trash` capability is off by default."):
+            assert problems(false), false
+
     def test_the_detector_does_not_fire_on_history_or_on_caching(self):
         """The counterweight, and the reason the narrow version was replaced rather than
         widened: 12 of 13 bare-phrase matches in this repository were correct."""
@@ -537,10 +549,9 @@ class TestSecurityMdDescribesTheACTUALDefaults:
         would also pass the test above while leaving a reader with no answer."""
         from csa_google_workspace.policy import DEFAULT_DISABLED
 
-        text = self._security().lower()
-        if not DEFAULT_DISABLED:
-            assert "enabled by default" in text, (
-                "everything is on by default and SECURITY.md does not say so anywhere")
+        text = " ".join(self._security().split())
+        assert DEFAULT_DISABLED == {"file.share"}, "the sentence below has to change with the default"
+        assert "A new install starts in `work`" in text and "everything except decide who has access" in text
 
     def test_it_does_not_claim_an_unset_allowlist_permits_nothing(self):
         """`unset` and `malformed` are different, and only one of them fails closed. Conflating

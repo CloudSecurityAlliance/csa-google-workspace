@@ -74,9 +74,9 @@ def test_from_credentials_wires_apibackend_and_propagates_read_only():
 
 
 def test_from_credentials_applies_the_default_policy_when_none_is_given():
-    from csa_google_workspace.policy import DEFAULT_ENABLED
+    from csa_google_workspace.policy import ALL_CAPABILITIES
     ws = Workspace.from_credentials("sentinel-creds")
-    assert ws._backend.policy.enabled == DEFAULT_ENABLED
+    assert ws._backend.policy.enabled == set(ALL_CAPABILITIES)
 
 
 def test_from_credentials_honours_an_explicit_policy():

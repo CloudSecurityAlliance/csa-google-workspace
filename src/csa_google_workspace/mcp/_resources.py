@@ -30,7 +30,9 @@ from ..policy import (
     CAPABILITY_NOTES,
     DEFAULT_DISABLED,
     DEFAULT_ENABLED,
+    DEFAULT_MODE,
     IRREVERSIBLE,
+    MODE_NOTES,
     MODIFY,
     PROFILES,
     READ,
@@ -38,28 +40,16 @@ from ..policy import (
     Scope,
 )
 from ._capabilities import reachable_capabilities
-from ._config import MODIFY_ALLOWLIST_VAR, READ_ALLOWLIST_VAR, Settings
+from ._config import MODIFY_ALLOWLIST_VAR, READ_ALLOWLIST_VAR, Settings, mode_ignored
 
 
 def _default_note() -> str:
-    """What `CSA_GW_CAPABILITIES` being unset actually means, derived from the constants.
-
-    Two shapes, because "excludes nothing" is a different sentence from "excludes X" and
-    formatting an empty list produced a broken one. The irreversible set is named explicitly
-    rather than assumed equal to whatever is off by default: those were the same collection
-    once, and drifted apart in v0.31.0.
-    """
-    default = ", ".join(f"`{c}`" for c in sorted(DEFAULT_ENABLED))
-    undoable = ", ".join(f"`{c}`" for c in sorted(IRREVERSIBLE))
-    count = len(IRREVERSIBLE)
-    if DEFAULT_DISABLED:
-        excluded = ", ".join(f"`{c}`" for c in sorted(DEFAULT_DISABLED))
-        return (f"Set with `CSA_GW_CAPABILITIES`. Unset means the default set ({default}), "
-                f"which excludes {excluded}.")
-    return (f"Set with `CSA_GW_CAPABILITIES`. Unset means the default set, which is "
-            f"**everything** - all {len(DEFAULT_ENABLED)} capabilities ({default}), including "
-            f"the {count} Google gives you no way to undo ({undoable}). Nothing is excluded by "
-            f"default; narrowing is what an operator configures.")
+    """What an install with nothing set may do, worked out from the constants so it can't go stale."""
+    names = ", ".join(f"`{c}`" for c in sorted(DEFAULT_ENABLED))
+    excluded = ", ".join(f"`{c}`" for c in sorted(DEFAULT_DISABLED))
+    undoable = ", ".join(f"`{c}`" for c in sorted(IRREVERSIBLE & DEFAULT_ENABLED))
+    return (f"With nothing set, an install is in **{DEFAULT_MODE}** mode ({names}), which excludes {excluded}. "
+            f"Of what that mode allows, this server cannot undo {undoable}.")
 
 
 CONFIG_URI = "csa-gw://config"
@@ -108,6 +98,10 @@ def _profile_rows() -> list[str]:
     return rows
 
 
+def _mode_rows() -> list[str]:
+    return [f"| `{mode}` | {may} |" for mode, may in MODE_NOTES.items()]
+
+
 def _capability_rows() -> list[str]:
     """Every capability with its name, meaning and whether it can be undone.
 
@@ -147,6 +141,8 @@ def render_config(settings: Settings) -> str:
     unreachable = sorted(policy.enabled - reachable)
     off = sorted(set(ALL_CAPABILITIES) - policy.enabled)
 
+    ignored = mode_ignored(settings)
+
     env = describe_environment()
     lines = [
         "# csa-google-workspace — effective configuration",
@@ -172,6 +168,10 @@ def render_config(settings: Settings) -> str:
         "",
         "## Mutation kinds",
         "",
+        *([f"`CSA_GW_MODE` is set to **{settings.mode}** and is being **IGNORED**: "
+           f"{ignored.split(' — ', 1)[1]}", ""] if ignored else
+          [f"Mode: **{settings.mode}** (`CSA_GW_MODE`) — {MODE_NOTES[settings.mode]}.", ""]
+          if settings.mode else []),
         # Renders the profile as ACTIVE only when it actually decided the capability set. With
         # both CSA_GW_PROFILE and CSA_GW_CAPABILITIES set the explicit list wins and the profile
         # is ignored - and this line used to say "Profile: **reader**" directly above
@@ -199,21 +199,6 @@ def render_config(settings: Settings) -> str:
             "for them yet.",
             "",
           ] if unreachable else []),
-        # Derived from the constants, never written out. This sentence has now been wrong
-        # TWICE, in the resource whose entire job is telling the truth about the config.
-        #
-        #   1. It said the default "excludes renaming, trashing and sharing" while LISTING
-        #      file.update and file.trash two clauses earlier - true when written, and
-        #      contradicted by the v0.21.0 regrouping.
-        #   2. v0.31.0 turned everything on, so DEFAULT_DISABLED became EMPTY. The text then
-        #      rendered "which excludes  - the three Google gives you no way to undo": an empty
-        #      gap, a hardcoded count that was four by then, and - worst - a claim that the
-        #      default excludes capabilities the same sentence had just listed as included.
-        #      It understated the default's reach, which is the dangerous direction.
-        #
-        # The guard in tests/test_config_text_agrees_with_policy.py passed through (2) because
-        # BOTH its assertions iterate a collection that had become empty, so both were
-        # vacuously true. Empty is the case to test, not the case to skip.
         _default_note(),
         "",
         "## Other",
@@ -241,6 +226,7 @@ def render_help() -> str:
     reads = sorted(n for n, g in _GATES.items() if g.access == READ and g.capability is None)
     modifies = sorted(n for n, g in _GATES.items() if g.access == MODIFY)
     profile_rows = "\n".join(_profile_rows())
+    mode_rows = "\n".join(_mode_rows())
     capability_rows = "\n".join(_capability_rows())
     return f"""# Configuring csa-google-workspace
 
@@ -251,15 +237,13 @@ a shell, `.mcp.json`, or Claude Desktop's config. Each is a ceiling: none can wi
 |---|---|---|
 | `{READ_ALLOWLIST_VAR}` | which files may be **read** | **every file** |
 | `{MODIFY_ALLOWLIST_VAR}` | which files may be **changed, added to or deleted** | **every file** |
-| `CSA_GW_PROFILE` | a **named** capability set — see Profiles below | everything on |
-| `CSA_GW_CAPABILITIES` | an explicit capability list — overrides the profile | see profile |
+| `CSA_GW_MODE` | **what kind** of change: `safe`, `work` or `admin` — see Modes below | `{DEFAULT_MODE}` |
+| `CSA_GW_PROFILE` | the same, by Google's role names — overrides the mode | the mode decides |
+| `CSA_GW_CAPABILITIES` | the same, as an exact list — overrides both | the mode decides |
 | `CSA_GW_READ_ONLY=1` | everything — no writes, narrower OAuth scopes | off |
 
-**Everything is on out of the box, and narrowing is the thing you configure.** That is the
-opposite of the pre-v0.31.0 posture, and the reason is that a capability enabled here is **not a
-permission granted**: every call still runs as you, against Google's own ACLs. `organizer` on a
-file where you are merely a Commenter still cannot edit it. This model is a ceiling *below*
-Drive's, never an expansion, so "everything on" means *subtract nothing; let Drive decide*.
+A capability enabled here is **not a permission granted**: every call still runs as you, against
+Google's own permissions. `admin` on a file where you are only a Commenter still cannot edit it.
 
 A **malformed** list is still refused, loudly, and the server will not start. Unset is an
 operator who has not narrowed anything; malformed is one who tried and failed, and widening that
@@ -342,6 +326,21 @@ but it decides where an authorized one lands. A full path given by the caller is
 over it, deliberately: what makes that safe is that the failure modes are inert, not that the
 path is validated.
 
+## Modes
+
+`CSA_GW_MODE` says what this install is for. Each mode includes the one before it, and a new install starts
+in `{DEFAULT_MODE}`:
+
+| Mode | May |
+|---|---|
+{mode_rows}
+
+`csa-google-workspace-mcp configure --mode safe` writes the choice into Claude Desktop's settings. In other
+clients, set `CSA_GW_MODE` where this server is declared.
+
+If `CSA_GW_CAPABILITIES` or `CSA_GW_PROFILE` is also set, it comes first and the mode is ignored; the server
+says so. `CSA_GW_READ_ONLY=1` comes before all of them.
+
 ## Profiles
 
 `CSA_GW_PROFILE` names a capability set, so "what may this install do?" has a short answer:
@@ -378,10 +377,10 @@ the part that helps.
 
 ## Three outcomes, and the third is the point
 
-1. `*` — every file. Logged as a warning each time it is read, because unrestricted access
+1. `*`, unset or blank — every file. A `*` is logged as a warning each time it is read, because unrestricted access
    should be visible.
 2. **Document URLs** — those files and no others.
-3. **Anything else** — unset, blank, or malformed — permits **nothing**. Never "ignore the
+3. **Anything else** — a malformed list — stops the server from starting. Never "ignore the
    setting".
 
 ## Format

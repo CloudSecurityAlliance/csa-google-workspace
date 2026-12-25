@@ -20,7 +20,7 @@ from ...auth import client_project_id
 from ...policy import ALL_CAPABILITIES, Policy
 from .. import _flavours
 from .._capabilities import reachable_capabilities
-from .._config import Settings
+from .._config import Settings, mode_ignored
 from .._resources import CEILING_URI, CONFIG_URI, HELP_URI, render_ceiling, render_config, render_help
 from .._schemas import (
     AllowlistsPreviewOut,
@@ -99,6 +99,8 @@ def register_config_tools(app: MCPServer, settings: Settings,
             "profile_ignored": bool(settings.profile
                                     and settings.capability_source != "profile"),
             "capability_source": settings.capability_source,
+            "mode": settings.mode,
+            "mode_ignored": mode_ignored(settings) is not None,
             "capabilities_enabled": sorted(policy.enabled),
             "capabilities_reachable": sorted(policy.enabled & reachable),
             "capabilities_unreachable": sorted(policy.enabled - reachable),

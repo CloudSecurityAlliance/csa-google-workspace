@@ -431,7 +431,7 @@ class TestConfigure:
         assert "carried 2 CSA_GW_* variable(s)" in err
         assert "CSA_GW_READ_ONLY" in err and "CSA_GW_PROFILE" in err
 
-    def test_carrying_nothing_says_the_defaults_are_OPEN(self, desktop, capsys):
+    def test_carrying_nothing_says_what_the_defaults_allow(self, desktop, capsys):
         """RR-003, found 2026-09-01. This printed the OPPOSITE of runtime behaviour at the
         moment somebody set the server up - "nothing is reachable until you set an
         allowlist" when in fact everything is. A wrong sentence in a file nobody opens is a
@@ -440,7 +440,7 @@ class TestConfigure:
         cli.main(["configure"], {})
         err = capsys.readouterr().err
         assert "none were carried" in err
-        assert "THE DEFAULTS, WHICH ARE OPEN" in err
+        assert "Work mode" in err and "every file" in err
         assert "CSA_GW_READ_ONLY=1" in err, "it must say how to narrow, not just that it is wide"
 
     def test_an_unparseable_config_is_refused_rather_than_replaced(self, desktop, capsys):

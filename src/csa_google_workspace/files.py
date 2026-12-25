@@ -206,7 +206,7 @@ class FileCollection:
 
     def _require_writable(self) -> None:
         if self._read_only:
-            raise exc.ReadOnlyError("workspace is read_only; files cannot be created or changed")
+            raise exc.ReadOnlyError("workspace is read-only; files cannot be created or changed")
 
     def _wrap(self, raw: dict[str, Any]) -> FileRef:
         # `parents` only when the response carried the key at all - absent means the call did

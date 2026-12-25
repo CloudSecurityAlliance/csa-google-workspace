@@ -40,8 +40,8 @@ Everything else is Drive surface and is filtered.
 ## The tradeoff this must handle
 
 Hiding a tool changes what a refusal looks like. With `share_file` registered but gated, an agent
-gets *"the `file.share` capability is disabled for this server; an operator enables it in
-configuration"* — informative, and relayable to the user. An **absent** tool instead reads as
+gets *"the `file.share` capability is disabled for this server"* and how an
+operator allows it — informative, and relayable to the user. An **absent** tool instead reads as
 *"this server cannot do that"*, and the model may report it as impossible or go looking for
 another route — the route-around-a-refusal failure `csa-gw://help/capabilities` exists to prevent.
 

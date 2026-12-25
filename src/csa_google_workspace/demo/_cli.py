@@ -5,6 +5,7 @@ import datetime
 import sys
 from collections.abc import Mapping, Sequence
 
+from ..policy import FILE_SHARE
 from ._plan import Step
 from ._runner import Runner, narrator, render
 
@@ -12,7 +13,8 @@ USAGE = """usage: csa-google-workspace-mcp demo [--auto] [--keep] [--share EMAIL
 
   --auto          run every step without asking. Start it and come back.
   --keep          leave the files behind instead of trashing them
-  --share EMAIL   share each of the three files with this address, briefly (default: don't share)
+  --share EMAIL   share each of the three files with this address, briefly (default: don't share).
+                  Needs CSA_GW_MODE=admin
   --no-feedback   skip the closing question (implied by --auto)
 
 Creates a dated folder in your Drive, then for each of a Doc, a Sheet and a deck: creates it,
@@ -69,9 +71,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         from_env = False
     # UNATTENDED SHARING MUST BE EXPLICIT. `--auto` sets `confirm=None`, so an environment value
     # would grant a real person access to real files with nobody in the loop and nothing asked -
-    # and `file.share` has been on by default since v0.31.0, so the step is reachable on an
-    # unconfigured install. An interactive run still honours the variable, because there the
-    # confirmation prompt IS the check (CODX-2026-09-01-02).
+    # and the step is reachable on any install in Admin mode. An interactive run still honours
+    # the variable, because there the confirmation prompt IS the check (CODX-2026-09-01-02).
     #
     # Dropped rather than refused: the share step skips cleanly on an empty address, so an
     # existing unattended run keeps working and simply stops sharing. Exiting non-zero would
@@ -88,6 +89,12 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     from ..mcp.server import create_server
 
     settings = settings_from_env(env)
+    if share_with and settings.policy is not None and not settings.policy.allows(FILE_SHARE):
+        # A skipped step still exits 0, so a run asked to test sharing would look as if it had.
+        _echo("This install does not allow sharing, so the sharing steps can't run. Set CSA_GW_MODE=admin "
+              "(and unset CSA_GW_READ_ONLY, CSA_GW_CAPABILITIES and CSA_GW_PROFILE, which come first).")
+        if not from_env:
+            return 2
     server = create_server(WorkspaceProvider(settings), settings=settings)
 
     # No colon: the prefix is interpolated into a Drive query string later, and punctuation
@@ -97,7 +104,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     _echo(f"Creating a folder called {prefix!r} in your Drive.")
     if not share_with:
         _echo("No --share address given, so the sharing step will be skipped. Pass")
-        _echo("--share you@example.com to exercise it - sharing needs a real recipient.")
+        _echo("--share you@example.com, with CSA_GW_MODE=admin, to exercise it.")
     if not auto:
         _echo("Press Enter at each step, n to skip it, q to stop. Nothing is simulated:")
         _echo("these are real files, made with your own credentials.")

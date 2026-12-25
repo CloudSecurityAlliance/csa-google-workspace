@@ -22,6 +22,7 @@ able to see that we believed something wrong is more useful than a clean record.
 
 | Settled | Decision | Evidence | Superseded |
 |---|---|---|---|
+| 2026-12-24 | **A new install starts in Work mode, and whoever installs it can choose `safe`, `work` or `admin`.** Work is everything except deciding who has access | [#570](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/570) | everything on by default (v0.31.0), for the MCP server; the Python library keeps it |
 | 2026-12-23 | **Keep this server and use Google's beside it; extend ours where its job is review.** Provisional until Google's servers are tested signed in | [`research/2026-12-23-full-update.md`](../research/2026-12-23-full-update.md) | — |
 | 2026-12-23 | **Create attached comments through each editor's API; do everything else to comments through Drive.** The ids are the same, and the native reply, edit and resolve refuse an unattached comment | [`experiments/native-comments/RESULTS.md`](../experiments/native-comments/RESULTS.md) | "you cannot anchor a comment to a cell", true of Drive only |
 | 2026-12-23 | **A quote must occur exactly once, or nothing is posted.** A comment on the wrong passage is worse than an error | `tests/test_native_comments.py` | falling back to a comment on the whole file |

@@ -96,19 +96,16 @@ What it does about it, and what it does not:
   [#82](https://github.com/CloudSecurityAlliance/csa-google-workspace/issues/82)'s two
   dimensions, shipped in v0.7.0. Each mutation is separately on or off: comment create, reply,
   resolve, edit, delete; content write and delete; file create, rename/move, trash, share.
-  **Everything is enabled by default** — all eleven — and narrowing is what an operator
-  configures. *(This reversed in v0.31.0. Until then the default refused rename/move, trash and
-  share, and this document said so for several releases after it stopped being true.)*
-  The reversal is coherent because **a capability enabled here is not a permission granted**:
-  every call still runs as the authorizing user against Drive's own ACLs, so this is a ceiling
-  *below* Drive's, never an expansion. `organizer` on a file where you are a Commenter still
-  cannot edit it.
-  **What that costs is worth stating plainly, in this document above all.** Against the primary
-  risk named above, "you could have done it anyway" is not a defence — prompt injection is
-  precisely the case where the model does what you *could* do and did not intend, and Drive's
-  ACLs cannot tell the two apart. So a default install carries no capability-level mitigation
-  against it, and the narrowing below is not optional hardening for anyone pointing this at
-  documents they care about.
+  **`CSA_GW_MODE` picks a set by purpose:** `safe` only adds things, `work` does everything except decide who
+  has access, and `admin` does everything. **A new install starts in `work`** (#570).
+  A capability enabled here is not a permission granted: every call still runs as the authorizing user
+  against Drive's own permissions.
+  **What that leaves open.** Prompt injection is the case where the model does what you *could* do and did
+  not intend, and Drive's permissions cannot tell the two apart. In Work mode an injected instruction cannot
+  use the sharing tools, but it can still edit, trash, and delete tabs and comments. It can also move a file into
+  a folder that more people can see. `safe` stops the edits, but not all sharing: a new file or a copy can still be
+  put in such a folder, and the modify list does not cover either. To protect documents you care about, limit what
+  it can read with `CSA_GW_ALLOWLIST_READ` and what it can change with `CSA_GW_ALLOWLIST_MODIFY`.
   Enforced as a **`Backend` wrapper** (`PolicyBackend`), not a check in the tool layer, so an
   embedder using the library directly gets the same guarantee, and there is one place to audit.
   It **fails closed**: a `Backend` method with no declared gate is refused rather than
@@ -158,11 +155,8 @@ What it does about it, and what it does not:
   worth relying on as far as it goes.
 - **The library's default is different, on purpose.** `Workspace.from_credentials` applies a
   *permissive* policy: it is called by a developer writing code who has already made a decision.
-  The MCP server is configuration handed to a model — and **since v0.31.0 it does not fail
-  closed either**: unset permits everything, and narrowing is what an operator configures. So
-  the two artifacts now share a default, and what differs is who is expected to narrow it.
-  *(This said the server "fails closed" until 2026-09-01, forty lines below the corrected
-  statement in the same file — CODX-2026-09-01-01.)*
+  The MCP server is configuration handed to a model, so with nothing set it starts in Work mode, which
+  cannot share. Neither fails closed: both reach every file until somebody narrows them.
 
 ### 2. Token custody
 

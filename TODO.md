@@ -685,8 +685,8 @@ arrived *after* the gate that turns them off.
             `PolicyBackend` wrapper that **fails closed** — a `Backend` method with no declared
             gate is refused, not delegated, so a new method arrives *off*. `CSA_GW_CAPABILITIES`
             is the complete permitted list, not a delta, so it reviews like code. Cannot be
-            widened in-band. **Everything is enabled by default since v0.31.0** — narrowing is
-            what an operator configures — and the four that cannot be undone are
+            widened in-band. **The default is Work mode since #570**, which is
+            everything except `file.share`. The four that cannot be undone are
             `comment.edit`, `comment.delete`, `content.delete` and `file.share`; recoverability
             now *orders the ladder* rather than deciding the default (v0.21.0 regrouping, A5).
             *(This said "Default refuses the three that cannot be undone". Two errors: the

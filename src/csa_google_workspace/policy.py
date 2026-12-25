@@ -63,56 +63,9 @@ ALL_CAPABILITIES = (COMMENT_CREATE, COMMENT_REPLY, COMMENT_RESOLVE, COMMENT_EDIT
                     COMMENT_DELETE, CONTENT_WRITE, CONTENT_DELETE, FILE_CREATE, FILE_UPDATE,
                     FILE_TRASH, FILE_SHARE)
 
-# --- the default: EVERYTHING ON, and the documentation's job is how to narrow it ----------
-#
-# Reversed 2026-08-28 (v0.31.0). Until then the default was "everything reversible" and both
-# allowlists failed closed, so an unconfigured install refused every operation. The reasons for
-# reversing it are mostly already written in this repository:
-#
-#   * The README already told operators to set `CSA_GW_ALLOWLIST_READ="*"`, and explained why
-#     the fine-grained alternative is not what anyone wants. The fail-closed default was
-#     contradicted by our own documented happy path; what it reliably produced was a setup step.
-#   * `THREAT_MODEL.md` §1 names Drive as the PRIMARY control layer and this one as "defense in
-#     depth, deliberately narrow ... not the primary layer and not intended to be". A
-#     deliberately-narrow secondary layer that bricks the tool on install is inconsistent with
-#     its own stated role.
-#   * Somebody installing a Google Workspace MCP server intends to do Google Workspace things.
-#     A control every operator disables during setup is not a control; it is a support burden
-#     that additionally teaches people to paste `*` without reading.
-#
-# AND THE ARGUMENT THAT MAKES IT COHERENT RATHER THAN A RETREAT: a capability we enable is not a
-# permission we grant. Every call still executes as the authorizing user against Google's ACLs -
-# `organizer` on a file where that user is merely a Commenter still cannot edit it, because the
-# API returns 403 and nothing here changes that. This model is a CEILING BELOW DRIVE'S, never an
-# expansion of it, so "everything on" means *subtract nothing; let Drive decide*.
-#
-# `file.share` is included. It was argued for exclusion - not on the get-work-done path, so
-# enabling it removes no real friction, while being the only capability whose effect leaves the
-# organisation and cannot be recalled. Overruled deliberately by the CINO: Drive owns sharing
-# policy, and an organisation that cares has sharing restrictions, target audiences and DLP
-# available there. Recorded because a default that was argued about is worth being able to find.
-#
-# WHAT DID NOT CHANGE: `PolicyBackend` still fails closed on an unlisted `Backend` method. That
-# is a code-safety invariant, not a posture, and must not be simplified away alongside this.
-#
-# The recoverability ordering that used to draw this line still exists and still matters - it is
-# what `CAPABILITY_NOTES` records and what orders the profiles above. It no longer decides what
-# is ON, only what an operator is told when choosing what to switch OFF.
-DEFAULT_ENABLED = frozenset(ALL_CAPABILITIES)
-
-# Kept as a name because the docs, the config resource and the profile ladder all refer to "the
-# three you cannot take back". They are no longer off by default; they are the three an operator
-# most often wants to remove, and `organizer` is the only profile that includes them.
-# `CONTENT_DELETE` joins these: deleting a tab takes every cell or paragraph in it, and unlike
-# `FILE_TRASH` there is no 30-day bin. Revision history means a *person* can recover; nothing this
-# library exposes can, which is the sense in which it is irreversible HERE.
+# What cannot be undone from here. `CONTENT_DELETE` is in it because deleting a tab takes everything in
+# it and there is no bin: a PERSON can restore it from Drive's version history, but nothing here can.
 IRREVERSIBLE = frozenset({COMMENT_EDIT, COMMENT_DELETE, CONTENT_DELETE, FILE_SHARE})
-
-# Nothing is off by default any more (see above). Kept as an empty set rather than deleted,
-# because it is part of the public surface and something may still ask "what is disabled?" - the
-# honest answer is now "nothing, unless you said so". `IRREVERSIBLE` carries what this used to
-# mean: the three an operator most often wants to remove.
-DEFAULT_DISABLED: frozenset[str] = frozenset()
 
 # What each capability lets an install do, and whether Google gives you a way to undo it.
 #
@@ -244,6 +197,49 @@ PROFILES: dict[str, frozenset[str]] = {
     # whose effect leaves the organisation and cannot be recalled once a copy is taken.
     "organizer": frozenset(ALL_CAPABILITIES),
 }
+
+# --- the modes: what an install is FOR ----------------------------------------------------
+#
+# A profile answers "which Drive role is this like?". A mode answers the question somebody installing this
+# actually has: should it only add things, do the everyday work, or also decide who has access (#570)?
+#
+#   safe   reads, and adds: a new file, a copy, a comment, a reply. Nothing that exists is changed.
+#   work   everyday work on files, deleting a tab or a comment included.
+#   admin  also who has access.
+#
+# WORK IS THE DEFAULT (decided 2026-12-24). It used to be everything, on the argument that every call runs
+# as the user and Drive's own permissions decide. That is still true, and it is why Work is this wide. Sharing
+# is left out because it is the one action whose effect leaves the organisation and can't be called back.
+MODES: dict[str, frozenset[str]] = {
+    "safe": frozenset({COMMENT_CREATE, COMMENT_REPLY, FILE_CREATE}),
+    "work": PROFILES["fileOrganizer"],
+    "admin": frozenset(ALL_CAPABILITIES),
+}
+MODE_NOTES = {
+    "safe": "read, and add: a new file, a copy, a comment or a reply. Nothing already in Drive is changed",
+    "work": "everything `safe` may, plus edit content, delete tabs and ranges, resolve, edit and delete "
+            "comments, and rename, move and trash files",
+    "admin": "everything `work` may, plus share files, change or remove access and answer access requests",
+}
+DEFAULT_MODE = "work"
+
+# What the MCP server may do when nothing is set, and what `default` means in `CSA_GW_CAPABILITIES`. The Python
+# library's own default is `Policy.default()`, which is everything: a developer chooses the policy in code.
+DEFAULT_ENABLED = MODES[DEFAULT_MODE]
+DEFAULT_DISABLED = frozenset(ALL_CAPABILITIES) - DEFAULT_ENABLED
+
+
+def resolve_mode(name: str) -> str:
+    key = name.strip().lower()
+    if key not in MODES:
+        raise ValueError(f"{name!r} is not a mode. Choose one of: {', '.join(MODES)}.")
+    return key
+
+
+def mode_for(capability: str) -> str:
+    """The narrowest mode that allows this capability."""
+    return next(mode for mode, allowed in MODES.items() if capability in allowed)
+
 
 # Our earlier vocabulary, kept working. Identical sets, not approximations - `test_policy.py`
 # asserts the frozensets are the same object-equal value, so an alias cannot drift into meaning
@@ -430,9 +426,8 @@ _GATES: dict[str, Gate] = {
     # obtain a writable duplicate of something unwritable.
     "create_file": Gate(FILE_CREATE, MODIFY, file_scoped=False),
     "copy_file": Gate(FILE_CREATE, READ, file_scoped=True),
-    # file lifecycle: all three are MODIFY and file-scoped, and all three are ON by default
-    # since v0.31.0 - `DEFAULT_DISABLED` is empty, which is why naming it here was misleading
-    # rather than merely stale. Renaming or moving a document somebody else relies on is disruptive
+    # file lifecycle: all three are MODIFY and file-scoped. Sharing needs Admin mode; the other
+    # two are in Work, the default. Renaming or moving a document somebody else relies on is disruptive
     # without being destructive; trashing is recoverable for 30 days; sharing is neither -
     # it is the only capability here that can move data OUT of the organisation, which is why
     # Google's own MCP server declines to expose it at all. Ours exposes it behind a
@@ -564,10 +559,9 @@ class Policy:
     `Policy.default()` is **permissive** on both scopes. That is deliberate and it is *not*
     the MCP server's default: this class is also the library's, and `Workspace.from_credentials`
     is called by a developer writing code who has already made a decision. The MCP server is
-    configuration handed to a model — and since v0.31.0 it does **not** fail closed when
-    nothing is configured: unset means every file and every capability. What fails closed is a
-    list somebody *tried* to write, and an unlisted `Backend` method. Two artifacts, two
-    threat models, but no longer two defaults — see `mcp/_config.py`.
+    configuration handed to a model, so with nothing configured it starts in Work mode: every
+    file, and every capability except sharing. What fails closed is a list somebody *tried* to
+    write, and an unlisted `Backend` method. See `MODES` and `mcp/_config.py`.
     """
     enabled: frozenset[str]
     read: Scope = field(default_factory=Scope.everything)
@@ -575,7 +569,7 @@ class Policy:
 
     @classmethod
     def default(cls) -> Policy:
-        return cls(enabled=DEFAULT_ENABLED)
+        return cls(enabled=frozenset(ALL_CAPABILITIES))
 
     @classmethod
     def of(cls, *capabilities: str) -> Policy:
@@ -638,12 +632,13 @@ class PolicyBackend:
             rule = gate.capability
             first = rule(*args, **kwargs) if callable(rule) else rule
             for capability in (first, *_batch_needs(name, args, kwargs)):
-                if not self._policy.allows(capability):
+                if capability is not None and not self._policy.allows(capability):
                     log.warning("policy denied %s: capability %r is disabled", name, capability)
                     raise exc.ReadOnlyError(
                         f"the {capability!r} capability is disabled for this server, so {name} "
-                        f"is refused. An operator enables it in configuration; it cannot be "
-                        f"turned on from here.")
+                        f"is refused. It cannot be turned on from here. On the MCP server, an operator can "
+                        f"allow it with CSA_GW_MODE={mode_for(capability)}, unless CSA_GW_READ_ONLY, "
+                        f"CSA_GW_CAPABILITIES or CSA_GW_PROFILE is set, because those come first.")
 
             scope = self._policy.scope_for(gate.access)
             if gate.file_scoped:

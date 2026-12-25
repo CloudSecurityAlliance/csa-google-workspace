@@ -103,7 +103,7 @@ class Reply:
             raise DetachedError("this Reply was built via Reply.from_api() and has no backend; "
                                 "obtain it via a Comment on a Workspace to mutate it")
         if self._read_only:
-            raise ReadOnlyError("workspace is read_only; cannot edit a reply")
+            raise ReadOnlyError("workspace is read-only; cannot edit a reply")
         d = self._backend.update_reply(self._file_id, self._comment_id, self.id, text)
         self.content = d.get("content"); self.html_content = d.get("htmlContent")
 
@@ -112,7 +112,7 @@ class Reply:
             raise DetachedError("this Reply was built via Reply.from_api() and has no backend; "
                                 "obtain it via a Comment on a Workspace to mutate it")
         if self._read_only:
-            raise ReadOnlyError("workspace is read_only; cannot delete a reply")
+            raise ReadOnlyError("workspace is read-only; cannot delete a reply")
         self._backend.delete_reply(self._file_id, self._comment_id, self.id)
         self.deleted = True; self.content = None; self.html_content = None; self.author = None
 
@@ -258,7 +258,7 @@ class Comment:
             raise DetachedError("this Comment was built via Comment.from_api() and has no backend; "
                                 "obtain it via Workspace.open(...).comments to mutate it")
         if self._read_only:
-            raise ReadOnlyError("workspace is read_only; cannot mutate comments")
+            raise ReadOnlyError("workspace is read-only; cannot mutate comments")
 
     def reply(self, text: str) -> Reply:
         self._guard()
