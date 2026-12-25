@@ -662,9 +662,10 @@ def register_comment_tools(app: MCPServer, get_workspace: WorkspaceProviderT,
 
         An attached comment can hold at most 2,048 bytes. One on the whole file can be longer.
 
-        If you can edit the file, and its text changes while a `quote` is being posted, Google refuses it and
-        nothing is posted: try again. A `cell` has no such check. If somebody inserts a row at that moment, the
-        comment lands on whatever is in that cell now.
+        If you can edit the file, or comment on it when it is a Doc, and its text changes while a `quote` is
+        being posted, Google refuses it: nothing is posted, so try again. A `cell` has no
+        such check. If somebody inserts
+        a row at that moment, the comment lands on whatever is in that cell now.
 
         The comment is posted as the authenticated user, under their name, and people may be notified.
 

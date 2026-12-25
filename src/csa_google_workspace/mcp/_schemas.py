@@ -14,6 +14,7 @@ from typing import Any, TypedDict
 
 from .. import _context, _export
 from ..comments import ANCHOR_FILE
+from ..structure import MAX_MATCHES
 from . import _untrusted
 
 
@@ -405,6 +406,54 @@ class RangeOut(TypedDict):
     a1_range: str
     values: list[list[str]]
     rows: int
+
+
+class CellPlaceOut(TypedDict):
+    table_start: int
+    row: int                             # from 0
+    column: int                          # from 0
+
+
+class ObjectOut(TypedDict):
+    kind: str                            # image | person | file_link | date | footnote | page_break | ...
+    start: int
+
+
+class BlockOut(TypedDict):
+    kind: str                            # paragraph | table | section_break | table_of_contents | other
+    start: int
+    end: int                             # one past the last character
+    segment: str                         # body | header | footer | footnote. Each counts from its own start
+    segment_id: str | None               # null for the body
+    text: str | None
+    shortened: bool                      # `text` was cut; `start` and `end` still cover all of it
+    style: str | None                    # Google's name: NORMAL_TEXT, TITLE, HEADING_1 ...
+    list_level: int | None               # 0 is the outermost; null when it isn't a list item
+    suggested: bool                      # all or part of it is a suggestion nobody has decided on
+    in_contents: bool                    # an entry in the table of contents, not the heading it names
+    rows: int | None
+    columns: int | None
+    cell: CellPlaceOut | None
+    objects: list[ObjectOut]
+
+
+class PlaceOut(TypedDict):
+    start: int
+    end: int
+    around: str                          # the words on each side, to tell one place from another
+
+
+class StructureOut(TypedDict):
+    file_id: str
+    revision_id: str | None              # what the positions belong to; null when Google gives none, as for a viewer
+    tab_id: str | None
+    tab_ids: list[str]
+    matches: list[PlaceOut] | None       # null when `find` wasn't given; the first 500
+    match_count: int | None              # how many there are in all
+    blocks: list[BlockOut]
+    count: int                           # how many blocks there are in all
+    next: int | None                     # give as `startAt` to carry on; null at the end
+    detail: str
 
 
 class RangeValuesOut(TypedDict):
@@ -890,6 +939,9 @@ RENDERINGS = {
     "read_file_content":
         "docs-api-text: the Docs API's structured content walked and concatenated. No escaping, "
         "no emphasis markers.",
+    "read_document_structure":
+        "docs-api-text in parts: the same characters, at most 500 to a part, with headers, footers and footnotes. "
+        "Its `detail` says when suggested text is left out.",
     "export_comments.context / list_comments(context=true).context":
         "docs-api-text PLUS the selection markers - the SAME rendering as read_file_content. "
         "Strip the two markers and it is a literal substring of it, for the current version.",
@@ -1000,6 +1052,43 @@ def shared_drive_out(d: Any) -> SharedDriveOut:
             "admin_managed_restrictions": d.admin_managed_restrictions,
             "download_restricted_for_readers": d.download_restricted_for_readers,
             "download_restricted_for_writers": d.download_restricted_for_writers}
+
+
+def _block_out(b: Any) -> BlockOut:
+    return {"kind": b.kind, "start": b.start, "end": b.end, "segment": b.segment, "segment_id": b.segment_id,
+            "text": b.text, "shortened": b.shortened, "style": b.style, "list_level": b.list_level,
+            "suggested": b.suggested, "in_contents": b.in_contents, "rows": b.rows, "columns": b.columns,
+            "cell": b.cell, "objects": list(b.objects)}
+
+
+def structure_out(file_id: str, s: Any, start_at: int, limit: int) -> StructureOut:
+    shown, end = s.blocks[start_at:start_at + limit], start_at + limit
+    says = [f"{len(shown)} of {len(s.blocks)} part(s)."]
+    if s.matches is not None:
+        says = [f"Found {len(s.matches)} time(s)." if s.matches else
+                "Found only in the table of contents." if s.in_contents else
+                "That text is not in the body of this tab. Capitals must match, spacing or a quote mark may differ, "
+                "and an image, chip or footnote mark inside it also stops a match."]
+        if not s.matches and not s.in_contents and s.counts_suggestions:
+            says.append("Or a suggested edit may sit inside it: try fewer words.")
+        if len(s.matches) > MAX_MATCHES:
+            says = [f"Showing the first {MAX_MATCHES} of {len(s.matches)} places. Give a longer phrase."]
+        if s.in_contents:
+            says.append(f"{s.in_contents} {'more ' if s.matches else ''}in the table of contents, left out "
+                        "because editing there doesn't change the heading.")
+    if not s.counts_suggestions:
+        says.append("Google showed the document without suggested text, so these positions don't count it.")
+    if s.revision_id is None:
+        says.append("Google gave no revision, as it does for somebody who can only view, so an edit can't be "
+                    "tied to it.")
+        if start_at or end < len(s.blocks):
+            says.append("For the same reason, a change made between pieces can't be noticed.")
+    return {"file_id": file_id, "revision_id": s.revision_id, "tab_id": s.tab_id, "tab_ids": list(s.tab_ids),
+            "matches": None if s.matches is None else [
+                {"start": a, "end": b, "around": words} for (a, b), words in zip(s.matches, s.around, strict=False)],
+            "match_count": None if s.matches is None else len(s.matches),
+            "blocks": [_block_out(b) for b in shown],
+            "count": len(s.blocks), "next": end if end < len(s.blocks) else None, "detail": " ".join(says)}
 
 
 def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:

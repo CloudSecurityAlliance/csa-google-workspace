@@ -1,5 +1,6 @@
 from .. import _anchoring, _content, _context, _formats
 from .. import exceptions as exc
+from .. import structure as _structure
 from .. import suggestions as _suggestions
 from ..base import Document, occurrences_changed
 from ..comments import Comment
@@ -25,6 +26,11 @@ class Doc(Document):
         return self.comments._wrap(self._backend.docs_insert_comment(
             self.id, content, start=start, end=end, tab_id=tab, revision_id=doc.get("revisionId")))
 
+    def structure(self, tab_id: str | None = None, *, find: str | None = None) -> _structure.Structure:
+        """What one tab is made of, and where each part is. The first tab when none is named. `find` gives the
+        place of a phrase in the body, and only the parts that hold it."""
+        return _structure.read(self._backend.get_document(self.id), tab_id, find)
+
     def accept_suggestion(self, suggestion_id: str, fingerprint: str) -> None:
         """Apply a suggestion. Needs `content.delete`: accepting a suggested deletion removes the text.
 
@@ -33,8 +39,8 @@ class Doc(Document):
         self._backend.accept_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
 
     def reject_suggestion(self, suggestion_id: str, fingerprint: str) -> None:
-        """Drop a suggestion, leaving the document as it was. Its author can do this without being an editor,
-        and Google then gives no revision to tie the decision to; the fingerprint is still checked."""
+        """Drop a suggestion, leaving the document as it was. Its author can do this without being an editor.
+        The decision is tied to the revision when Google gives one, and the fingerprint is always checked."""
         self._backend.reject_suggestion(self.id, suggestion_id, self._decidable(suggestion_id, fingerprint))
 
     def _decidable(self, suggestion_id: str, fingerprint: str) -> str | None:
@@ -50,9 +56,9 @@ class Doc(Document):
                 "a suggestion it touches. Call list_suggestions again and show the user what it covers now.")
         return doc.get("revisionId")
 
-    def _write(self, requests: list, suggest: bool) -> dict:
+    def _write(self, requests: list, suggest: bool, revision_id: str | None = None) -> dict:
         write = self._backend.docs_suggest if suggest else self._backend.docs_batch_update
-        return write(self.id, requests)
+        return write(self.id, requests, **({"revision_id": revision_id} if revision_id else {}))
 
     def comment_contexts(self, comments: list, *, paragraphs: int = 0) -> list:
         """The passage around each comment's anchor — one `Context` per comment, aligned to input.
@@ -106,8 +112,10 @@ class Doc(Document):
         return occurrences_changed(resp)
 
     def insert_text(self, text: str, at: int, tab_id: str | None = None, *,
-                    suggest: bool = False) -> None:
+                    suggest: bool = False, revision_id: str | None = None) -> None:
         """Insert text at a character index, optionally in a named tab.
+
+        With `revision_id`, Google refuses if the document has changed since that revision.
 
         `tab_id` added in v0.45.0 (#390). Without it the Docs API applies the request to the
         FIRST tab — and `delete_range` has always accepted one, so a caller composing a
@@ -124,7 +132,7 @@ class Doc(Document):
         location: dict = {"index": at}
         if tab_id:
             location["tabId"] = tab_id
-        self._write([{"insertText": {"location": location, "text": text}}], suggest)
+        self._write([{"insertText": {"location": location, "text": text}}], suggest, revision_id)
 
     def append_text(self, text: str, tab_id: str | None = None, *, suggest: bool = False) -> None:
         """Add text to the end of the document — or of one tab.
@@ -171,7 +179,7 @@ class Doc(Document):
         self._write([{"insertText": {"endOfSegmentLocation": where, "text": text}}], suggest)
 
     def delete_range(self, start: int, end: int, tab_id: str | None = None, *,
-                     suggest: bool = False) -> None:
+                     suggest: bool = False, revision_id: str | None = None) -> None:
         """Delete a character range. **Requires `content.delete`, not `content.write`** — unless it
         is only suggested, which removes nothing until somebody accepts.
 
@@ -185,9 +193,10 @@ class Doc(Document):
         self._require_writable()
         if suggest:
             span = {"startIndex": start, "endIndex": end, **({"tabId": tab_id} if tab_id else {})}
-            self._backend.docs_suggest(self.id, [{"deleteContentRange": {"range": span}}])
+            self._write([{"deleteContentRange": {"range": span}}], suggest, revision_id)
         else:
-            self._backend.docs_delete_range(self.id, start, end, tab_id)
+            self._backend.docs_delete_range(self.id, start, end, tab_id,
+                                            **({"revision_id": revision_id} if revision_id else {}))
 
     @property
     def document_tabs(self) -> list[dict]:

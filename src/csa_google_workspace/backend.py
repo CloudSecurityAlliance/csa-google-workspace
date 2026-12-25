@@ -27,7 +27,7 @@ class Backend(Protocol):
     def accept_suggestion(self, file_id: str, suggestion_id: str, revision_id: str | None = None) -> None: ...
     def reject_suggestion(self, file_id: str, suggestion_id: str, revision_id: str | None = None) -> None: ...
     def get_document_under_review(self, file_id: str) -> JsonDict: ...
-    def docs_suggest(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
+    def docs_suggest(self, file_id: str, requests: list[JsonDict], revision_id: str | None = None) -> JsonDict: ...
     # Attached comments, one method per editor because each names a place its own way. All return
     # the comment in the shape `create_comment` returns it.
     def docs_insert_comment(self, file_id: str, content: str, *, start: int, end: int,
@@ -79,7 +79,7 @@ class Backend(Protocol):
     def docs_add_tab(self, file_id: str, title: str | None = None) -> JsonDict: ...
     def docs_delete_tab(self, file_id: str, tab_id: str) -> None: ...
     def docs_delete_range(self, file_id: str, start: int, end: int,
-                          tab_id: str | None = None) -> None: ...
+                          tab_id: str | None = None, revision_id: str | None = None) -> None: ...
     def list_file_labels(self, file_id: str) -> list[JsonDict]: ...
     # Not file-scoped: a label DEFINITION belongs to the organisation, not to any one file.
     def get_label_definition(self, label_id: str) -> JsonDict: ...
@@ -98,7 +98,8 @@ class Backend(Protocol):
     def get_values(self, file_id: str, a1_range: str) -> list[list[Any]]: ...
     def get_ranges(self, file_id: str, a1_ranges: list[str], render: str = "FORMATTED_VALUE") -> list[JsonDict]: ...
     def get_presentation(self, file_id: str) -> JsonDict: ...
-    def docs_batch_update(self, file_id: str, requests: list[JsonDict]) -> JsonDict: ...
+    def docs_batch_update(self, file_id: str, requests: list[JsonDict],
+                          revision_id: str | None = None) -> JsonDict: ...
     def sheets_values_update(self, file_id: str, a1_range: str, values: list[list[Any]],
                              value_input_option: str = "RAW") -> JsonDict: ...
     def sheets_values_append(self, file_id: str, a1_range: str, values: list[list[Any]],
@@ -200,7 +201,12 @@ class FakeBackend:
         return {"revisionId": "rev-1", **self.get_document(file_id, "SUGGESTIONS_INLINE"),
                 "suggestions": copy.deepcopy(self._suggestion_threads.get(file_id, []))}
 
-    def docs_suggest(self, file_id, requests):
+    def _refuse_if_changed(self, file_id, revision_id):
+        if revision_id and revision_id != self._documents.get(file_id, {}).get("revisionId"):
+            raise exc.ApiError(400, "", "The required revision ID does not match the latest revision.")
+
+    def docs_suggest(self, file_id, requests, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id)
         self._writes.append((file_id, "docs-suggest", requests))
         reply = self._replace_all_text_reply(file_id, requests)
         if not any(r.get("replaceAllText", {}).get("occurrencesChanged", 1) for r in reply["replies"]):
@@ -520,7 +526,8 @@ class FakeBackend:
                 "cannot delete the only tab in a document - Google requires at least one")
         tabs.remove(tab)
 
-    def docs_delete_range(self, file_id, start, end, tab_id=None):
+    def docs_delete_range(self, file_id, start, end, tab_id=None, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id)
         self._writes.append(("docs_delete_range", file_id, start, end, tab_id))
 
     def list_file_labels(self, file_id):
@@ -650,7 +657,8 @@ class FakeBackend:
             replies.append({"replaceAllText": {"occurrencesChanged": count}})
         return {"replies": replies}
 
-    def docs_batch_update(self, file_id, requests):
+    def docs_batch_update(self, file_id, requests, revision_id=None):
+        self._refuse_if_changed(file_id, revision_id)
         self._writes.append((file_id, "docs", requests))
         return self._replace_all_text_reply(file_id, requests)
 
@@ -792,14 +800,14 @@ class ApiBackend:
 
     @staticmethod
     def _if_unchanged(revision_id):
-        """Google refuses the write if the document has changed since that revision. It gives a revision only
-        to people who can edit."""
+        """Google refuses the write if the document has changed since that revision. It gives none to people
+        who can only view."""
         return {"requiredRevisionId": revision_id} if revision_id else {}
 
-    def docs_suggest(self, file_id, requests):
+    def docs_suggest(self, file_id, requests, revision_id=None):
         """The requests, written as suggestions. The mode is fixed here so no caller can forget it: without
         it, the same call edits the document."""
-        return self._docs_request(file_id, requests, writeMode="SUGGEST")
+        return self._docs_request(file_id, requests, writeMode="SUGGEST", **self._if_unchanged(revision_id))
 
     def get_document_under_review(self, file_id):
         """The document, its suggestions and its revision in ONE read, so they describe the same moment."""
@@ -1243,7 +1251,7 @@ class ApiBackend:
                 body={"requests": [{"deleteTab": {"tabId": tab_id}}]}).execute,
             idempotent=False)
 
-    def docs_delete_range(self, file_id, start, end, tab_id=None):
+    def docs_delete_range(self, file_id, start, end, tab_id=None, revision_id=None):
         # Its own method rather than a `docs_batch_update` call, because the GATE lives here:
         # deleting content is `content.delete`, editing it is `content.write`, and a delete that
         # rode on the generic batch method could not be told apart from an edit.
@@ -1254,11 +1262,7 @@ class ApiBackend:
         rng: JsonDict = {"startIndex": start, "endIndex": end}
         if tab_id:
             rng["tabId"] = tab_id
-        _errors.call(
-            self._services.docs.documents().batchUpdate(
-                documentId=file_id,
-                body={"requests": [{"deleteContentRange": {"range": rng}}]}).execute,
-            idempotent=False)
+        self._docs_request(file_id, [{"deleteContentRange": {"range": rng}}], **self._if_unchanged(revision_id))
 
     def list_file_labels(self, file_id):
         # Which labels are applied to this file - as OPAQUE IDS. Drive v3 will not tell you what
@@ -1389,10 +1393,8 @@ class ApiBackend:
     def get_presentation(self, file_id):
         return _errors.call(self._services.slides.presentations().get(presentationId=file_id).execute)
 
-    def docs_batch_update(self, file_id, requests):
-        return _errors.call(self._services.docs.documents().batchUpdate(
-            documentId=file_id, body={"requests": requests}).execute,
-            idempotent=False)
+    def docs_batch_update(self, file_id, requests, revision_id=None):
+        return self._docs_request(file_id, requests, **self._if_unchanged(revision_id))
 
     def sheets_values_update(self, file_id, a1_range, values, value_input_option="RAW"):
         return _errors.call(self._services.sheets.spreadsheets().values().update(

@@ -62,7 +62,7 @@ suggestions (make, read, accept, reject). See
 [`CHANGELOG.md`](./CHANGELOG.md); design and phased plans under
 [`docs/superpowers/`](./docs/superpowers/).
 
-**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **65
+**Built-in MCP server** (since 0.2.2) (`csa_google_workspace.mcp`): a local stdio server, **66
 tools**, so an AI client can read documents, triage and write comments, and edit content through
 the library. Content writes landed in 0.13.0 and reading Docs suggestions in 0.20.0, so the server now
 reaches everything the library does. Install with the `[mcp]` extra; see below.
@@ -625,13 +625,13 @@ guess — and so the model can explain a refusal instead of retrying it:
 Allowlist *reasons* are deliberately absent from all three: they are written for whoever
 reviews the configuration and may name people or unannounced work.
 
-**Tools** — 65, each with structured output and read-only/destructive annotations
+**Tools** — 66, each with structured output and read-only/destructive annotations
 (`tests/test_readme_tools.py` keeps this list equal to what the server actually registers):
 
 | | |
 |---|---|
 | **Find** | `search_files` · `list_recent_files` · `list_changes` · `list_shared_drives` · `get_file_metadata` · `get_file_permissions` · `export_file_inventory` — the last one is the *work-handoff* question: a dated table of every file one person edited or commented on |
-| **Read** | `read_file_content` · `read_range` · `read_ranges` · `download_file_content` · `save_file` · `list_revisions` · `list_slides` · `comments_by_cell` · `list_suggestions` · `list_notes` — the last one is a *different annotation type*: no author, no thread, not repliable, not resolvable |
+| **Read** | `read_file_content` · `read_document_structure` · `read_range` · `read_ranges` · `download_file_content` · `save_file` · `list_revisions` · `list_slides` · `comments_by_cell` · `list_suggestions` · `list_notes` — the last one is a *different annotation type*: no author, no thread, not repliable, not resolvable |
 | **Introspection** | `describe_configuration` · `describe_output_contract` — the second reports the **shape** results take: both result vocabularies (**open**, and they gain members), the export column list, and which of the text renderings each tool returns. Call it before pinning anything about a payload, and again after upgrading |
 | **Google-side controls** (read-only) | `list_protected_ranges` · `get_file_restrictions` · `get_shared_drive` — **what Google will refuse**, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds *every* client; our own gates bind only our own calls. Read-only by construction: there is no write counterpart and no capability that enables one |
 | **Comment** | `list_comments` · `get_comment` · `create_comment` · `reply_comment` · `resolve_comment` · `reopen_comment` · `edit_comment` · `delete_comment` · `export_comments` · `apply_comment_actions` |
@@ -799,9 +799,9 @@ Counting rather than claiming, because the table below is long enough to be misc
 
 | | Google's server | Claude's connector | **csa-google-workspace** |
 |---|---|---|---|
-| MCP tools | 8 | 11 | **65** |
+| MCP tools | 8 | 11 | **66** |
 | **Of their tools, we have** | **8 of 8** | **11 of 11** | — |
-| Tools they do not have | — | — | **54** |
+| Tools they do not have | — | — | **55** |
 
 **Every tool either of them shipped then is here**, under the same name.
 The ones they did not have include comment tools, five content-write tools,
@@ -858,7 +858,7 @@ Hosted platforms — **Composio, Klavis AI, Pipedream, Zapier** — wrap the sam
 
 **Two of these are bigger than this project, and it is worth saying which.**
 `taylorwilsdon` covers 12+ Google services with 3095★ and enterprise auth (service accounts,
-Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 65 — Shared Drives,
+Streamable HTTP). `piotr-agier` ships **115 tools** against this project's 66 — Shared Drives,
 revisions, Sheets formatting, Slides authoring, PDF ingestion, Calendar. If you want breadth,
 those are the answer and this is not.
 
@@ -951,8 +951,9 @@ Google's takes `title`. `fileId` also accepts a share URL, which neither of thei
 | `preview_allowlist` | What the configured allowlists point at, **by name**, and what has died | ✗ | ✗ | ✅ |
 | `list_tabs` · `add_tab` · `delete_tab` | Spreadsheet tabs — enumerate, create, destroy | ✗ | ✗ | ✅ |
 | `list_document_tabs` · `add_document_tab` · `delete_document_tab` | **Google Docs tabs**, which nest | ✗ | ✗ | ✅ |
-| `read_ranges` | Several ranges at once, and **formulas**, not only their results | ✗ | ✗ | ✅ |
+| `read_ranges` | Several ranges at once, and **formulas**, not only their results. Google's separate Sheets server can return formulas too | ✗ | ✗ | ✅ |
 | `read_range` · `clear_cells` | One range in, one range emptied — without pulling the workbook | ✗ | ✗ | ✅ |
+| `read_document_structure` | How a Doc is built, and the **position** of any phrase, heading, table or cell. Google's separate Docs server returns positions too | ✗ | ✗ | ✅ |
 | `insert_text` · `delete_range` | Insert at a position; delete a span. Not the same as replace | ✗ | ✗ | ✅ |
 | `list_comments`, `get_comment` | Comments as **structured objects** — ids, authors, resolved state, replies, cell | ✗ | *inline text only* | ✅ |
 | `create_comment` | Post a comment | ✅ ⁹ | ✗ | ✅ |
@@ -1030,6 +1031,7 @@ any of the three servers touches, and how much of one capability lives in a sing
 | `list_tabs` · `add_tab` · `delete_tab` | `sheets.spreadsheets.get` · `batchUpdate` (`addSheet` / `deleteSheet`) |
 | `list_document_tabs` · `add_document_tab` · `delete_document_tab` | `docs.documents.get(includeTabsContent)` · `batchUpdate` (`addDocumentTab` / `deleteTab`) |
 | `read_range` · `read_ranges` · `clear_cells` | `sheets.spreadsheets.values.get` · `.batchGet` · `.clear` |
+| `read_document_structure` | `docs.documents.get` |
 | `insert_text` · `delete_range` | `docs.documents.batchUpdate` (`insertText` / `deleteContentRange`) |
 | `resolve_access_proposal` | `drive.accessproposals.resolve` |
 | `trash_file` | `drive.files.update` (`trashed=true`) |
