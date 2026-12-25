@@ -35,8 +35,15 @@ from .._schemas import (
 )
 from ._base import DESTRUCTIVE, READ, WRITE, WorkspaceProviderT, _errors, _require
 
-# The connection has dropped after large answers (#543).
-MAX_RANGES_BYTES = 1024 * 1024
+# The connection has dropped after large answers (#543). This counts everything sent: see `_sent_size`.
+MAX_RANGES_BYTES = 2 * 1024 * 1024
+
+
+def _sent_size(out: Any) -> int:
+    """How big an answer is on the wire. It goes twice: as JSON, and as text holding the same JSON, where every
+    quote is escaped."""
+    text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    return len(text.encode()) + len(json.dumps(text, ensure_ascii=False).encode())
 
 # Sheets writes from THIS layer are always RAW, and `valueInputOption` is not a tool parameter.
 #
@@ -343,15 +350,16 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         first tab with no warning. `a1_range` in the answer says what was really read.
 
         They come back in the order asked. If one is wrong, the whole call is refused, and the message names it.
-        Use `list_tabs` for the tab names. More than about 1 MB in one answer is refused: ask for less at a time.
+        Use `list_tabs` for the tab names. An answer too big to send safely is refused, not cut: ask for less at a time.
 
         `show` is one of:
           `displayed`  what a person sees: `$1,234.50`. The default
           `raw`        the value itself: 1234.5. Use this to add or compare numbers
           `formulas`   `=SUM(B2:B9)` for a cell with a formula, and the raw value for any other
 
-        Dates, times and durations are always text, as displayed, whichever you choose. The text may leave out the
-        year or put the month first, so don't sort, compare or add them as they are.
+        Dates, times and durations come as text, as displayed, in all three (though `formulas` shows the formula
+        where there is one). The text may leave out the year or put the month first, so don't sort, compare or add
+        them as they are.
 
         Check formulas when reviewing a spreadsheet: a number typed over a formula looks the same when displayed.
 
@@ -360,7 +368,7 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         got = _require(get_workspace().open(fileId), "ranges", "range reading")(a1Ranges, show=show)
         ranges: list[RangeValuesOut] = [{"asked": r.asked, "a1_range": r.a1_range, "values": r.values,
                                          "rows": len(r.values)} for r in got]
-        if len(json.dumps(ranges, ensure_ascii=False).encode()) > MAX_RANGES_BYTES:
+        if _sent_size({"ranges": ranges}) > MAX_RANGES_BYTES:
             raise ValueError("that is more than one answer can carry; ask for fewer or smaller ranges, or use "
                              "save_file for the whole spreadsheet")
         return {"ranges": ranges}

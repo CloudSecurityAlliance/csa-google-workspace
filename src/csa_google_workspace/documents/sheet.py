@@ -201,7 +201,8 @@ class Sheet(Document):
 
     def ranges(self, a1_ranges: list[str], *, show: str = "displayed") -> list[RangeValues]:
         """Several ranges in one request, in the order asked. `show` is `displayed`, `raw` or `formulas`.
-        Dates and times are always text, as displayed. Quote a tab's name: `Q1` alone is a cell."""
+        Dates and times come as text, as displayed, unless it's a formula you asked to see.
+        Quote a tab's name: `Q1` alone is a cell."""
         if show not in SHOW:
             raise ValueError(f"show must be one of {', '.join(SHOW)}")
         if not 1 <= len(a1_ranges) <= MAX_RANGES or not all(r.strip() for r in a1_ranges):

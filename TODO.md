@@ -2226,7 +2226,7 @@ request types. We use `replaceAllText`, `insertText`, `deleteContentRange`, `add
   *(The `Location.tab` work this entry called deferred shipped in v0.37.0, #290.)*
 - [ ] **Rich inserts** — `insertPerson` (smart chips), `insertRichLink`, `insertDate`.
 
-### Sheets v4 — we use 6 of 17 methods
+### Sheets v4 — we use 7 of 17 methods
 
 - [ ] `values.batchUpdate` / `batchClear` — one round trip instead of N. `batchGet` is done: `read_ranges` (#585).
 - [ ] The `*ByDataFilter` variants — address ranges by developer metadata rather than A1.

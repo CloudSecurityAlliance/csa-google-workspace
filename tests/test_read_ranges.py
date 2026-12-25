@@ -1,14 +1,16 @@
 """Several spreadsheet ranges in one call, and the formulas behind them (#585)."""
 import asyncio
-import json
 
+import httplib2
 import pytest
+from googleapiclient.errors import HttpError
 from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
 from csa_google_workspace.backend import ApiBackend, FakeBackend
 from csa_google_workspace.documents.sheet import Sheet
 from csa_google_workspace.mcp import settings_from_env
+from csa_google_workspace.mcp._tools import content_write
 from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import PolicyBackend
 
@@ -50,14 +52,44 @@ def test_a_request_that_makes_no_sense_is_refused(args, says):
         call(**args)
 
 
-def test_too_much_for_one_answer_is_refused_and_not_cut(monkeypatch):
-    from csa_google_workspace.mcp._tools import content_write
-    size = len(json.dumps(call(a1Ranges=["One!A1:B2"])["ranges"], ensure_ascii=False).encode())
-    monkeypatch.setattr(content_write, "MAX_RANGES_BYTES", size)
-    assert call(a1Ranges=["One!A1:B2"])["ranges"]
-    monkeypatch.setattr(content_write, "MAX_RANGES_BYTES", size - 1)
-    with pytest.raises(ToolError, match="smaller ranges"):
-        call(a1Ranges=["One!A1:B2"])
+def sent(result):
+    """The size of what really goes down the connection: the text copy and the structured one."""
+    return len(result.model_dump_json(by_alias=True, exclude_none=True).encode())
+
+
+@pytest.mark.parametrize("cell", ["1", "é\"", "x" * 500])
+def test_no_answer_is_bigger_than_the_limit_and_none_is_cut(monkeypatch, cell):
+    limit = 200_000
+    monkeypatch.setattr(content_write, "MAX_RANGES_BYTES", limit)
+
+    def ask(rows):
+        fake = FakeBackend({SHEET: {"id": SHEET, "name": "S", "mimeType": G + "spreadsheet"}},
+                           values={(SHEET, "A1"): [[cell] * 10] * rows})
+        app = create_server(lambda: Workspace(fake), settings=settings_from_env({}))
+        return asyncio.run(app.call_tool("read_ranges", {"fileId": SHEET, "a1Ranges": ["A1"]}))
+
+    rows, biggest = 1, 0
+    while True:
+        try:
+            result = ask(rows)
+        except ToolError as refused:
+            assert "smaller ranges" in str(refused)
+            break
+        assert result.structured_content["ranges"][0]["rows"] == rows
+        rows, biggest = rows + max(1, rows // 10), sent(result)
+    assert limit * 0.6 < biggest <= limit * 1.02      # refused near the limit, and not far below it
+
+
+def test_one_bad_range_refuses_the_whole_call_and_is_named():
+    class Bad(Services):
+        def batchGet(self, **kw):                            # noqa: N802
+            def no():
+                raise HttpError(httplib2.Response({"status": "400"}),
+                                b'{"error": {"message": "Unable to parse range: Nope!A1"}}')
+            return type("Req", (), {"execute": staticmethod(no)})
+
+    with pytest.raises(Exception, match="Nope!A1"):
+        sheet(Bad({})).ranges(["A1", "Nope!A1"])
 
 
 def test_a_document_is_refused():
