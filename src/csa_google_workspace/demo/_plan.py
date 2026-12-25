@@ -179,7 +179,7 @@ def per_type(kind: str, share_with: str = "") -> list[Step]:
             Step("update_document", lambda s: {
                 "fileId": s["document_id"], "revisionId": s["document_revision"], "requests": [
                     {"insertTable": {"rows": 2, "columns": 2,
-                                     "endOfSegmentLocation": {"tabId": s["document_tab"]}}},
+                                     "endOfSegmentLocation": {"tabId": s["document_tab"], "segmentId": None}}},
                     {"createHeader": {"type": "DEFAULT",
                                       "sectionBreakLocation": {"index": 0, "tabId": s["document_tab"]}}}]},
                  "Add a table and a header, as one change",

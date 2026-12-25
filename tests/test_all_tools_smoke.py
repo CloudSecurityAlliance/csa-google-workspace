@@ -119,7 +119,7 @@ ARGS: dict[str, dict] = {
     "read_ranges":           {"fileId": SHEET, "a1Ranges": ["Tab1"]},
     "read_document_structure": {"fileId": DOC},
     "update_document":       {"fileId": DOC, "revisionId": "r1", "requests": [
-        {"insertText": {"text": "x", "location": {"index": 1, "tabId": "t.0"}}}]},
+        {"insertText": {"text": "x", "location": {"index": 1, "tabId": "t.0", "segmentId": None}}}]},
     "clear_cells":           {"fileId": SHEET, "a1Range": "Tab1"},
     "list_document_tabs":    {"fileId": DOC},
     "add_document_tab":      {"fileId": DOC, "title": "Smoke"},

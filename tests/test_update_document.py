@@ -15,12 +15,13 @@ from csa_google_workspace.mcp.server import create_server
 from csa_google_workspace.policy import PolicyBackend
 
 DOC, G = "d" * 30, "application/vnd.google-apps."
+BODY = {"tabId": "t.0", "segmentId": None}
 BOLD = {"updateTextStyle": {
-    "range": {"startIndex": 1, "endIndex": 3, "tabId": "t.0"}, "textStyle": {"bold": True}, "fields": "bold"}}
-TABLE = {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {"tabId": "t.0"}}}
+    "range": {"startIndex": 1, "endIndex": 3, **BODY}, "textStyle": {"bold": True}, "fields": "bold"}}
+TABLE = {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {**BODY}}}
 HEADER = {"createHeader": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0, "tabId": "t.0"}}}
 DROP_ROW = {"deleteTableRow": {"tableCellLocation": {
-    "tableStartLocation": {"index": 2, "tabId": "t.0"}, "rowIndex": 1, "columnIndex": 0}}}
+    "tableStartLocation": {"index": 2, **BODY}, "rowIndex": 1, "columnIndex": 0}}}
 
 
 def fake(kind="document"):
@@ -159,7 +160,7 @@ def test_the_practice_backend_ignores_capitals_as_google_does():
 
 
 def test_plain_values_in_a_list_are_fine():
-    call(fake(), [{"updateTableRowStyle": {"rowIndices": [0, 1], "tableStartLocation": {"index": 2, "tabId": "t.0"},
+    call(fake(), [{"updateTableRowStyle": {"rowIndices": [0, 1], "tableStartLocation": {"index": 2, **BODY},
                                            "tableRowStyle": {}, "fields": "minRowHeight"}}])
 
 
@@ -193,7 +194,7 @@ LIMITED = {"CSA_GW_ALLOWLIST_READ": f"https://docs.google.com/document/d/{DOC}/e
 
 
 def link(uri, **more):
-    return {"insertRichLink": {"location": {"index": 1, "tabId": "t.0"}, "richLinkProperties": {"uri": uri, **more}}}
+    return {"insertRichLink": {"location": {"index": 1, **BODY}, "richLinkProperties": {"uri": uri, **more}}}
 
 
 @pytest.mark.parametrize("suggest", [False, True])
@@ -268,7 +269,7 @@ def test_a_loose_edit_is_refused_and_told_what_to_write(edit, says):
     assert not backend._writes
 
 
-AT = {"tableStartLocation": {"index": 2, "tabId": "t.0"}}
+AT = {"tableStartLocation": {"index": 2, **BODY}}
 
 
 @pytest.mark.parametrize("edit, says", [
@@ -307,11 +308,45 @@ def test_the_kinds_that_need_the_permission_to_delete_are_the_ones_the_tool_name
 
 
 @pytest.mark.parametrize("edit", [
+    {"deleteContentRange": {"range": {"startIndex": 6, "endIndex": 20, "tabId": "t.0"}}},
+    {"deleteContentRange": {"range": {"startIndex": 6, "endIndex": 20, "tabId": "t.0", "segmentId": 7}}},
+    {"insertText": {"text": "a", "endOfSegmentLocation": {"tabId": "t.0"}}},
+    {"deleteTableRow": {"tableCellLocation": {
+        "tableStartLocation": {"index": 2, "tabId": "t.0"}, "rowIndex": 0, "columnIndex": 0}}}])
+def test_every_place_says_which_part_it_is_in(edit):
+    """A header counts from its own start. Left out, Google takes the same numbers in the body."""
+    backend = fake()
+    with pytest.raises(ToolError, match="segmentId"):
+        call(backend, [edit])
+    assert not backend._writes
+
+
+@pytest.mark.parametrize("segment", [None, "", "h.1"])
+def test_the_body_is_null_as_it_was_read(segment):
+    call(fake(), [{"insertText": {"text": "a", "location": {"index": 1, "tabId": "t.0", "segmentId": segment}}}])
+
+
+@pytest.mark.parametrize("fields, fine", [
+    ("namedStyleType,textStyle", False), ("namedStyleType, paragraph_style", False),
+    ("namedStyleType,textStyle,textStyle.bold", True), ("namedStyleType,textStyle.bold", True)])
+def test_a_named_style_is_not_reset_whole(fields, fine):
+    edit = {"updateNamedStyle": {"tabId": "t.0", "namedStyle": {"namedStyleType": "NORMAL_TEXT", "textStyle": {}},
+                                 "fields": fields}}
+    if fine:
+        call(fake(), [edit])
+    else:
+        with pytest.raises(ToolError, match="resets"):
+            call(fake(), [edit])
+
+
+@pytest.mark.parametrize("edit", [
     {"deleteContentRange": {"range": {"startIndex": 40, "endIndex": 90}}},
     {"deleteContentRange": {"range": {"startIndex": 40, "endIndex": 90, "tabId": " "}}},
     {"insertText": {"text": "a", "location": {"index": 1}}},
     {"insertText": {"text": "a", "endOfSegmentLocation": {}}},
-    {"insertText": {"text": "a", "location": "start"}},
+    {"insertText": {"text": "a", "location": "start"}}, {"insertText": {"text": "a"}}, {"deleteContentRange": {}},
+    {"deleteTableRow": {"tableCellLocation": {"rowIndex": 0, "columnIndex": 0}}},
+    {"updateTextStyle": {"textStyle": {"bold": True}, "fields": "bold"}},
     {"deleteTableRow": {"tableCellLocation": {"tableStartLocation": {"index": 2}, "rowIndex": 0, "columnIndex": 0}}},
     {"createHeader": {"type": "DEFAULT"}}, {"createFooter": {"type": "DEFAULT", "sectionBreakLocation": {"index": 0}}},
     {"deleteHeader": {"headerId": "h"}}, {"deleteFooter": {"footerId": "f"}},

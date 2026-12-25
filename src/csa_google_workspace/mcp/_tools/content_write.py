@@ -516,9 +516,10 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         For a simple change prefer `replace_text`, `append_text` or `insert_text`.
 
         `requests` is Google's own list for `documents.batchUpdate`, each an object with one key:
-          {"updateParagraphStyle": {"range": {"startIndex": 1, "endIndex": 9, "tabId": "t.0"},
+          {"updateParagraphStyle": {"range": {"startIndex": 1, "endIndex": 9, "tabId": "t.0", "segmentId": null},
            "paragraphStyle": {"namedStyleType": "HEADING_1"}, "fields": "namedStyleType"}}
-          {"insertTable": {"rows": 3, "columns": 2, "location": {"index": 9, "tabId": "t.0"}}}
+          {"insertTable": {"rows": 3, "columns": 2, "location": {"index": 9, "tabId": "t.0",
+           "segmentId": null}}}
         An `update...` needs `fields`, naming what to change. A field named there without a value is RESET, so `*`
         is refused.
 
@@ -531,8 +532,8 @@ def register_content_write_tools(app: MCPServer, get_workspace: WorkspaceProvide
         EVERY EDIT MUST NAME ITS TAB, with the `tab_id` you read, or it is refused. `tabId` goes in every location
         and range, and directly in an edit that has neither: updateDocumentStyle, updateNamedStyle, deleteHeader,
         deleteFooter and the dropdown ones. createHeader and createFooter take it in `sectionBreakLocation`, with
-        index 0, and updateDocumentTabProperties in `tabProperties`. A place in a header, footer or footnote needs
-        its `segmentId` too.
+        index 0, and updateDocumentTabProperties in `tabProperties`.
+        EVERY PLACE ALSO SAYS WHICH PART IT IS IN, with the `segment_id` you read as `segmentId`: null for the body.
 
         The kinds:
           text      insertText, replaceAllText (EVERY TAB unless `tabsCriteria`; must give `matchCase`),

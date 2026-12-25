@@ -456,11 +456,13 @@ def test_update_document_builds_a_page_live():
         d = ws.open(fid)
         d.insert_text("Title\nFirst\nSecond\nLast\n", at=1)
         seen = d.structure()
+        body = {"tabId": seen.tab_id, "segmentId": None}
         at = {b.text.strip(): (b.start, b.end) for b in seen.blocks if b.text}
-        span = lambda name: {"startIndex": at[name][0], "endIndex": at[name][1], "tabId": seen.tab_id}  # noqa: E731
+        span = lambda name: {"startIndex": at[name][0], "endIndex": at[name][1],  # noqa: E731
+                             **body}
         options = {"title": "State", "options": [{"displayValue": "Yes"}, {"displayValue": "No"}]}
         replies = d.update([
-            {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {"tabId": seen.tab_id}}},
+            {"insertTable": {"rows": 2, "columns": 2, "endOfSegmentLocation": {**body}}},
             {"createParagraphBullets": {"range": {**span("First"), "endIndex": at["Second"][1]},
                                         "bulletPreset": "BULLET_DISC_CIRCLE_SQUARE"}},
             {"updateParagraphStyle": {"range": span("Title"), "paragraphStyle": {"namedStyleType": "HEADING_1"},
@@ -476,7 +478,7 @@ def test_update_document_builds_a_page_live():
         header = next(r["createHeader"]["headerId"] for r in replies if "createHeader" in r)
         made = next(r["createDropdownDefinition"] for r in replies if "createDropdownDefinition" in r)
         made = made["dropdownDefinition"]
-        place = {"index": blocks["Last"].start, "tabId": now.tab_id}
+        place = {"index": blocks["Last"].start, **body}
         yes, no = (o["optionId"] for o in made["dropdownDefinitionProperties"]["options"])
         d.update([{"insertText": {"text": "Draft", "location": {"segmentId": header, "index": 0, "tabId": now.tab_id}}},
                   {"insertDropdown": {"dropdownDefinitionId": made["dropdownDefinitionId"], "location": place,
@@ -494,7 +496,7 @@ def test_update_document_builds_a_page_live():
         assert "header" in {b.segment for b in d.structure(second).blocks}
         now, before = d.structure(), d.as_text()
         with pytest.raises(exceptions.ApiError):        # the second can't work, so neither may happen
-            d.update([{"insertText": {"text": "NO", "location": {"index": at, "tabId": now.tab_id}}}
+            d.update([{"insertText": {"text": "NO", "location": {"index": at, **body}}}
                       for at in (1, 99999)], now.revision_id)
         assert d.as_text() == before
 
@@ -511,7 +513,9 @@ def test_deleting_a_row_takes_every_row_a_merged_cell_reaches_live():
             return now, next((b for b in now.blocks if b.kind == "table"), None)
 
         now, whole = table()
-        corner = {"tableStartLocation": {"index": whole.start, "tabId": now.tab_id}, "rowIndex": 0, "columnIndex": 0}
+        body = {"tabId": now.tab_id, "segmentId": None}
+        corner = {"tableStartLocation": {"index": whole.start, **body},
+                  "rowIndex": 0, "columnIndex": 0}
         d.update([{"mergeTableCells": {"tableRange": {"tableCellLocation": corner, "rowSpan": 2, "columnSpan": 1}}}],
                  now.revision_id)
         now, _ = table()

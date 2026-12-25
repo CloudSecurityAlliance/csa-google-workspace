@@ -54,6 +54,8 @@ FIELDS = frozenset("""
 PLACES = {"range", "location", "endOfSegmentLocation", "tableStartLocation", "sectionBreakLocation"}
 OWN_TAB = {"updateDocumentStyle", "updateNamedStyle", "deleteHeader", "deleteFooter", "createDropdownDefinition",
            "updateDropdownDefinitionProperties", "deleteDropdownDefinition", "updateDropdownProperties"}
+# These have no place of their own: every match in every tab, a mark named by its id, and a new tab.
+_NOWHERE = {"replaceAllText", "deleteNamedRange", "addDocumentTab"}
 _WHICH = {"updateTableRowStyle": "rowIndices", "updateTableColumnProperties": "columnIndices"}
 _READ_ONLY = "only Google sets it"
 HELD_BACK = {
@@ -117,9 +119,17 @@ def check(requests: list[dict[str, Any]]) -> None:
                 isinstance(cell, dict) and all(type(cell.get(at)) is int for at in ("rowIndex", "columnIndex"))):
             raise ValueError(f"nothing was changed: request {i} must give `rowIndex` and `columnIndex`, from 0. "
                              "Without one Google uses the first.")
-        if not all(_names_a_tab(place) for place in _tab_holders(kind, body)):
+        holders = list(_tab_holders(kind, body))
+        if not all(map(_names_a_tab, holders)) or not (holders or kind in _NOWHERE):
             raise ValueError(f"nothing was changed: request {i} must give the `tabId` it is for, as "
                              "`read_document_structure` returns it. Without it Google uses the first tab.")
+        if not all(_names_a_part(place) for place in _places(body)):
+            raise ValueError(f"nothing was changed: request {i} must give `segmentId` in every place, as "
+                             "`read_document_structure` returns it: null for the body. A header, footer or footnote "
+                             "counts from its own start, and without it Google uses the body.")
+        if kind == "updateNamedStyle" and _resets_a_style(body.get("fields")):
+            raise ValueError(f"nothing was changed: request {i} names a whole style in `fields`, which resets everything "
+                             "it doesn't give. Name each field to change, such as textStyle.bold.")
         if kind == "pinTableHeaderRows" and type(body.get("pinnedHeaderRowsCount")) is not int:
             raise ValueError(f"nothing was changed: request {i} must give `pinnedHeaderRowsCount`. 0 unpins every row.")
         which = _WHICH.get(kind)
@@ -146,11 +156,20 @@ def _tab_holders(kind: str, body: dict[str, Any]) -> Iterator[Any]:
         yield body.get("sectionBreakLocation")
     if kind == "updateDocumentTabProperties":
         yield body.get("tabProperties")
+    yield from (place for _, place in _named_places(body))
+
+
+def _places(body: dict[str, Any]) -> Iterator[Any]:
+    """Those that can be in a header, footer or footnote. A section break is always in the body."""
+    yield from (place for name, place in _named_places(body) if name != "sectionBreakLocation")
+
+
+def _named_places(body: dict[str, Any]) -> Iterator[tuple[str, Any]]:
     inside = [body]
     while inside:
         for name, value in inside.pop().items():
             if name in PLACES:
-                yield value
+                yield name, value
             if isinstance(value, dict):
                 inside.append(value)
 
@@ -158,6 +177,16 @@ def _tab_holders(kind: str, body: dict[str, Any]) -> Iterator[Any]:
 def _names_a_tab(place: Any) -> bool:
     tab = place.get("tabId") if isinstance(place, dict) else None
     return isinstance(tab, str) and bool(tab.strip())
+
+
+def _names_a_part(place: dict[str, Any]) -> bool:
+    return "segmentId" in place and (place["segmentId"] is None or isinstance(place["segmentId"], str))
+
+
+def _resets_a_style(fields: Any) -> bool:
+    names = [name.strip() for name in str(fields).split(",")]
+    return any(name in ("textStyle", "text_style", "paragraphStyle", "paragraph_style")
+               and not any(other.startswith(name + ".") for other in names) for name in names)
 
 
 def _names_tabs(criteria: Any) -> bool:
