@@ -88,7 +88,7 @@ rated stops the build. These are our judgements from Google's documents, not tes
 on an action reads that action's fields first.
 
 Three things worth knowing, because they don't look dangerous:
-- **A formula can send data out.** Fifteen actions can write or copy one, and some formulas fetch a web address built from cell contents. Our
+- **A formula can send data out.** Seventeen actions can write one, uploading a workbook included, and copying a file keeps the ones in it. Some formulas fetch a web address built from cell contents. Our
   tools store cell values as plain text, so they can't.
 - **One spreadsheet setting lets formulas reach the web, and can't be turned off again** (`updateSpreadsheetProperties`).
 - **Moving or copying a file changes who can see it,** because it takes on its new folder's sharing.
@@ -101,11 +101,11 @@ build as close to every action as we can. What is switched on is a separate choi
 | Group | Actions | Built | Mode |
 |---|---|---|---|
 | Find and read | 36 | 14 | Safe |
-| Create new | 5 | 2 | Safe |
+| Create new | 5 | 2 | Safe; formulas must be named |
 | Review | 8 | 7 | Safe |
 | Handle review | 16 | 13 | Work |
 | Edit | 149 | 12 | Work; formulas must be named |
-| Organise | 3 | 1 | Work |
+| Organise | 3 | 1 | Work; formulas must be named |
 | Share | 11 | 4 | Admin |
 | Reach outside | 15 | 0 | Admin, named |
 | Permanent | 4 | 0 | Admin, named |
@@ -124,10 +124,15 @@ build as close to every action as we can. What is switched on is a separate choi
   file is Work, but the field that lets editors share it needs Admin.
 - **Labels are Admin,** because an organisation's rules about a file can depend on its label.
 
-**What is enforced today.** The MCP tools check the folder a file is put in (#571), always store cell values as plain text, and
-never set the fields above. The Python library is looser: with only `content.write`, it lets a program write a formula or
-send a "reach outside" update in a batch, and with `comment.create` as well it can assign a comment, which emails somebody. #550 must close these gaps before a tool passes such
-updates through.
+**What is enforced today.** Unless sharing is allowed, the server checks the folder a file is put in (#571). Its tools store cell
+values as plain text, and never set the fields about access, ownership, assigning or data sources. Resolving and reopening need
+`comment.resolve`, which is in Work. The Python library is looser:
+
+- With only `content.write`, a program can write a formula, or send a "reach outside" update in a batch.
+- With `comment.create` as well, it can assign a comment, which emails somebody.
+- With only `file.create`, it can upload a workbook that holds formulas.
+
+#550 must close the first two before a tool passes such updates through.
 
 **Order of building:** the 22 missing reads; then general update tools (#550), which cover most of the rest; then
 creating and organising; then sharing; last, the ones that must be named.

@@ -18,7 +18,7 @@ drive,changes.list,read,no,nothing to undo,read,find and read,safe,,,,,build lat
 drive,changes.watch,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,needs a web address to call back; this runs on a laptop
 drive,channels.stop,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,"ends a notification channel, and we never start one"
 drive,comments.create,change,can notify people,yes,reaches others,review,safe,,,,create_comment,have,
-drive,comments.delete,change,only people with the file,no,dangerous,handle review,work,,,,delete_comment,have,
+drive,comments.delete,change,only people with the file,no,dangerous,handle review,work,,"first test whether a file's owner can delete other people's; our notes say yes, unmeasured",,delete_comment,have,
 drive,comments.get,read,no,nothing to undo,read,find and read,safe,,,,get_comment,have,
 drive,comments.list,read,no,nothing to undo,read,find and read,safe,,,read_file_content,"list_comments, export_comments, comments_by_cell",have,
 drive,comments.update,change,can notify people,no,dangerous,handle review,work,,,,edit_comment,have,
@@ -29,8 +29,8 @@ drive,drives.hide,change,only people with the file,yes,edit,organise,work,,,,,bu
 drive,drives.list,read,no,nothing to undo,read,find and read,safe,,,list_shared_drives,,build later,#567: Google's server has it
 drive,drives.unhide,change,only people with the file,yes,edit,organise,work,,,,,build later,#567
 drive,drives.update,change,can change who has access,yes,reaches others,share,admin,,,,,build later,#567
-drive,files.copy,change,can change who has access,yes,reaches others,create new,safe,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin",copy_file,copy_file,have,
-drive,files.create,change,can change who has access,yes,reaches others,create new,safe,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin",create_file,create_file,have,
+drive,files.copy,change,can change who has access,yes,reaches others,create new,safe,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin, and so does contentRestrictions, which locks a file; a copied spreadsheet keeps its formulas",copy_file,copy_file,have,
+drive,files.create,change,can change who has access; can write a formula that sends data out,yes,reaches others,create new,safe,for formulas,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin, and so does contentRestrictions, which locks a file; an uploaded workbook can hold formulas",create_file,create_file,have,
 drive,files.delete,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
 drive,files.download,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 drive,files.emptyTrash,change,only people with the file,no,dangerous,permanent,admin,yes,,,,build later,"#567: permanent, so off until named"
@@ -41,16 +41,16 @@ drive,files.get,read,no,nothing to undo,read,find and read,safe,,,get_file_metad
 drive,files.list,read,no,nothing to undo,read,find and read,safe,,,search_files,"search_files, list_recent_files, export_file_inventory",have,
 drive,files.listLabels,read,no,nothing to undo,read,find and read,safe,,,get_file_metadata,list_labels,have,
 drive,files.modifyLabels,change,can change who has access,yes,reaches others,share,admin,,,,,build later,#567
-drive,files.update,change,can change who has access,yes,reaches others,organise,work,,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin",update_file,"update_file, trash_file",have,
+drive,files.update,change,can change who has access; can write a formula that sends data out,yes,reaches others,organise,work,for formulas,"inheritedPermissionsDisabled, writersCanShare, copyRequiresWriterPermission and downloadRestrictions need Admin, and so does contentRestrictions, which locks a file; an uploaded workbook can hold formulas",update_file,"update_file, trash_file",have,
 drive,files.watch,change,can reach another system or file,yes,reaches others,left out,,,,,,leave out,needs a web address to call back; this runs on a laptop
 drive,operations.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
-drive,permissions.create,change,can change who has access,no,dangerous,share,admin,,,share_file,share_file,have,
+drive,permissions.create,change,can change who has access,no,dangerous,share,admin,,"transferOwnership gives the file away, perhaps for good: refuse it, as now, or have it named",share_file,share_file,have,
 drive,permissions.delete,change,can change who has access,yes,reaches others,share,admin,,,,unshare_file,have,
 drive,permissions.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 drive,permissions.list,read,no,nothing to undo,read,find and read,safe,,,get_file_permissions,get_file_permissions,have,
-drive,permissions.update,change,can change who has access,no,dangerous,share,admin,,,share_file,update_file_permission,have,
+drive,permissions.update,change,can change who has access,no,dangerous,share,admin,,"transferOwnership gives the file away, perhaps for good: refuse it, as now, or have it named",share_file,update_file_permission,have,
 drive,replies.create,change,can notify people,yes,reaches others,review,safe,,"action (resolve, reopen) needs Work",add_comment_reply,"reply_comment, resolve_comment, reopen_comment, apply_comment_actions",have,
-drive,replies.delete,change,only people with the file,no,dangerous,handle review,work,,,,delete_comment,have,
+drive,replies.delete,change,only people with the file,no,dangerous,handle review,work,,"first test whether a file's owner can delete other people's; our notes say yes, unmeasured",,delete_comment,have,
 drive,replies.get,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 drive,replies.list,read,no,nothing to undo,read,find and read,safe,,,,,build later,#567
 drive,replies.update,change,can notify people,no,dangerous,handle review,work,,,,edit_comment,have,

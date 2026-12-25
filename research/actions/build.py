@@ -65,7 +65,7 @@ FETCHES = set("""
 FORMULAS = set("""
     spreadsheets.create spreadsheets.values.update spreadsheets.values.append spreadsheets.values.batchUpdate
     spreadsheets.values.batchUpdateByDataFilter updateCells appendCells repeatCell pasteData findReplace
-    copyPaste cutPaste autoFill duplicateSheet spreadsheets.sheets.copyTo""".split())
+    copyPaste cutPaste autoFill duplicateSheet spreadsheets.sheets.copyTo files.create files.update""".split())
 # Removes or overwrites content.
 REMOVES = set("""
     acceptSuggestion rejectSuggestion
@@ -101,7 +101,7 @@ EDITS = set("""
     updatePageElementsZOrder updateShapeProperties insertTableRows duplicateObject
     updateSlideProperties groupObjects createSlide insertTableColumns createTable""".split())
 # To be built, but off until somebody names it, even in Admin. So are PERMANENT and FETCHES. Deleting or editing a
-# comment can't be undone either, but only its author can do it, so it stays in Work.
+# comment can't be undone either. It stays in Work because it is part of handling a review.
 SPEAKS = {f"approvals.{verb}" for verb in "start approve decline comment reassign cancel".split()}
 # Changes who can reach a file as the point of the action, not as a side effect of where the file is put.
 # An organisation's rules about a file can depend on its label, so labelling is here too.
@@ -116,10 +116,15 @@ HANDLES_REVIEW = set("""
 ORGANISES = set("files.update drives.hide drives.unhide".split())
 # One field can need more than the rest of its action. `{a.b}` is checked against the API document.
 _ACCESS_FIELDS = ("{inheritedPermissionsDisabled}, {writersCanShare}, {copyRequiresWriterPermission} and "
-                  "{downloadRestrictions} need Admin")
+                  "{downloadRestrictions} need Admin, and so does {contentRestrictions}, which locks a file")
+_UPLOAD = "; an uploaded workbook can hold formulas"
+_OWNER = "{transferOwnership} gives the file away, perhaps for good: refuse it, as now, or have it named"
+_WHOSE = "first test whether a file's owner can delete other people's; our notes say yes, unmeasured"
 _IMAGE_LINKS = "the answer's {contentUr%s} links open for anyone for about 30 minutes: leave them out, or say so"
 FIELD_LIMITS = {
-    "files.create": _ACCESS_FIELDS, "files.copy": _ACCESS_FIELDS, "files.update": _ACCESS_FIELDS,
+    "files.create": _ACCESS_FIELDS + _UPLOAD, "files.update": _ACCESS_FIELDS + _UPLOAD,
+    "files.copy": _ACCESS_FIELDS + "; a copied spreadsheet keeps its formulas",
+    "permissions.create": _OWNER, "permissions.update": _OWNER, "comments.delete": _WHOSE, "replies.delete": _WHOSE,
     "spreadsheets.create": "{importFunctionsExternalUrlAccessAllowed} and {dataSources} must be named, as on their own",
     "spreadsheets.sheets.copyTo": "check who can open the destination, and that it is on the modify list",
     "docs:insertComment": "{assigneeEmailAddress} emails a person and needs its own confirmation",
