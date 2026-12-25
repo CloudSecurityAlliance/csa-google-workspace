@@ -33,6 +33,7 @@ from .._schemas import (
     NotesOut,
     ProtectedRangesOut,
     RestrictionsOut,
+    RevisionsOut,
     SavedFileOut,
     SharedDriveOut,
     TextOut,
@@ -41,6 +42,7 @@ from .._schemas import (
     notes_out,
     protected_ranges_out,
     restrictions_out,
+    revisions_out,
     shared_drive_out,
 )
 from ._base import READ, WRITE, WorkspaceProviderT, _errors, _require
@@ -251,7 +253,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
     @_errors
     def read_file_content(fileId: str, includeComments: bool = False,
                           tab: str | None = None,
-                          suggestions: str | None = None) -> TextOut:
+                          suggestions: str | None = None,
+                          revisionId: str | None = None) -> TextOut:
         """Read a file's text: a document's prose, a spreadsheet's grid, or a deck's slides.
 
         `fileId` is a Drive file id or a share URL — do not invent one, use what the user
@@ -273,6 +276,9 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         a suggestion**. A preview is a preview. Use
         `list_suggestions` for the individual edits and their ids.
 
+        `revisionId` reads an older version, from `list_revisions`. A spreadsheet's older version gives its
+        first tab only, and none of the other options apply to one.
+
         `tab` and `suggestions` cannot be combined — one is Sheets-only and the other
         Docs-only, so together they are always a mistake.
 
@@ -289,12 +295,18 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
                 "`tab` and `suggestions` cannot be used together - `tab` applies to "
                 "spreadsheets and `suggestions` to documents, so no single file can take "
                 "both. Pass whichever suits this file's type.")
+        if revisionId is not None and (tab is not None or suggestions is not None or includeComments):
+            raise ValueError("`tab`, `suggestions` and `includeComments` only work on the current version, not "
+                             "together with `revisionId`.")
         workspace = get_workspace()
         # Checked BEFORE `open()`, so the refusal can name the format and the way round it -
         # `open()` raises "unsupported file type: <mime>", which is true and useless.
         ref = workspace.files.get(fileId)
         if not ref.openable:
             raise exc.UnsupportedOperation(_cannot_read(ref.name, ref.mime_type))
+        if revisionId is not None:
+            data = workspace.files.read_revision(fileId, revisionId, mime_type=DEFAULT_EXPORT[str(ref.type)])
+            return {"text": data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")}
         doc = workspace.open(fileId)
         as_text = _require(doc, "as_text", "text extraction")
         if tab is not None:
@@ -321,10 +333,31 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             text = _inline.inline_comments(text, list(doc.comments.all()))
         return {"text": text}
 
+    @app.tool(annotations=READ)
+    @_errors
+    def list_revisions(fileId: str, limit: int = 50) -> RevisionsOut:
+        """The older versions of a file that Drive still has: when each was saved, and who saved it.
+
+        For "what did this say last month?", "who changed it?" or "get me the version from before the
+        review". Pass a `revision_id` to `read_file_content`, `download_file_content` or `save_file` as
+        `revisionId`. Works on Google files and on uploaded ones.
+
+        NOT A COMPLETE HISTORY. Google merges small edits into one version and drops old ones, so a change
+        that isn't here may still have happened. `modified_by` is who made the last change in a version, not
+        everybody who worked on it. Don't present this as proof of who did what.
+
+        `limit` is how many to list, newest first; `count` says how many there are. This tool only reads:
+        nothing here can restore, keep or delete a version."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        return revisions_out(get_workspace().files.revisions(fileId), limit)
+
     def fetch(fileId: str, exportMimeType: str | None, limit: int,
-              what: str) -> tuple[FileRef, str, bytes]:
+              what: str, revisionId: str | None = None) -> tuple[FileRef, str, bytes]:
         workspace = get_workspace()
         ref = workspace.files.get(fileId)
+        old = None if revisionId is None else workspace.files.revision(fileId, revisionId)
+        size, kind = (old.size_bytes, old.mime_type or ref.mime_type) if old else (ref.size_bytes, ref.mime_type)
 
         def too_big(size: int | None) -> str:
             # Only what would work: saving may be hidden or off, and an upload has no text to read.
@@ -348,15 +381,17 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
             # server is a long-lived stdio child, so an OOM here takes out the session, not
             # one call. Drive reports `size` for uploaded files, which is exactly the case
             # that needs it; native files have none and their export path is bounded already.
-            if ref.size_bytes is not None and ref.size_bytes > limit:
-                raise ToolError(f"{too_big(ref.size_bytes)} Not downloaded - refused before reading it, "
+            if size is not None and size > limit:
+                raise ToolError(f"{too_big(size)} Not downloaded - refused before reading it, "
                                 f"so nothing was transferred.")
-            mime, data = ref.mime_type, workspace.files.download(fileId, max_bytes=limit)
+            mime = kind
+            data = (workspace.files.read_revision(fileId, old.id, max_bytes=limit) if old
+                    else workspace.files.download(fileId, max_bytes=limit))
         else:
             doc = workspace.open(fileId)
             mime = _formats.resolve(exportMimeType or DEFAULT_EXPORT.get(doc.type, _formats.PLAIN),
                                     doc.type)      # raises, naming the legal formats
-            data = doc.export(mime)
+            data = workspace.files.read_revision(fileId, old.id, mime_type=mime) if old else doc.export(mime)
         # Backstop, deliberately kept: `size` can be absent, and a cap that trusts only
         # metadata trusts the thing it is guarding against.
         if len(data) > limit:
@@ -365,7 +400,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
 
     @app.tool(annotations=READ)
     @_errors
-    def download_file_content(fileId: str, exportMimeType: str | None = None) -> DownloadOut:
+    def download_file_content(fileId: str, exportMimeType: str | None = None,
+                              revisionId: str | None = None) -> DownloadOut:
         """Return a file's bytes, base64 encoded, converted to the format you ask for.
 
         The file may be at most 1 MiB, which is about 1.4 MB of text once encoded.
@@ -378,6 +414,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         type — a document exports Markdown, a slide deck does not; ask for one a file cannot
         produce and the error lists what it can.
 
+        `revisionId` gets an older version, from `list_revisions`.
+
         To read a file's text, prefer `read_file_content` — smaller, and no decoding. Use
         this when you need the bytes: a PDF to hand on, a DOCX to archive, or Markdown to
         feed a publishing toolchain.
@@ -386,13 +424,14 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         they were uploaded. `exportMimeType` is Drive's conversion of a GOOGLE-NATIVE file, so
         it is refused for those: asking a .docx for markdown would otherwise hand back the
         .docx and look like it had converted."""
-        _ref, mime, data = fetch(fileId, exportMimeType, MAX_DOWNLOAD_BYTES, "one response")
+        _ref, mime, data = fetch(fileId, exportMimeType, MAX_DOWNLOAD_BYTES, "one response", revisionId)
         return {"content_base64": base64.b64encode(data).decode("ascii"), "mime_type": mime,
                 "size_bytes": len(data)}
 
     @app.tool(annotations=WRITE)
     @_errors
-    def save_file(fileId: str, exportMimeType: str | None = None, fileName: str | None = None) -> SavedFileOut:
+    def save_file(fileId: str, exportMimeType: str | None = None, fileName: str | None = None,
+                  revisionId: str | None = None) -> SavedFileOut:
         """Save a file from Drive on this machine, up to 100 MiB, and say where it is.
 
         It goes into the configured export folder (CSA_GW_EXPORT_DIR, or Downloads), and only there.
@@ -400,7 +439,8 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         existing file is never replaced. Tell the user `written_path`.
 
         `exportMimeType` is as for `download_file_content`: "docx", "pdf", "markdown" and so on for a
-        Google Doc, Sheet or deck, and left out for an uploaded file, which is saved as it is."""
+        Google Doc, Sheet or deck, and left out for an uploaded file, which is saved as it is.
+        `revisionId` saves an older version, from `list_revisions`, and puts its id in the name."""
         if not local_write:
             raise ValueError(
                 "saving a file on this machine is switched off (CSA_GW_LOCAL_WRITE). That is a "
@@ -410,9 +450,11 @@ def register_content_tools(app: MCPServer, get_workspace: WorkspaceProviderT, *,
         if not folder.is_dir():
             raise ValueError(f"the export folder {folder} does not exist, so nothing was saved. "
                              f"Create it, or set CSA_GW_EXPORT_DIR to one that does.")
-        ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file")
+        ref, mime, data = fetch(fileId, exportMimeType, MAX_SAVED_BYTES, "a saved file", revisionId)
         suffix = _SUFFIXES.get(mime, ".bin")
         name = fileName or (ref.name if ref.openable else PurePath(ref.name).stem)
+        if revisionId is not None and not fileName:
+            name = f"{name.removesuffix(suffix)} version {revisionId}"
         # Never a path. The contents are often somebody else's, and a folder of the model's choosing
         # would let them arrive as, say, a project's instruction file.
         stem = _export._slug(name.removesuffix(suffix))

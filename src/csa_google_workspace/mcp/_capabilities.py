@@ -49,6 +49,7 @@ TOOL_CAPABILITIES: dict[str, str | None] = {
     "read_file_content": None,
     "download_file_content": None,
     "save_file": None,
+    "list_revisions": None,
     "list_comments": None,
     "get_comment": None,
     "comments_by_cell": None,

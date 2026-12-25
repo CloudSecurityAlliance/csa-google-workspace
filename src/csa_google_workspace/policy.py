@@ -416,6 +416,10 @@ _GATES: dict[str, Gate] = {
     # A read, and file-scoped like every other read: handing over the bytes of an uploaded
     # file is the same disclosure as handing over the text of a Google one.
     "download_file": READS_FILE,
+    # An old version is the same disclosure: whoever may read the file here may read what it used to say.
+    "list_revisions": READS_FILE,
+    "get_revision": READS_FILE,
+    "read_revision": READS_FILE,
     "get_document": READS_FILE,
     "get_document_under_review": READS_FILE,
     "get_spreadsheet": READS_FILE,

@@ -57,6 +57,7 @@ ARGS: dict[str, dict] = {
     "download_file_content": {"fileId": DOC, "exportMimeType": "text/markdown"},
     "list_slides":           {"fileId": DECK},
     "comments_by_cell":      {"fileId": SHEET, "cell": "A1"},
+    "list_revisions":        {"fileId": DOC},
     "save_file":             {"fileId": DOC, "exportMimeType": "text/markdown"},
     "list_suggestions":      {"fileId": DOC},
     "list_notes":            {"fileId": SHEET},

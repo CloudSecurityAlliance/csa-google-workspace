@@ -20,6 +20,7 @@ from . import _inventory
 from . import exceptions as exc
 from .backend import Backend
 from .base import MIME_TO_TYPE
+from .revisions import Revision, one_revision
 
 if TYPE_CHECKING:                                     # pragma: no cover
     from .base import Document
@@ -351,6 +352,25 @@ class FileCollection:
         if max_bytes is None:               # a backend written before the limit existed still works
             return self._backend.download_file(file_id)
         return self._backend.download_file(file_id, max_bytes=max_bytes)
+
+    def revisions(self, file_id_or_url: str) -> list[Revision]:
+        """The past versions Drive still has, oldest first. Google merges small edits, so this is not every
+        change."""
+        from .workspace import parse_file_id
+        return [Revision.from_api(r) for r in self._backend.list_revisions(parse_file_id(file_id_or_url))]
+
+    def revision(self, file_id_or_url: str, revision_id: str) -> Revision:
+        from .workspace import parse_file_id
+        return Revision.from_api(self._backend.get_revision(parse_file_id(file_id_or_url),
+                                                            one_revision(revision_id)))
+
+    def read_revision(self, file_id_or_url: str, revision_id: str, *, mime_type: str | None = None,
+                      max_bytes: int | None = None) -> bytes:
+        """The contents of one past version. `mime_type` is for a Google file, and must be one of that version's
+        `formats`; leave it out for an uploaded file. `max_bytes` is as for `download`, uploaded files only."""
+        from .workspace import parse_file_id
+        return self._backend.read_revision(parse_file_id(file_id_or_url), one_revision(revision_id), mime_type,
+                                           max_bytes=max_bytes)
 
     def create(self, name: str, kind: str, *, parent_id: str | None = None,
                content: str | bytes | None = None) -> FileRef:

@@ -117,6 +117,21 @@ class SavedFileOut(TypedDict):
     detail: str
 
 
+class RevisionOut(TypedDict):
+    revision_id: str
+    modified_time: str | None
+    modified_by: ActorOut | None
+    mime_type: str | None
+    size_bytes: int | None            # uploaded files only
+    kept_forever: bool | None         # uploaded files only
+
+
+class RevisionsOut(TypedDict):
+    revisions: list[RevisionOut]      # newest first
+    count: int                        # all there are, which can be more than are listed
+    detail: str
+
+
 class ActorOut(TypedDict):
     """A person Drive names on a file. `email` is the key to match on when present; a display
     name is neither unique nor stable, which is the same caveat comment authors carry."""
@@ -987,6 +1002,19 @@ def labels_out(labels: list) -> LabelsOut:
 
 def _actor_out(actor: Any) -> ActorOut:
     return {"display_name": actor.display_name, "email": actor.email, "me": actor.me}
+
+
+def revisions_out(revisions: list, limit: int) -> RevisionsOut:
+    shown = revisions[::-1][:limit]
+    some = f"Showing the newest {len(shown)} of {len(revisions)}. " if len(shown) < len(revisions) else ""
+    return {"revisions": [{"revision_id": r.id, "modified_time": _iso(r.modified_time),
+                           "modified_by": _actor_out(r.modified_by) if r.modified_by else None,
+                           "mime_type": r.mime_type, "size_bytes": r.size_bytes, "kept_forever": r.kept_forever}
+                          for r in shown],
+            "count": len(revisions),
+            "detail": some + "These are the versions Drive still has, not every change: Google merges small edits "
+                             "and drops old versions. The person named made the last change in that version, and "
+                             "others may have changed it too."}
 
 
 def file_ref_out(ref: Any) -> FileRefOut:
