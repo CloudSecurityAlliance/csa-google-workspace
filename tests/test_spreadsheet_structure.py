@@ -184,7 +184,7 @@ def test_the_revision_moves_when_google_or_the_structure_does():
 
 
 def test_every_field_asked_for_exists_and_every_kind_is_asked_for():
-    api = json.loads((Path(__file__).parents[1] / "specs/sheets-v4-discovery.json").read_text())["schemas"]
+    api = json.loads((Path(__file__).parents[1] / "specs/sheets-v4-discovery.json").read_text("utf-8"))["schemas"]
 
     def names(text):
         """{name: {what is asked inside it}} from Google's own notation."""

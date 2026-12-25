@@ -273,7 +273,7 @@ def test_a_suggested_table_row_or_cell_is_marked_and_so_is_what_it_holds():
 
 
 def test_every_thing_google_can_put_in_a_paragraph_is_reported():
-    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text())["schemas"]
+    api = json.loads((Path(__file__).parents[1] / "specs/docs-v1-discovery.json").read_text("utf-8"))["schemas"]
     kinds = [k for k, v in api["ParagraphElement"]["properties"].items() if "$ref" in v and k != "textRun"]
     assert "dropdown" in kinds
     for kind in [*kinds, "somethingNew"]:
