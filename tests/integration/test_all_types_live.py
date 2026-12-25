@@ -499,6 +499,30 @@ def test_update_document_builds_a_page_live():
         assert d.as_text() == before
 
 
+def test_deleting_a_row_takes_every_row_a_merged_cell_reaches_live():
+    """What `update_document` warns about."""
+    ws = _ws()
+    with _throwaway(ws, "document", "E2E-Merged-THROWAWAY") as fid:
+        d = ws.open(fid)
+        d.batch_update([{"insertTable": {"rows": 3, "columns": 2, "location": {"index": 1}}}])
+
+        def table():
+            now = d.structure()
+            return now, next((b for b in now.blocks if b.kind == "table"), None)
+
+        now, whole = table()
+        corner = {"tableStartLocation": {"index": whole.start}, "rowIndex": 0, "columnIndex": 0}
+        d.update([{"mergeTableCells": {"tableRange": {"tableCellLocation": corner, "rowSpan": 2, "columnSpan": 1}}}],
+                 now.revision_id)
+        now, _ = table()
+        assert [b.cell["row_span"] for b in now.blocks if b.cell][0] == 2
+        d.update([{"deleteTableRow": {"tableCellLocation": corner}}], now.revision_id)
+        now, left = table()
+        assert left.rows == 1
+        d.update([{"deleteTableRow": {"tableCellLocation": {**corner, "rowIndex": 0}}}], now.revision_id)
+        assert table()[1] is None
+
+
 def test_google_merges_suggestions_that_touch_live():
     """What `delete_range` and `replace_text` warn about. If Google stops doing it, the warnings can go."""
     ws = _ws()

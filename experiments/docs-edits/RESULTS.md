@@ -1,8 +1,9 @@
 # Results: Google's kinds of document edit, 2026-12-25
 
-Each kind was sent to a new document made for the test, directly and as a suggestion (`writeControl.writeMode: SUGGEST`), and the
+Each kind marked works or refused below was sent to a new document made for the test, directly and as a suggestion (`writeControl.writeMode: SUGGEST`), and the
 document was read before and after. Signed in as an ordinary Workspace user through this server's usual OAuth client. Every file was
-trashed. Version of the API document: Docs `20261217`.
+trashed. Version of the API document: Docs `20261217`. The script wasn't kept. What `update_document`
+relies on is checked by the live tests in `tests/integration/test_all_types_live.py`.
 
 ## What we found
 
@@ -14,6 +15,7 @@ trashed. Version of the API document: Docs `20261217`.
 - Somebody who can only view gets no revision, and gets a 403 on asking to see suggestions inline. Three people who could only
   comment did get one, although Google's description says it goes to editors.
 - **One bad edit cancels the whole list.** A good edit sent with an impossible one was not made.
+- **Deleting a table row deletes every row a merged cell in it reaches,** and the table goes with its last row.
 - `replaceAllText` changed every tab, header and footnote.
 - Google also accepts `update_text_style` for `updateTextStyle`. `update_document` refuses that spelling, so that each kind has one name.
 - Google allows only so many writes a minute for each person, and these tests reached the limit.

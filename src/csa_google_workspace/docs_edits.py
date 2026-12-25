@@ -87,6 +87,9 @@ def check(requests: list[dict[str, Any]]) -> None:
             if field not in FIELDS:
                 why = HELD_BACK.get(field, "it isn't a field this server knows. Names are exact, such as containsText")
                 raise exc.UnsupportedOperation(f"nothing was changed: request {i} has the field {field}, and {why}.")
+        if kind == "replaceAllText" and not isinstance((body.get("containsText") or {}).get("matchCase"), bool):
+            raise ValueError(f"nothing was changed: request {i} must give `matchCase` in `containsText`, true or "
+                             "false. Without it Google ignores capitals, so replacing US would change because.")
         if kind == "deleteNamedRange" and set(body) != {"namedRangeId"}:
             raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
                              "`tabsCriteria`. A name reaches every range that has it, in every tab.")

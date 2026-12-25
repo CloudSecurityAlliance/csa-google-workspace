@@ -32,7 +32,7 @@ def tab(i, title, content, **parts):
 
 
 TABLE = {"startIndex": 20, "endIndex": 40, "table": {"rows": 1, "columns": 2, "tableRows": [{"tableCells": [
-    {"startIndex": 22, "endIndex": 25, "content": [para(23, "a\n")]},
+    {"startIndex": 22, "endIndex": 25, "tableCellStyle": {"columnSpan": 2}, "content": [para(23, "a\n")]},
     {"startIndex": 25, "endIndex": 39, "content": [para(26, "Total cost\n")]}]}]}}
 BODY = [{"endIndex": 1, "sectionBreak": {}}, para(1, "Plan 🎉\n", "HEADING_1"), para(9, "Total\n", bullet=1),
         para(15, "new\n", suggestedInsertionIds=["suggest.1"]), TABLE,
@@ -72,8 +72,9 @@ def test_a_table_and_its_cells_say_where_they_are():
     blocks = call()["blocks"]
     table, one, two = blocks[4:7]
     assert (table["kind"], table["start"], table["end"], table["rows"], table["columns"]) == ("table", 20, 40, 1, 2)
-    assert one["cell"] == {"table_start": 20, "row": 0, "column": 0} and one["text"] == "a\n"
-    assert two["cell"] == {"table_start": 20, "row": 0, "column": 1} and two["start"] == 26
+    place = {"table_start": 20, "row": 0, "row_span": 1}
+    assert one["cell"] == {**place, "column": 0, "column_span": 2} and one["text"] == "a\n"
+    assert two["cell"] == {**place, "column": 1, "column_span": 1} and two["start"] == 26
 
 
 def test_things_that_are_not_text_are_listed():

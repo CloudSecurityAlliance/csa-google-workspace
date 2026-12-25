@@ -650,7 +650,7 @@ class FakeBackend:
             from . import _content
             # Not `doc_text`, which adds each tab's name as a heading.
             text = "".join(_content.doc_text({"body": {"content": c}}) for _title, c in _content.doc_tab_bodies(body))
-            if not spec.get("containsText", {}).get("matchCase", True):
+            if not spec.get("containsText", {}).get("matchCase", False):
                 count = text.lower().count(find.lower())
             else:
                 count = text.count(find)

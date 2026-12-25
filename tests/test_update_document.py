@@ -134,6 +134,32 @@ def test_a_field_nobody_has_looked_at_is_refused(edit, field, suggest):
     assert not backend._writes
 
 
+@pytest.mark.parametrize("match", [{}, {"matchCase": None}, {"matchCase": "true"}])
+def test_a_replacement_must_say_whether_capitals_count(match):
+    """Google ignores capitals unless told otherwise, so replacing "US" would change "because"."""
+    backend = fake()
+    with pytest.raises(ToolError, match="matchCase"):
+        call(backend, [{"replaceAllText": {"containsText": {"text": "US", **match}, "replaceText": "EU"}}])
+    with pytest.raises(ToolError, match="matchCase"):
+        call(backend, [{"replaceAllText": {"replaceText": "EU"}}])
+    assert not backend._writes
+
+
+def test_the_practice_backend_ignores_capitals_as_google_does():
+    text = {"startIndex": 1, "endIndex": 12, "paragraph": {"elements": [
+        {"startIndex": 1, "endIndex": 12, "textRun": {"content": "US because\n"}}]}}
+    backend = FakeBackend({DOC: {}}, documents={DOC: {"body": {"content": [text]}}})
+    for more, found in (({}, 2), ({"matchCase": True}, 1)):
+        reply = backend.docs_batch_update(DOC, [{"replaceAllText": {
+            "containsText": {"text": "US", **more}, "replaceText": "EU"}}])
+        assert reply["replies"][0]["replaceAllText"]["occurrencesChanged"] == found
+
+
+def test_plain_values_in_a_list_are_fine():
+    call(fake(), [{"updateTableRowStyle": {"rowIndices": [0, 1], "tableStartLocation": {"index": 2},
+                                           "tableRowStyle": {}, "fields": "minRowHeight"}}])
+
+
 def test_the_ids_in_a_dropdown_change_are_not_field_names():
     call(fake(), [{"updateDropdownDefinitionProperties": {"dropdownDefinitionId": "d", "selectedOptionIdReplacements": {
         "dropdownItem.a_b": "dropdownItem.c"}, "fields": "options"}}])
@@ -204,7 +230,7 @@ def test_a_second_spelling_of_the_link_cannot_hide_behind_the_first(method):
 
 @pytest.mark.parametrize("suggest", [False, True])
 def test_a_replacement_that_matched_nothing_says_so(suggest):
-    swap = {"replaceAllText": {"containsText": {"text": "zebra"}, "replaceText": "x"}}
+    swap = {"replaceAllText": {"containsText": {"text": "zebra", "matchCase": True}, "replaceText": "x"}}
     out = call(fake(), [BOLD, swap], suggest=suggest)
     assert out["made"] == [{"request": 1, "kind": "replaceAllText", "result": {"occurrencesChanged": 0}}]
     assert "request 1" in out["detail"] and "nothing" in out["detail"]

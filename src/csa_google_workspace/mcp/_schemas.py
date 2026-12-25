@@ -412,6 +412,8 @@ class CellPlaceOut(TypedDict):
     table_start: int
     row: int                             # from 0
     column: int                          # from 0
+    row_span: int                        # more than 1 for a merged cell
+    column_span: int
 
 
 class ObjectOut(TypedDict):

@@ -128,7 +128,9 @@ def _blocks(content: list, inside: dict[str, Any] | None = None) -> Iterator[Blo
                     marked = inside["suggested"] or any(_marked(part) for part in (table, row, one))
                     yield from _blocks(one.get("content", []), {
                         **inside, "suggested": marked,
-                        "cell": {"table_start": at["start"], "row": r, "column": c}})
+                        "cell": {"table_start": at["start"], "row": r, "column": c,
+                                 **{ours: (one.get("tableCellStyle") or {}).get(theirs, 1)
+                                    for ours, theirs in (("row_span", "rowSpan"), ("column_span", "columnSpan"))}}})
         elif "tableOfContents" in el:
             contents = el["tableOfContents"]
             yield Block("table_of_contents", **{**at, "in_contents": True})
