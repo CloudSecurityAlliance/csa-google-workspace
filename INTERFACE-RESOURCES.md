@@ -1,6 +1,6 @@
 # INTERFACE-RESOURCES.md — csa-google-workspace
 
-**Last verified:** 2026-12-25 (v0.57.0)
+**Last verified:** 2026-12-25 (v0.58.0)
 **Scope:** Interfaces this repo exposes to callers, and first-party interfaces it
 consumes. Third-party Python dependencies live in `pyproject.toml`; the Google
 API surfaces this library wraps are third-party and are not listed here.
@@ -30,7 +30,7 @@ it means installing it and importing it.
   credentials (BYO `google.oauth2` credentials, or the bundled OAuth helper)
 - **Code:** [`src/`](src/)
 - **Status:** production — feature-complete for its scoped roadmap and
-  live-verified end-to-end against real Google. Current release **v0.57.0**;
+  live-verified end-to-end against real Google. Current release **v0.58.0**;
   the MCP server below arrived in v0.2.2. Classifier still reads
   `Development Status :: 4 - Beta`.
 
@@ -58,7 +58,7 @@ it means installing it and importing it.
   csa-google-workspace-mcp login          # once, interactive: browser consent
   claude mcp add csa-google-workspace -- csa-google-workspace-mcp
   ```
-- **Introspection:** `describe_configuration` (the live policy) and `describe_output_contract` (the **shape** of results — the open vocabularies, the export columns, and which of the two text renderings each tool returns). The second exists so a consumer can stop diffing payloads to learn the contract.
+- **Introspection:** `describe_configuration` (the live policy) and `describe_output_contract` (the **shape** of results — the open vocabularies, the export columns, and which of the text renderings each tool returns). The second exists so a consumer can stop diffing payloads to learn the contract.
 - **Past versions (read-only):** `list_revisions`, and `revisionId` on `read_file_content`, `download_file_content` and `save_file`.
 - **Google-side controls (read-only):** `list_protected_ranges`, `get_file_restrictions`, `get_shared_drive` — what **Google** will refuse, as against what this server is configured not to do. A protected range, `writersCanShare=false` or `driveMembersOnly` binds every client; our own gates bind only our own calls.
 - **Surface:** 65 tools, each with structured output (`outputSchema`) and
@@ -111,7 +111,7 @@ it means installing it and importing it.
   persists that stream for you), `CSA_GW_FLAVOUR=google|claude` (publish only that
   vendor's Drive tool surface). Full reference: `csa-gw://help/configuration`.
 - **Protocol:** MCP revision `2026-07-28`; requires SDK `mcp>=2.1`.
-- **Status:** **shipped**, v0.2.0 onward (2026-08-24); current release v0.57.0.
+- **Status:** **shipped**, v0.2.0 onward (2026-08-24); current release v0.58.0.
 - **Design:** [`docs/superpowers/specs/2026-07-23-mcp-server-design.md`](./docs/superpowers/specs/2026-07-23-mcp-server-design.md)
 - **Health check** — no credentials needed; lists the tool surface over real stdio.
   The request must be on **one line**: stdio framing is newline-delimited, so a

@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from google.oauth2.credentials import Credentials
+from mcp.server.mcpserver.exceptions import ToolError
 
 from csa_google_workspace import Workspace
 from csa_google_workspace import exceptions as exc
@@ -83,7 +84,7 @@ def test_options_that_only_fit_the_current_version_are_refused(extra):
 
 
 def test_an_old_upload_has_no_text_to_read_here():
-    with pytest.raises(Exception, match="GOOGLE DOCS, SHEETS and SLIDES only.*the same revisionId"):
+    with pytest.raises(Exception, match="Google Docs, Sheets and Slides only.*the same revisionId"):
         call("read_file_content", fileId=UPLOAD, revisionId="0B1")
 
 
@@ -322,3 +323,44 @@ def test_text_that_is_too_big_says_where_to_get_it_when_saving_is_off():
     app = create_server(lambda: Workspace(b), settings=settings_from_env({"CSA_GW_LOCAL_WRITE": "0"}))
     with pytest.raises(Exception, match="version history"):
         asyncio.run(app.call_tool("read_file_content", {"fileId": DOC, "revisionId": "7"}))
+
+
+def test_a_refused_old_version_names_only_what_gives_that_version():
+    with pytest.raises(ToolError) as refused:
+        call("read_file_content", fileId=UPLOAD, revisionId="0B1")
+    said = str(refused.value)
+    assert "download_file_content" in said and "same revisionId" in said and "Open with" not in said
+
+
+def test_a_refused_folder_is_not_told_about_versions():
+    folder = FakeBackend({"d1": {"id": "d1", "name": "F", "mimeType": G + "folder"}})
+    app = create_server(lambda: Workspace(folder), settings=settings_from_env({}))
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(app.call_tool("read_file_content", {"fileId": "d1", "revisionId": "1"}))
+    assert "revisionId" not in str(refused.value)
+
+
+def test_the_contract_says_an_old_version_is_a_different_text():
+    out = call("describe_output_contract")
+    assert "read_file_content(revisionId=...)" in out["renderings"] and "CURRENT" in out["detail"]
+
+
+@pytest.mark.parametrize("args", [{}, {"revisionId": "1"}])
+def test_a_google_file_with_no_text_or_upload_is_not_said_to_be_downloadable(args):
+    form = FakeBackend({"f1": {"id": "f1", "name": "F", "mimeType": G + "form"}})
+    app = create_server(lambda: Workspace(form), settings=settings_from_env({}))
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(app.call_tool("read_file_content", {"fileId": "f1", **args}))
+    assert "download_file_content" not in str(refused.value) and "in Drive" in str(refused.value)
+
+
+@pytest.mark.parametrize("tool", ["download_file_content", "save_file"])
+@pytest.mark.parametrize("args", [{}, {"exportMimeType": "pdf"}])
+@pytest.mark.parametrize("kind", ["form", "folder"])
+def test_neither_is_downloading_it_suggested(tool, args, kind, tmp_path):
+    form = FakeBackend({"f1": {"id": "f1", "name": "F", "mimeType": G + kind}})
+    app = create_server(lambda: Workspace(form), settings=settings_from_env({"CSA_GW_EXPORT_DIR": str(tmp_path)}))
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(app.call_tool(tool, {"fileId": "f1", **args}))
+    said = str(refused.value)
+    assert "as-is" not in said and ("in Drive" in said or "is a folder" in said)

@@ -50,13 +50,15 @@ def register_config_tools(app: MCPServer, settings: Settings,
         than raising - a consumer that raised would have crashed on that release. The export
         column set grows the same way.
 
-        THERE ARE TWO TEXT RENDERINGS, NOT THREE, which is the part most worth knowing:
+        THERE ARE THREE TEXT RENDERINGS, and which is which is the part most worth knowing:
           read_file_content            the Docs API's content, walked. No escaping, no emphasis.
           context (in comment results) THE SAME rendering, plus the selection markers. Strip
                                        those two characters and it is a literal SUBSTRING of
                                        read_file_content.
           download_file_content(markdown)  DIFFERENT - Drive's own converter. It escapes
                                        punctuation and adds emphasis markers.
+          read_file_content(revisionId)  DIFFERENT - Google's own plain-text or CSV export of an
+                                       old version. The substring promise is for the CURRENT one.
         So to check "is this quoted passage really in the document", compare `context` against
         `read_file_content`, not against the markdown export."""
         return contract_out(__version__)

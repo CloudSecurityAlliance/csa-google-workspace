@@ -74,6 +74,7 @@ def test_no_answer_is_bigger_than_the_limit_and_none_is_cut(monkeypatch, cell):
             result = ask(rows)
         except ToolError as refused:
             assert "smaller ranges" in str(refused)
+            assert "save_file" not in str(refused)       # its default is the first tab only, without formulas
             break
         assert result.structured_content["ranges"][0]["rows"] == rows
         rows, biggest = rows + max(1, rows // 10), sent(result)
