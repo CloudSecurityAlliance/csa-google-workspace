@@ -415,7 +415,7 @@ class FakeBackend:
             # `insert_slide_text` could not be exercised without seeding a fixture by hand,
             # and a demo or test that walks a freshly created deck hit a wall the real API
             # does not have.
-            self._presentations[file_id] = {"slides": [{
+            self._presentations[file_id] = {"revisionId": "rev-1", "slides": [{
                 "objectId": f"slide_{file_id}",
                 "pageElements": [{"objectId": f"shape_{file_id}",
                                   "shape": {"text": {"textElements": []}}}]}]}

@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from csa_google_workspace.docs_edits import KINDS as DOCS_EDITS  # noqa: E402
+from csa_google_workspace.slides_edits import RULES as SLIDES_RULES  # noqa: E402
+
 OUT = Path(__file__).with_name("actions.csv")
 CAPTURE = "2026-12-23"
 FIELDS = ["api", "action", "effect", "reaches_others", "undo", "class", "group", "mode", "by_name", "fields",
@@ -59,7 +61,7 @@ NOTIFIES = set("""
     approvals.cancel""".split())
 # Makes Google fetch or call a web address, query another system, or bring in data from another file.
 FETCHES = set("""
-    changes.watch files.watch channels.stop createVideo updateSpreadsheetProperties updatePageProperties
+    changes.watch files.watch channels.stop createVideo updateSpreadsheetProperties
     createSheetsChart refreshSheetsChart
     replaceAllShapesWithSheetsChart
     insertInlineImage replaceImage createImage replaceAllShapesWithImage
@@ -80,7 +82,7 @@ REMOVES = set("""
     updateCells repeatCell pasteData copyPaste cutPaste autoFill findReplace textToColumns randomizeRange mergeCells
     trimWhitespace deleteDuplicates deleteSheet deleteRange deleteDimension deleteDimensionGroup deleteTable
     deleteEmbeddedObject deleteFilterView clearBasicFilter deleteConditionalFormatRule deleteBanding deleteDataSource
-    deleteDeveloperMetadata deleteObject deleteText replaceAllShapesWithImage
+    deleteDeveloperMetadata deleteObject deleteText updatePageProperties replaceAllShapesWithImage
     replaceAllShapesWithSheetsChart""".split())
 EDITS = set("""
     drives.create drives.hide drives.unhide teamdrives.create
@@ -136,6 +138,7 @@ FIELD_LIMITS = {
     "docs:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
     "sheets:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
     "slides:addCommentReply": "{assigneeEmail} emails a person; {commentAction} (resolve, reopen) needs Work",
+    "slides:updatePageProperties": "{stretchedPictureFill} is a web address that Google fetches; refused",
     "replies.create": "{action} (resolve, reopen) needs Work",
     "documents.get": _IMAGE_LINKS % "i", "presentations.get": _IMAGE_LINKS % "l",
     "presentations.pages.get": _IMAGE_LINKS % "l",
@@ -178,10 +181,11 @@ HAVE = {  # action -> tool(s) here
 }
 HAVE.update({f"docs:{kind}": ", ".join(filter(None, (HAVE.get(f"docs:{kind}"), "update_document")))
              for kind in sorted(DOCS_EDITS)})
+HAVE.update({f"slides:{kind}": ", ".join(filter(None, (HAVE.get(f"slides:{kind}"), "update_presentation")))
+             for kind in sorted(SLIDES_RULES.kinds)})
 NEXT = {
     "approvals.list": "#413", "approvals.get": "#413",
-    "slides:createSlide": "#522", "slides:duplicateObject": "#522", "slides:deleteObject": "#522",
-    "slides:updateSlidesPosition": "#522", "docs:addCommentReply": "#364: reply to a suggestion",
+    "docs:addCommentReply": "#364: reply to a suggestion",
     "docs:deleteSuggestion": "#364",
 }
 # The Drive API does these on every comment. The native calls refuse a comment that isn't attached to

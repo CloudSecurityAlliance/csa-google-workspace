@@ -1,12 +1,16 @@
-"""What a Google Slides deck is made of. The tools that write text to one are in `content_write.py`."""
+"""What a Google Slides deck is made of, and changing it. `insert_slide_text` and `replace_text` are in
+`content_write.py`."""
 from __future__ import annotations
+
+from typing import Any
 
 from mcp.server import MCPServer
 
 from ... import exceptions as exc
 from ...deck_structure import MAX_SLIDES
-from .._schemas import DeckStructureOut, deck_structure_out
-from ._base import READ, WorkspaceProviderT, _errors, _require
+from ...documents.slides import Slides
+from .._schemas import DeckStructureOut, PresentationUpdateOut, deck_structure_out, presentation_update_out
+from ._base import DESTRUCTIVE, READ, WorkspaceProviderT, _errors, _require
 from .content_write import MAX_ANSWER_BYTES, _sent_size, _unchanged_since
 
 
@@ -60,3 +64,80 @@ def register_slides_tools(app: MCPServer, get_workspace: WorkspaceProviderT) -> 
             raise ValueError("the answer would be too big to send. Ask again with a smaller `limit`"
                              + (", or a longer `find`." if find else "."))
         return out
+
+    @app.tool(annotations=DESTRUCTIVE)
+    @_errors
+    def update_presentation(fileId: str, requests: list[dict[str, Any]], revisionId: str) -> PresentationUpdateOut:
+        """Build or edit a GOOGLE SLIDES deck: add, copy, move and delete slides; text boxes, shapes, tables and lines;
+        text and its style; places, groups and alt text. **Google makes all the edits or none.**
+
+        To change words across a deck, prefer `replace_text`.
+
+        `requests` is Google's own list for `presentations.batchUpdate`, each an object with one key:
+          {"duplicateObject": {"objectId": "SLIDE_ID"}}
+          {"insertText": {"objectId": "BOX_ID", "insertionIndex": 0, "text": "Hello"}}
+          {"updateTextStyle": {"objectId": "BOX_ID", "textRange": {"type": "ALL"}, "style": {"bold": true},
+           "fields": "bold"}}
+          {"updatePageElementTransform": {"objectId": "BOX_ID", "applyMode": "RELATIVE", "transform": {"scaleX": 1,
+           "scaleY": 1, "translateX": 20, "translateY": 0, "unit": "PT"}}}
+        An `update...Style` or `update...Properties` needs `fields`, naming what to change. A field named there
+        without a value is RESET, so `*` is refused. Name the smallest part: a whole group, such as `solidFill`, also
+        resets what you left out of it. Changing part of a hidden outline or fill also shows it.
+
+        Call `read_presentation_structure` first, for the ids and the `revision_id` FROM THE SAME ANSWER, which is
+        `revisionId` here. Google refuses if the deck has changed since.
+
+        THE EDITS RUN IN ORDER, AND EACH CHANGES WHAT THE NEXT ONE FINDS: text moves, and slides are renumbered.
+        Work from the end of a text to its beginning. To use something you make in the same list, give it an
+        `objectId` of your own: 5 to 50 letters, digits or underscores.
+
+        The kinds:
+          slides    createSlide, duplicateObject (the copy comes right after), deleteObject, updateSlidesPosition
+                    (list the slides in their present order; `insertionIndex` counts before the move),
+                    updateSlideProperties (hide or show), updatePageProperties (background colour.
+                    ANY CHANGE TO THE BACKGROUND REMOVES A PICTURE THERE, which can't be put back from here)
+          text      insertText, deleteText, updateTextStyle, updateParagraphStyle, createParagraphBullets,
+                    deleteParagraphBullets. In a table, give `cellLocation` too.
+                    replaceAllText must give `matchCase`. Without `pageObjectIds` it changes EVERY SLIDE, THE
+                    SPEAKER NOTES AND THE LAYOUTS; with them, only those slides and not their notes.
+                    createParagraphBullets turns tabs at the start of a paragraph into levels and REMOVES them, so
+                    later text moves: send it last.
+                    A link also recolours and underlines the text, and changes the whole of a link it touches;
+                    removing one takes the text's own colour with it
+          objects   createShape (TEXT_BOX for a text box) and createLine, both with a `size` and a `transform`;
+                    updateShapeProperties, updateLineProperties, updateLineCategory, rerouteLine,
+                    updateImageProperties, updateVideoProperties,
+                    updatePageElementTransform (to MOVE something: RELATIVE, scales 1. To RESIZE it, RELATIVE
+                    moves it too, because its distance from the slide's corner is scaled: give `translateX` as
+                    x * (1 - scaleX), and the same for y. ABSOLUTE replaces its place, scale and rotation),
+                    updatePageElementsZOrder, updatePageElementAltText, groupObjects, ungroupObjects
+          table     createTable, insertTableRows, insertTableColumns, deleteTableRow, deleteTableColumn,
+                    mergeTableCells, unmergeTableCells, updateTableCellProperties, updateTableRowProperties,
+                    updateTableColumnProperties, updateTableBorderProperties.
+                    IF THE CELL YOU NAME IS A MERGED ONE, EVERY ROW OR COLUMN IT REACHES IS DELETED, and the
+                    whole table if none is left
+        Pictures, charts, videos and comments are refused, and the refusal says why. To reuse a picture, duplicate
+        the slide or the picture itself.
+
+        AN ID FROM `layouts`, OR OF ANYTHING ON ONE, CHANGES EVERY SLIDE THAT USES IT. Don't, unless the user asked
+        for that.
+
+        deleteObject deletes a WHOLE SLIDE, with its notes, when given a slide's id. TELL THE USER WHAT WILL BE
+        REMOVED, AND ASK, before sending anything that deletes or replaces.
+
+        Text can be longer than its box, and nothing here says so. Changing it also turns off shrink-to-fit there.
+        After filling a box, tell the user to look.
+
+        `made` holds what Google returned, such as a new object's id.
+
+        Requires `content.write`, and `content.delete` for deleteObject, deleteText, deleteTableRow and
+        deleteTableColumn. replaceAllText can blank text out without it, as `replace_text` can, and
+        updatePageProperties can remove a background picture."""
+        doc = get_workspace().open(fileId)
+        if not isinstance(doc, Slides):
+            raise exc.UnsupportedOperation(
+                f"nothing was changed: this edits Google Slides only, and this file is a {doc.type}.")
+        if not revisionId.strip():
+            raise ValueError("revisionId is required: read the structure for it. If `revision_id` is null there, this "
+                             "person can't edit the deck, or Google won't say what changed")
+        return presentation_update_out(doc.id, requests, doc.update(requests, revisionId))

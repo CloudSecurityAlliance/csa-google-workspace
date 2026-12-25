@@ -217,50 +217,50 @@ slides,presentations.pages.get,read,no,nothing to undo,read,find and read,safe,,
 slides,presentations.pages.getThumbnail,read,returns a link anyone can open for about 30 minutes,no,reaches others,reach outside,admin,yes,would be Safe if the server fetched the picture and left out contentUrl,read_slide_page_thumbnail,,build later,#567: Google's server has it
 slides,addCommentReply,change,can notify people,yes,reaches others,review,safe,,"assigneeEmail emails a person; commentAction (resolve, reopen) needs Work",update_presentation,,have,"done through the Drive API, which works on every comment; not reassigning it"
 slides,createImage,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createLine,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createParagraphBullets,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createShape,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createLine,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,createParagraphBullets,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,createShape,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
 slides,createSheetsChart,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,createSlide,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,#522
-slides,createTable,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,createSlide,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,createTable,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
 slides,createVideo,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
 slides,deleteComment,change,only people with the file,no,dangerous,handle review,work,,,update_presentation,,have,"done through the Drive API, which works on every comment"
 slides,deleteCommentReply,change,only people with the file,no,dangerous,handle review,work,,,update_presentation,,have,"done through the Drive API, which works on every comment"
-slides,deleteObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,#522
-slides,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,deleteText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,duplicateObject,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,#522
-slides,groupObjects,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,deleteObject,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,update_presentation,have,
+slides,deleteParagraphBullets,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,update_presentation,have,
+slides,deleteTableColumn,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,update_presentation,have,
+slides,deleteTableRow,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,update_presentation,have,
+slides,deleteText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,update_presentation,have,
+slides,duplicateObject,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,groupObjects,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
 slides,insertComment,change,can notify people,yes,reaches others,review,safe,,assigneeEmailAddress emails a person and needs its own confirmation,update_presentation,create_comment,have,
-slides,insertTableColumns,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,insertTableRows,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,insertText,change,only people with the file,yes,edit,edit,work,,,update_presentation,insert_slide_text,have,
-slides,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,insertTableColumns,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,insertTableRows,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,insertText,change,only people with the file,yes,edit,edit,work,,,update_presentation,"insert_slide_text, update_presentation",have,
+slides,mergeTableCells,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,update_presentation,have,
 slides,refreshSheetsChart,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
 slides,replaceAllShapesWithImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
 slides,replaceAllShapesWithSheetsChart,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,replace_text,have,
+slides,replaceAllText,change,only people with the file,"by a person, from version history",removes content,edit,work,,,update_presentation,"replace_text, update_presentation",have,
 slides,replaceImage,change,can reach another system or file,"by a person, from version history",reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,rerouteLine,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,ungroupObjects,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,rerouteLine,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,ungroupObjects,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,unmergeTableCells,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
 slides,updateCommentPost,change,can notify people,no,dangerous,handle review,work,,,update_presentation,,have,"done through the Drive API, which works on every comment"
-slides,updateImageProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateLineCategory,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateLineProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageElementAltText,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageElementTransform,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageElementsZOrder,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updatePageProperties,change,can reach another system or file,yes,reaches others,reach outside,admin,yes,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateParagraphStyle,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateShapeProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateSlideProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateSlidesPosition,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,#522
-slides,updateTableBorderProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTableCellProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTableColumnProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTableRowProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
-slides,updateVideoProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,,build later,"#550: one general update tool per file type, gated by this rating"
+slides,updateImageProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateLineCategory,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateLineProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updatePageElementAltText,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updatePageElementTransform,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updatePageElementsZOrder,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updatePageProperties,change,only people with the file,"by a person, from version history",removes content,edit,work,,stretchedPictureFill is a web address that Google fetches; refused,update_presentation,update_presentation,have,
+slides,updateParagraphStyle,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateShapeProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateSlideProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateSlidesPosition,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateTableBorderProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateTableCellProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateTableColumnProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateTableRowProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateTextStyle,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,
+slides,updateVideoProperties,change,only people with the file,yes,edit,edit,work,,,update_presentation,update_presentation,have,

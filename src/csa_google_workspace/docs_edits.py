@@ -5,9 +5,10 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
-from . import exceptions as exc
+from . import _edit_rules
+from ._edit_rules import MAX_REQUESTS
 
-MAX_REQUESTS = 500
+__all__ = ["MAX_REQUESTS", "RULES", "check", "linked_file"]
 # One address for a file and nothing after it that Google might read as another.
 _FILE_LINK = re.compile(r"https://(?:docs|drive)\.google\.com/\w+/d/([\w-]+)(?:/(?:edit|view))?")
 
@@ -44,8 +45,7 @@ _EDITS = {
 }
 KINDS = frozenset(_EDITS)
 _PLACE = "tabId segmentId index"
-NEEDS = {
-    **_EDITS,
+_PARTS = {
     "range": "tabId segmentId startIndex endIndex", "location": _PLACE, "tableStartLocation": _PLACE,
     "endOfSegmentLocation": "tabId segmentId", "sectionBreakLocation": "tabId index",
     "tableRange": "tableCellLocation rowSpan columnSpan",
@@ -53,6 +53,7 @@ NEEDS = {
     "containsText": "text matchCase", "tabProperties": "tabId", "namedStyle": "namedStyleType",
     "dateElementProperties": "timestamp",
 }
+NEEDS = {**_EDITS, **_PARTS}
 # What may be left out, and what Google does then.
 OPTIONAL = {
     "replaceAllText": {"tabsCriteria": "every tab, as the tool says"},
@@ -78,9 +79,6 @@ _WHY = {
     "rowIndices": "Without `rowIndices` Google changes every row.",
     "columnIndices": "Without `columnIndices` Google changes every column.",
 }
-_WHOLE_NUMBERS = {"index", "startIndex", "endIndex", "rowIndex", "columnIndex", "rowSpan", "columnSpan", "rows",
-                  "columns", "pinnedHeaderRowsCount"}
-_YES_OR_NO = {"matchCase", "insertBelow", "insertRight"}
 # Every field those kinds can carry, at any depth. An unknown one is refused: a kind that is safe can hold a field
 # that isn't, and Google also accepts a second spelling (`contains_text`) that a check could miss.
 FIELDS = frozenset("""
@@ -106,7 +104,7 @@ FIELDS = frozenset("""
 """.split())
 _READ_ONLY = "only Google sets it"
 HELD_BACK = {
-    "searchByRegex": "a pattern can match far more text than the person was shown",
+    "searchByRegex": _edit_rules.REGEX,
     "dropdownDefinitionPropertiesSuggestionState": _READ_ONLY, "optionsSuggested": _READ_ONLY,
     "suggestedDeletionId": _READ_ONLY, "suggestedDropdownDefinitionPropertiesChanges": _READ_ONLY,
     "suggestedInsertionId": _READ_ONLY, "titleSuggested": _READ_ONLY,
@@ -127,43 +125,20 @@ LEFT_OUT = {
 }
 
 
-def check(requests: list[dict[str, Any]]) -> None:
-    """Refuse the whole list if any part isn't one edit of a kind we know."""
-    if not requests:
-        raise ValueError("requests must hold at least one edit")
-    if len(requests) > MAX_REQUESTS:
-        raise ValueError(f"requests can hold at most {MAX_REQUESTS} edits, and there are {len(requests)}")
-    for i, request in enumerate(requests):
-        if len(request) != 1 or not isinstance(next(iter(request.values())), dict):
-            raise ValueError(f'request {i} must be one edit, such as {{"insertText": {{...}}}}')
-        kind, body = next(iter(request.items()))
-        if kind not in KINDS:
-            why = LEFT_OUT.get(kind, "it isn't a kind of edit this server knows. Names are exact, such as insertText")
-            raise exc.UnsupportedOperation(f"nothing was changed: request {i} is {kind}, and {why}.")
-        for field in _fields(body):
-            if field not in FIELDS:
-                why = HELD_BACK.get(field, "it isn't a field this server knows. Names are exact, such as containsText")
-                raise exc.UnsupportedOperation(f"nothing was changed: request {i} has the field {field}, and {why}.")
-        if "*" in str(body.get("fields", "")):
-            raise ValueError(f"nothing was changed: request {i} has * in `fields`, which resets everything it doesn't "
-                             "give. Name each field to change.")
-        if "tabsCriteria" in body and not _names_tabs(body["tabsCriteria"]):
-            raise ValueError(f"nothing was changed: request {i} must list `tabIds` in `tabsCriteria`, or leave "
-                             "`tabsCriteria` out to reach every tab.")
-        if kind == "insertRichLink" and linked_file(body) is None:
-            raise ValueError(f"nothing was changed: request {i} must link to a file in Drive, written as "
-                             "https://docs.google.com/document/d/ID/edit and nothing after it. For any other address, "
-                             "use updateTextStyle with a link.")
-        if kind == "deleteNamedRange" and set(body) != {"namedRangeId"}:
-            raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
-                             "`tabsCriteria`. A name reaches every range that has it, in every tab.")
-        missing = list(dict.fromkeys(_missing(kind, body)))
-        if missing:
-            why = "".join(f" {_WHY[name]}" for name in missing if name in _WHY)
-            raise ValueError(f"nothing was changed: request {i} must give {', '.join(missing)}.{why}")
-        if kind == "updateNamedStyle" and _resets_a_style(body.get("fields")):
-            raise ValueError(f"nothing was changed: request {i} names a whole style in `fields`, which resets "
-                             "everything it doesn't give. Name each field to change, such as textStyle.bold.")
+def _special(i: int, kind: str, body: dict[str, Any]) -> None:
+    if "tabsCriteria" in body and not _names_tabs(body["tabsCriteria"]):
+        raise ValueError(f"nothing was changed: request {i} must list `tabIds` in `tabsCriteria`, or leave "
+                         "`tabsCriteria` out to reach every tab.")
+    if kind == "insertRichLink" and linked_file(body) is None:
+        raise ValueError(f"nothing was changed: request {i} must link to a file in Drive, written as "
+                         "https://docs.google.com/document/d/ID/edit and nothing after it. For any other address, "
+                         "use updateTextStyle with a link.")
+    if kind == "deleteNamedRange" and set(body) != {"namedRangeId"}:
+        raise ValueError(f"nothing was changed: request {i} must give `namedRangeId`, and not a name or "
+                         "`tabsCriteria`. A name reaches every range that has it, in every tab.")
+    if kind == "updateNamedStyle" and _resets_a_style(body.get("fields")):
+        raise ValueError(f"nothing was changed: request {i} names a whole style in `fields`, which resets "
+                         "everything it doesn't give. Name each field to change, such as textStyle.bold.")
 
 
 def linked_file(body: Any) -> str | None:
@@ -174,40 +149,10 @@ def linked_file(body: Any) -> str | None:
     return match[1] if match else None
 
 
-def _missing(name: str, node: dict[str, Any]) -> Iterator[str]:
-    """What this edit, or this part of one, should have given and didn't."""
-    if str(node.get("timeFormat", "")).endswith("_TIMEZONE") and not _given("timeZoneId", node.get("timeZoneId")):
+def _zone(name: str, node: dict[str, Any]) -> Iterator[str]:
+    if str(node.get("timeFormat", "")).endswith("_TIMEZONE") and not _edit_rules.is_given(
+            "timeZoneId", node.get("timeZoneId")):
         yield "timeZoneId"
-    for need in NEEDS[name].split():
-        either = need.split("|")
-        given = [one for one in either if one in node]
-        if len(either) > 1 and len(given) != 1:
-            yield f"one of {' or '.join(either)}, with its tabId"
-        for one in given if len(either) > 1 else either:
-            value = node.get(one)
-            if one in NEEDS:
-                if not isinstance(value, dict):
-                    yield one
-                    value = {}
-                yield from _missing(one, value)
-            elif not (one in node and _given(one, value)):
-                yield one
-
-
-def _given(name: str, value: Any) -> bool:
-    if name == "segmentId":
-        return value is None or isinstance(value, str)
-    if name == "replaceText":
-        return isinstance(value, str)
-    if name in _WHOLE_NUMBERS:
-        return type(value) is int and value >= 0
-    if name in _YES_OR_NO:
-        return isinstance(value, bool)
-    if name.endswith(("Style", "Properties", "Definition")):
-        return isinstance(value, dict)
-    if name.endswith("Indices"):
-        return isinstance(value, list) and bool(value) and all(type(n) is int and n >= 0 for n in value)
-    return isinstance(value, str) and bool(value if name == "text" else value.strip())
 
 
 def _resets_a_style(fields: Any) -> bool:
@@ -221,12 +166,10 @@ def _names_tabs(criteria: Any) -> bool:
     return isinstance(ids, list) and bool(ids) and all(isinstance(i, str) and i.strip() for i in ids)
 
 
-def _fields(node: Any) -> Iterator[str]:
-    if isinstance(node, dict):
-        for name, value in node.items():
-            yield name
-            if name != "selectedOptionIdReplacements":          # its keys are ids
-                yield from _fields(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from _fields(item)
+RULES = _edit_rules.Rules(_EDITS, _PARTS, FIELDS, HELD_BACK, LEFT_OUT, _WHY,
+                          ids_as_names=("selectedOptionIdReplacements",), either_note=", with its tabId",
+                          special=_special, also_missing=_zone)
+
+
+def check(requests: list[dict[str, Any]]) -> None:
+    _edit_rules.check(RULES, requests)

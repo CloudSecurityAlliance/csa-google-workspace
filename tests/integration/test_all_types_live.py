@@ -491,6 +491,85 @@ def test_presentation_structure_live():
         assert d.structure().slides[0].notes.startswith("Say this")
 
 
+def test_update_presentation_builds_and_changes_slides_live():
+    ws = _ws()
+    with _throwaway(ws, "presentation", "E2E-UpdateDeck-THROWAWAY") as fid:
+        d = ws.open(fid)
+        first = d.slides[0].object_id
+
+        def on(x, y, w, h):
+            return {"pageObjectId": first, "size": {"width": {"magnitude": w, "unit": "PT"},
+                                                    "height": {"magnitude": h, "unit": "PT"}},
+                    "transform": {"scaleX": 1, "scaleY": 1, "translateX": x, "translateY": y, "unit": "PT"}}
+
+        def cell(row, column):
+            return {"rowIndex": row, "columnIndex": column}
+
+        old = d.structure().revision_id
+        d.update([
+            {"createShape": {"objectId": "e2e_box", "shapeType": "TEXT_BOX", "elementProperties": on(10, 10, 200, 40)}},
+            {"insertText": {"objectId": "e2e_box", "insertionIndex": 0, "text": "US because"}},
+            {"updateTextStyle": {"objectId": "e2e_box", "textRange": {"type": "ALL"}, "style": {"bold": True},
+                                 "fields": "bold"}},
+            {"createTable": {"objectId": "e2e_table", "rows": 3, "columns": 2,
+                             "elementProperties": on(10, 100, 300, 90)}},
+            {"mergeTableCells": {"objectId": "e2e_table", "tableRange": {
+                "location": cell(0, 0), "rowSpan": 2, "columnSpan": 1}}},
+            {"replaceAllText": {"containsText": {"text": "US", "matchCase": True}, "replaceText": "EU"}},
+            {"duplicateObject": {"objectId": first, "objectIds": {first: "e2e_copy", "e2e_box": "e2e_copied_box"}}},
+        ], old)
+        got = d.structure()
+        assert [s.slide_id for s in got.slides] == [first, "e2e_copy"]
+        assert {o.object_id: o.text for o in got.slides[1].objects}["e2e_copied_box"] == "EU because\n"
+        with pytest.raises(exceptions.ApiError):        # the deck has changed since
+            d.update([{"deleteObject": {"objectId": "e2e_copy"}}], old)
+        with pytest.raises(exceptions.ApiError):        # one bad edit cancels the good one
+            d.update([{"deleteObject": {"objectId": "e2e_copy"}}, {"deleteObject": {"objectId": "e2e_no_such"}}],
+                     got.revision_id)
+        assert len(d.slides) == 2
+        d.update([{"deleteTableRow": {"tableObjectId": "e2e_table", "cellLocation": cell(0, 0)}},
+                  {"updateSlidesPosition": {"slideObjectIds": [first], "insertionIndex": 2}}], got.revision_id)
+        got = d.structure()
+        assert [s.slide_id for s in got.slides] == ["e2e_copy", first]
+        # The merged cell reached two rows, and both went.
+        assert {o.object_id: o.rows for o in got.slides[1].objects}["e2e_table"] == 1
+        # A bigger box keeps its place only with the translation the tool's text gives.
+        notes = got.slides[1].notes_id
+        d.update([
+            {"updatePageElementTransform": {"objectId": "e2e_box", "applyMode": "RELATIVE", "transform": {
+                "scaleX": 2, "scaleY": 1, "translateX": 10 * (1 - 2), "translateY": 0, "unit": "PT"}}},
+            {"insertText": {"objectId": notes, "insertionIndex": 0, "text": "EU notes"}},
+            {"replaceAllText": {"containsText": {"text": "EU", "matchCase": True}, "replaceText": "UK",
+                                "pageObjectIds": [first]}}], got.revision_id)
+        got = d.structure()
+        assert next(o for o in got.slides[1].objects if o.object_id == "e2e_box").box == pytest.approx(
+            {"x": 10, "y": 10, "width": 400, "height": 40}, abs=0.2)
+        assert got.slides[1].notes.startswith("EU notes")
+        d.update([{"replaceAllText": {"containsText": {"text": "EU", "matchCase": True}, "replaceText": "UK"}},
+                  {"deleteObject": {"objectId": "e2e_copy"}}], got.revision_id)
+        got = d.structure()
+        assert got.slides[0].notes.startswith("UK notes")                       # every slide means its notes too
+
+        def relative(scale, x):
+            return {"applyMode": "RELATIVE", "transform": {
+                "scaleX": scale, "scaleY": 1, "translateX": x, "translateY": 0, "unit": "PT"}}
+
+        # The same sum keeps a box in place inside a group that was itself enlarged and moved.
+        d.update([
+            {"createShape": {"objectId": "e2e_in", "shapeType": "ELLIPSE", "elementProperties": on(40, 250, 20, 20)}},
+            {"createShape": {"objectId": "e2e_by", "shapeType": "ELLIPSE", "elementProperties": on(90, 250, 20, 20)}},
+            {"groupObjects": {"groupObjectId": "e2e_pair", "childrenObjectIds": ["e2e_in", "e2e_by"]}},
+            {"updatePageElementTransform": {"objectId": "e2e_pair", **relative(2, 30)}}], got.revision_id)
+        got = d.structure()
+        was = next(o.box for o in got.slides[0].objects if o.object_id == "e2e_in")
+        assert was["x"] == pytest.approx(110, abs=0.2) and was["width"] == pytest.approx(40, abs=0.2)
+        d.update([{"updatePageElementTransform": {"objectId": "e2e_in", **relative(3, was["x"] * (1 - 3))}}],
+                 got.revision_id)
+        now = next(o.box for o in d.structure().slides[0].objects if o.object_id == "e2e_in")
+        assert (now["x"], now["width"]) == pytest.approx((was["x"], 120), abs=0.3)
+        assert [s.object_id for s in d.slides] == [first]
+
+
 def test_update_document_builds_a_page_live():
     """One list with an edit of most kinds, then the ones that need an id Google gave."""
     ws = _ws()
@@ -594,6 +673,51 @@ def test_google_fills_in_what_an_edit_leaves_out_live():
                         {"deleteTableRow": {"tableCellLocation": start}}])          # no rowIndex or columnIndex
         assert "TOP" not in d.as_text()
         assert next(b for b in d.structure().blocks if b.kind == "table").rows == 1
+
+
+def test_google_fills_in_what_a_slide_edit_leaves_out_live():
+    """Why `update_presentation` asks for each of these. `batch_update` sends them as they are."""
+    ws = _ws()
+    with _throwaway(ws, "presentation", "E2E-DeckDefaults-THROWAWAY") as fid:
+        d = ws.open(fid)
+        page = d.slides[0].object_id
+        d.batch_update([
+            {"createTable": {"objectId": "e2e_table", "rows": 2, "columns": 2,
+                             "elementProperties": {"pageObjectId": page}}},
+            {"insertText": {"objectId": "e2e_table", "text": "US because", "cellLocation": {}}},      # no row or column
+            {"replaceAllText": {"containsText": {"text": "US"}, "replaceText": "EU"}},                # no matchCase
+            {"replaceAllText": {"containsText": {"text": "EU bec", "matchCase": True}, "replaceText": "X",
+                                "pageObjectIds": []}}])                                               # no slide
+        assert "XaEUe" in d.as_text()
+        layout = d._backend.get_presentation(fid)["layouts"][0]["objectId"]
+        d.batch_update([
+            {"createShape": {"objectId": "e2e_shared", "shapeType": "TEXT_BOX", "elementProperties": {
+                "pageObjectId": layout, "size": {"width": {"magnitude": 90, "unit": "PT"},
+                                                 "height": {"magnitude": 20, "unit": "PT"}}}}},
+            {"insertText": {"objectId": "e2e_shared", "text": "Quarter"}},
+            {"replaceAllText": {"containsText": {"text": "Quarter", "matchCase": True}, "replaceText": "Month"}}])
+        assert "Month" in str(d._backend.get_presentation(fid)["layouts"])                    # a layout is changed too
+        def bold():
+            table = d._backend.get_presentation(fid)["slides"][0]["pageElements"][-1]["table"]
+            cell = table["tableRows"][0]["tableCells"][0]
+            return next(e["textRun"]["style"]["bold"] for e in cell["text"]["textElements"] if "textRun" in e)
+
+        for style, fields, left in (({"bold": True}, "bold", True), ({"fontFamily": "Arial"}, "fontFamily", False)):
+            d.batch_update([{"updateTextStyle": {
+                "objectId": "e2e_table", "cellLocation": {"rowIndex": 0, "columnIndex": 0},
+                "textRange": {"type": "ALL"}, "style": style, "fields": fields}}])
+            assert bold() is left                                                               # a font takes bold off
+        d.batch_update([{"deleteTableRow": {"tableObjectId": "e2e_table", "cellLocation": {}}},
+                        {"deleteTableColumn": {"tableObjectId": "e2e_table", "cellLocation": {}}}])
+        table = next(o for o in d.structure().slides[0].objects if o.object_id == "e2e_table")
+        assert (table.rows, table.columns) == (1, 1) and "XaEUe" not in d.as_text()
+        for refused in (
+                {"createShape": {"shapeType": "TEXT_BOX", "elementProperties": {"pageObjectId": page}}},
+                {"insertText": {"objectId": "e2e_table", "text": "NO", "insertionIndex": 0}},
+                {"updatePageElementTransform": {"objectId": "e2e_shared", "applyMode": "ABSOLUTE", "transform": {
+                    "translateX": 5, "translateY": 5, "unit": "PT"}}}):
+            with pytest.raises(exceptions.ApiError):
+                d.batch_update([refused])
 
 
 def test_google_merges_suggestions_that_touch_live():

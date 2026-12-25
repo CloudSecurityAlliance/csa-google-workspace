@@ -465,6 +465,13 @@ class MadeOut(TypedDict):
     result: dict[str, Any]               # Google's: a new header's id, or how many places changed
 
 
+class PresentationUpdateOut(TypedDict):
+    file_id: str
+    applied: int                         # how many edits Google accepted
+    made: list[MadeOut]                  # only the edits Google had something to say about, such as a new object's id
+    detail: str
+
+
 class DocumentUpdateOut(TypedDict):
     file_id: str
     applied: int                         # how many edits Google accepted
@@ -1232,7 +1239,7 @@ def _deck_slide_out(p: deck_structure.Page) -> DeckSlideOut:
                            "text": c.text, "shortened": c.shortened} for c in o.cells]} for o in p.objects]}
 
 
-def document_update_out(file_id: str, requests: list, replies: list, suggested: bool) -> DocumentUpdateOut:
+def _made(requests: list, replies: list) -> tuple[list[MadeOut], str]:
     made: list[MadeOut] = []
     unmatched = []
     for i, request in enumerate(requests):
@@ -1243,10 +1250,20 @@ def document_update_out(file_id: str, requests: list, replies: list, suggested: 
             unmatched.append(f"request {i}")
         if result:
             made.append({"request": i, "kind": kind, "result": result})
-    missed = f" But {', '.join(unmatched)} matched nothing, so it changed nothing." if unmatched else ""
+    return made, f" But {', '.join(unmatched)} matched nothing, so it changed nothing." if unmatched else ""
+
+
+def document_update_out(file_id: str, requests: list, replies: list, suggested: bool) -> DocumentUpdateOut:
+    made, missed = _made(requests, replies)
     return {"file_id": file_id, "applied": len(requests), "suggested": suggested, "made": made,
             "detail": f"Google accepted {len(requests)} edit(s){' as suggestions' if suggested else ''}.{missed} "
                       "Positions may have moved: read the structure again before the next one."}
+
+
+def presentation_update_out(file_id: str, requests: list, replies: list) -> PresentationUpdateOut:
+    made, missed = _made(requests, replies)
+    return {"file_id": file_id, "applied": len(requests), "made": made,
+            "detail": f"Google accepted {len(requests)} edit(s).{missed} Read the structure again before the next one."}
 
 
 def shared_drives_out(drives: list, limit: int) -> SharedDrivesOut:

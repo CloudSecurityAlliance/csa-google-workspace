@@ -21,6 +21,9 @@
   suggestions. Pictures are refused, because Google fetches them from a web address.
 - **`read_presentation_structure` shows what has been put on each slide** (#593): text boxes, pictures, tables, charts and groups, with
   their role, text, place and size, and the deck's layouts. `find` gives the exact place of a phrase.
+- **`update_presentation` builds and edits slides** (#595): add, copy, move and delete slides; text boxes, shapes, tables and lines;
+  text and its style; places, groups and alt text. Google makes all of the list or none. Pictures, charts and videos are refused,
+  because Google fetches them from outside the deck. A picture already in the deck can be copied.
 - **`insert_text`, `delete_range` and `insert_slide_text` take a `revisionId`** (#588, #593). Google then refuses the edit if the document has changed
   since the position was read, instead of editing the wrong place.
 
@@ -31,7 +34,8 @@
   `replace_text` does it in one step (#588).
 - `insert_text` on a slide deck is refused and points to `insert_slide_text`. It used to send its values to the wrong
   places (#588).
-- `replace_text` now says that in a Doc it changes every tab, header, footer and footnote (#588).
+- `replace_text` now says that in a Doc it changes every tab, header, footer and footnote (#588), and in a deck the speaker
+  notes and the layouts (#595).
 
 ## 2026-12-25 — v0.58.0 (formulas, what changed, shared drives by name, older versions)
 
